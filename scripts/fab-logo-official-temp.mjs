@@ -26,3 +26,20 @@ for(const url of targets){
     console.log("FAB_OFFICIAL_ICON_B64",JSON.stringify({url,base64:Buffer.from(array).toString("base64")}));
  }catch(error){console.log("FAB_OFFICIAL_ICON_ERROR",JSON.stringify({url,error:String(error.message||error).slice(0,120)}))}
 }
+
+const officialSvgBase="https://static.fab.com/static/builds/web/dist/frontend/assets/images/common/favicon/";
+for(const [name,file] of Object.entries({
+ light:"6da454a8eef5c53927249f8ad16eb5d7-v1.svg",
+ dark:"0474bf3a774e077cf48b0c755890d7ed-v1.svg",
+ mask:"6761450d93dd8e2dff2a370712cdc43d-v1.svg"
+})){
+ const url=officialSvgBase+file;
+ try{
+  const response=await fetch(url,{signal:AbortSignal.timeout(12000),headers:{Accept:"image/svg+xml"}});
+  const svg=await response.text();
+  console.log("FAB_OFFICIAL_CDN",JSON.stringify({name,status:response.status,type:response.headers.get("content-type"),length:svg.length,
+    prefix:svg.slice(0,320),svg:svg.includes("<svg"),paths:(svg.match(/<path/g)||[]).length}));
+  if(response.ok&&svg.includes("<svg")&&svg.length<12000)
+    console.log("FAB_OFFICIAL_CDN_B64",JSON.stringify({name,base64:Buffer.from(svg).toString("base64")}));
+ }catch(error){console.log("FAB_OFFICIAL_CDN_ERROR",JSON.stringify({name,error:String(error.message).slice(0,120)}))}
+}
