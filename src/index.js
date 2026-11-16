@@ -61,7 +61,7 @@ export default {
       return env.ASSETS.fetch(new URL(path + ".png", url.origin).href);
     }
 
-    if (request.method === "GET" && (path === "/app.css" || path === "/app.js" ||
+    if (request.method === "GET" && (path === "/app.css" || path === "/app.js" || path === "/logo.png" ||
         /^\/banner\/[123]\.png$/.test(path) ||
         /^\/(?:css\/[a-z0-9_-]+\.css|js\/[a-z0-9_-]+\.js)$/i.test(path))) {
       return env.ASSETS.fetch(request);
