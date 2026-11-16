@@ -21,6 +21,17 @@ export default {
       } catch (error) { console.error('6h catalog error:',store,tidy(error.message)); }
       return;
     }
+    if (cron === '7,22,37,52 * * * *') {
+      // Repair only existing FreeGames Page posts, bounded per run.
+      // This does not create Facebook posts and does not touch the hourly throttle.
+      try {
+        console.log("Legacy Vietnamese posts:",JSON.stringify(
+          await migrateLegacyPagePosts(env,{maxEdits:8})));
+      } catch(error) {
+        console.warn("Legacy Vietnamese migration:",tidy(error.message,130));
+      }
+      return;
+    }
     if (cron === '0 * * * *') {
       // Sunday 18:05 and 19:05 VN reserve the hourly slot for the weekly digest.
       // Never publish on Worker deploy or ordinary HTTP requests.
@@ -31,9 +42,6 @@ export default {
       }
       try {console.log('Hourly Facebook:',JSON.stringify(await publishNextFreeHourly(env,ctx)));}
       catch(error){console.error('Hourly Facebook error:',tidy(error.message));}
-      // Safe one-time migration of old FG&UA captions, independent of publishing cadence.
-      if(ctx?.waitUntil)ctx.waitUntil(migrateLegacyPagePosts(env).catch(error=>
-        console.warn("Legacy FG&UA post migration:",tidy(error.message))));
       return;
     }
     if (cron === '5 11 * * 1' || cron === '5 12 * * 1') {
