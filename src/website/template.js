@@ -13,6 +13,8 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 
 <title>FreeGames — Game miễn phí, giảm giá và tài nguyên</title>
 
+<!-- Upload logo FreeGames vào public/logo.png trên GitHub. -->
+<link rel="icon" type="image/png" href="/logo.png?v=__FG_VERSION__">
 <link rel="stylesheet" href="/app.css?v=__FG_VERSION__">
 </head>
 
@@ -34,7 +36,11 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 <header class="header">
   <div class="wrap header-inner">
 
-    <a class="brand" href="/">
+    <a class="brand" href="/" aria-label="FreeGames — Trang chủ">
+      <img class="brand-logo" src="/logo.png?v=__FG_VERSION__"
+           alt="Logo FreeGames" decoding="async"
+           onload="this.classList.toggle('is-ready',this.naturalWidth>0)"
+           onerror="this.classList.remove('is-ready')">
       <span class="brand-mark">FG.</span>
       <span class="brand-name">
         FREE<br>
