@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import {priceNumber,validDiscountPair} from "../src/utils/pricing.js";
+
+const base=(process.env.FGUA_SITE||"https://free-games-messenger.robloxphu113.workers.dev").replace(/\/$/,"");
+
+async function get(path){
+ const response=await fetch(base+path,{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
+ assert.equal(response.status,200,path+" returned HTTP "+response.status);
+ return response;
+}
+async function catalog(query){
+ const response=await get("/api/catalog-page?"+query);
+ const data=await response.json();
+ assert.equal(data.ok,true,"Catalog API reported an error");
+ assert.ok(Array.isArray(data.offers),"Catalog offers must be an array");
+ assert.ok(data.offers.every(offer=>offer.source&&offer.url&&offer.title),"Invalid product fields");
+ return data;
+}
+for(const path of ["/app.css","/css/base.css","/app.js","/js/state.js"]){
+ const response=await get(path);
+ const body=await response.text();
+ assert.ok(body.length>(path==="/app.js"?35:100),"Static asset unexpectedly empty: "+path);
+ assert.ok(!body.toLowerCase().includes("<!doctype html"),"HTML returned instead of "+path);
+ console.log("ASSET_OK",path,body.length);
+}
+const health=await(await get("/health")).json();
+assert.equal(health.ok,true);
+console.log("HEALTH_OK",health.version,health.catalogStorage);
+
+const sale=await catalog("category=SALE&page=1");
+assert.ok(Number.isFinite(sale.total)&&sale.total>=0);
+assert.ok(sale.offers.every(offer=>offer.dealType==="SALE"),"Sale page contains a non-Sale");
+for(const offer of sale.offers){
+ assert.ok(offer.discount>0&&offer.discount<100,"Sale percent invalid");
+ assert.ok(validDiscountPair(offer.price,offer.oldPrice,offer.discount),"Sale price pair invalid");
+}
+console.log("SALE_OK",sale.total,JSON.stringify(sale.sourceCounts||{}));
+
+const hundred=await catalog("category=SALE100&page=1");
+for(const offer of hundred.offers){
+ assert.equal(offer.dealType,"SALE100");
+ assert.ok(priceNumber(offer.oldPrice)>0,"100% sale missing verified original price");
+ assert.equal(offer.discount,100);
+}
+console.log("SALE100_OK",hundred.total);
+
+const free=await catalog("category=FREE&page=1");
+for(const offer of free.offers){
+ assert.equal(offer.dealType,"FREE");
+ assert.equal(offer.discount,0,"Permanent free page contains percentage discounts");
+ assert.ok(!(priceNumber(offer.oldPrice)>0),"Free item contains an original paid price");
+}
+console.log("FREE_OK",free.total);
+
+for(const source of ["STEAM","GOG","ITCH","UNITY","FAB","EPIC"]){
+ const data=await catalog("category=SALE&source="+source+"&page=1");
+ assert.ok(data.offers.every(offer=>offer.source===source),
+   "Store filter leaked offers from a different platform: "+source);
+ console.log("STORE_OK",source,data.total);
+}
+console.log("DEPLOYMENT_SMOKE_OK");
