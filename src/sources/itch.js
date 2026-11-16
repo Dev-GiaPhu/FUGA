@@ -8,21 +8,21 @@ export async function scanItchCatalog(category) {
   const result=[];
   for (const {html} of pages) {
     for (const row of itchAssetCells(html)) {
-      const links=row.match(/<a\\b[^>]*>/gi)||[];
+      const links=row.match(/<a\b[^>]*>/gi)||[];
       const productURL=links.map(tag=>attr(tag,"href")).find(href=>validStoreURL(href,"ITCH"));
       if (!productURL)continue;
-      const title=textOnly(row.match(/class=["'][^"']*game_title[^"']*["'][^>]*>([\\s\\S]*?)<\\/div>/i)?.[1]);
-      if (!title || /\\b(casino|gambling|betting|poker|adult only|nsfw|porn)\\b/i.test(title))continue;
-      const imageTag=row.match(/<img\\b[^>]*>/i)?.[0]||"";
+      const title=textOnly(row.match(/class=["'][^"']*game_title[^"']*["'][^>]*>([\s\S]*?)<\/div>/i)?.[1]);
+      if (!title || /\b(casino|gambling|betting|poker|adult only|nsfw|porn)\b/i.test(title))continue;
+      const imageTag=row.match(/<img\b[^>]*>/i)?.[0]||"";
       const image=attr(imageTag,"data-lazy_src")||attr(imageTag,"src");
       if (category==="DEMO") {
         result.push({id:"ITCH_DEMO_"+productURL,source:"ITCH",category,
           kind:"Demo",title,url:productURL,image,price:"Chơi thử miễn phí",confidence:"REVIEW"});
         continue;
       }
-      const discount=Number(row.match(/sale_tag[^>]*>[\\s\\S]{0,90}?(\\d{1,3})\\s*%/i)?.[1]||
-        textOnly(row).match(/-\\s*(\\d{1,3})\\s*%/)?.[1]||0);
-      const prices=row.match(/(?:US\\$|\\$|€|£)\\s*\\d+(?:[.,]\\d{1,2})?/g)||[];
+      const discount=Number(row.match(/sale_tag[^>]*>[\s\S]{0,90}?(\d{1,3})\s*%/i)?.[1]||
+        textOnly(row).match(/-\s*(\d{1,3})\s*%/)?.[1]||0);
+      const prices=row.match(/(?:US\$|\$|€|£)\s*\d+(?:[.,]\d{1,2})?/g)||[];
       if(discount>0&&discount<=100&&prices.length>=2){
         const sorted=prices.map(price=>({price,value:priceNumber(price)}))
           .filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.value-b.value);
