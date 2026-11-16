@@ -12,7 +12,7 @@ export default {
   async scheduled(controller, env, ctx) {
     const cron = controller.cron;
     const planned = new Date(controller.scheduledTime || Date.now());
-    if(cron==='0 5,8,17,23 * * *'){
+    if (cron === '0 5,8,17,23 * * *') {
       // Cloudflare runs UTC: 17:00, 23:00, 05:00, 08:00 UTC are
       // 00:00, 06:00, 12:00, 15:00 Vietnam time respectively.
       // Scheduled refresh always runs at these clock slots; an admin refresh
