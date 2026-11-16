@@ -86,6 +86,7 @@ export async function migrateLegacyPagePosts(env,{maxEdits=8,force=false}={}){
   if(oldCursor==="COMPLETE"&&!force)return {ok:true,complete:true,updated:0};
   let cursor=oldCursor==="COMPLETE"?"":oldCursor||"";
   let status=readRecord(await kv.get(statusKey));
+  let pendingThisPass=cursor?Number(status.pendingThisPass||0):0;
   const max=Math.max(1,Math.min(15,Number(maxEdits)||8));
   const offers=[];
   try{
@@ -115,7 +116,10 @@ export async function migrateLegacyPagePosts(env,{maxEdits=8,force=false}={}){
       const key=LEGACY_PREFIX+"post:"+post.id;
       const prior=readRecord(await kv.get(key));
       if(prior.status==="UPDATED"||prior.status==="REVIEW")continue;
-      if(prior.status==="PENDING"&&Date.now()-Date.parse(prior.at||"")<6*3600000)continue;
+      if(prior.status==="PENDING"&&Date.now()-Date.parse(prior.at||"")<6*3600000){
+        pendingThisPass++;
+        continue;
+      }
       if(examined>=max){pageDone=false;break;}
       examined++;
       const title=postTitle(post.message);
@@ -129,6 +133,7 @@ export async function migrateLegacyPagePosts(env,{maxEdits=8,force=false}={}){
         }
         if(!summary){
           pending++;
+          pendingThisPass++;
           await kv.put(key,JSON.stringify({status:"PENDING",reason:"missing-verified-vietnamese-description",at:new Date().toISOString()}));
           continue;
         }
@@ -158,14 +163,14 @@ export async function migrateLegacyPagePosts(env,{maxEdits=8,force=false}={}){
   }
   // Periodically retry missing descriptions; a Page may contain expired offers
   // that are no longer present in the saved catalog.
-  const everPending=Number(status.totalPending||0)+pending;
-  const done=complete&&everPending===0;
+  const done=complete&&pendingThisPass===0;
   if(complete)cursor=done?"COMPLETE":"";
   await kv.put(cursorKey,cursor);
   status={updated,failed,scanned,pending,complete:done,
     totalUpdated:Number(status.totalUpdated||0)+updated,
     totalFailed:Number(status.totalFailed||0)+failed,
-    totalPending:everPending,
+    pendingThisPass:complete?0:pendingThisPass,
+    pendingOutstanding:pendingThisPass,
     cursor:cursor==="COMPLETE"?"COMPLETE":cursor?"IN_PROGRESS":"RETRY_PENDING",
     lastAt:new Date().toISOString()};
   // A completed retry pass may have resolved previously pending posts.
