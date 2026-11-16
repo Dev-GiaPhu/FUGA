@@ -77,7 +77,7 @@ export function drawPagination(){
   }
   add("›",state.page+1,state.page>=count);
 }
-async export function loadPage(requestedPage=1,{quiet=false}={}){
+export async function loadPage(requestedPage=1,{quiet=false}={}){
   const requestId=++activePageRequest;
   const indicator=$("page-loading");
   if(indicator)indicator.hidden=false;
@@ -116,7 +116,7 @@ async export function loadPage(requestedPage=1,{quiet=false}={}){
     if(requestId===activePageRequest&&indicator)indicator.hidden=true;
   }
 }
-async export function load({refresh=false}={}){
+export async function load({refresh=false}={}){
   if(!refresh){
     // Normal visitors read stored data only; no source crawler is called.
     const status=await fetch("/api/catalog-status",{cache:"no-store"}).then(r=>r.json()).catch(()=>null);
@@ -175,4 +175,3 @@ export function uniqueUIOffers(items){
   }
   return [...map.values()];
 }
-$("refresh-sources")?.addEventListener("click",()=>load({refresh:true}));
