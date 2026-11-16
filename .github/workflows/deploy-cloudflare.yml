@@ -39,6 +39,10 @@ jobs:
       - name: Deploy existing Worker
         if: steps.credentials.outputs.available == 'true'
         run: npx wrangler deploy
+      - name: Bootstrap Epic Sale snapshot after schema upgrades
+        if: steps.credentials.outputs.available == 'true'
+        continue-on-error: true
+        run: node scripts/bootstrap-epic-kv.mjs
       - name: Smoke-test live website assets and offer classifications
         if: steps.credentials.outputs.available == 'true'
         run: node scripts/verify-live.mjs
