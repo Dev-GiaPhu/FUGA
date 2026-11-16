@@ -44,7 +44,7 @@ test("top offer navigation has exactly four tabs, while sidebar lists Game Demo 
  assert.deepEqual(CATEGORIES,tabs);
  assert.deepEqual(TYPES.map(item=>item[0]),["ALL","GAME","DEMO","ASSET"]);
  const html=siteHTML();
- for(const selector of ['<div class="tabs" id="tabs">','<nav class="navigation">']){
+ for(const selector of ['<div class="tabs" id="tabs">','<nav class="navigation"']){
   const start=html.indexOf(selector);
   assert.ok(start>=0);
   const end=html.indexOf("</div>",start);

@@ -5,22 +5,52 @@ import { render, updateMetrics } from "./render.js";
 let activePageRequest = 0;
 let debounceSearch = null;
 
-/* QUÉT TỪNG NGUỒN — TIẾN ĐỘ THẬT, KHÔNG HIỆN DÒNG ĐẾM TRÙNG */
+/* Store logos are local inline vector marks; no third-party scripts or font CDNs. */
+const STORE_VECTOR_MARKS={
+  STEAM:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><circle cx="30" cy="15" r="9"/><circle cx="30" cy="15" r="4.2"/><circle cx="12.5" cy="31.5" r="7"/><path d="m18 28 10-8M6 27l9 6"/></svg>',
+  ITCH:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 19h30v18H9zM7 19l4-11h26l4 11-4 6-6-4-7 4-7-4-6 4z"/><path d="M19 37v-9h10v9"/></svg>',
+  UNITY:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="m20 5 18 4 6 18-16 14-19-6L4 18 20 5z"/><path d="m20 5 8 17-19 13m19-13 16 5M4 18l24 4"/></svg>'
+};
+function storeMark(store){
+  const badge=element("span",undefined,"scan-store-badge");
+  badge.dataset.source=store;
+  if(STORE_VECTOR_MARKS[store])badge.innerHTML=STORE_VECTOR_MARKS[store];
+  else badge.appendChild(element("span",
+    store==="EPIC"?"EPIC":store==="FAB"?"FAB":"GOG","scan-logo-letter"));
+  return badge;
+}
 export function setupStoreProgress(){
-  const host=$("scan-stores");host.replaceChildren();
+  const host=$("scan-stores");
+  if(!host)return;
+  host.replaceChildren();
   for(const store of SCAN_STORES){
-    const row=element("div",undefined,"scan-store-row");row.id="scan-store-"+store;
-    row.appendChild(element("strong",NAMES[store]||store));
-    row.appendChild(element("span","Đang chờ","scan-store-state"));
+    const row=element("div",undefined,"scan-store-row");
+    row.id="scan-store-"+store;
+    row.dataset.phase="pending";
+    const info=element("span",undefined,"scan-store-copy");
+    info.appendChild(element("strong",NAMES[store]||store));
+    info.appendChild(element("span","Đang chờ","scan-store-state"));
+    row.append(storeMark(store),info);
     host.appendChild(row);
   }
 }
 export function markStore(store,phase){
-  const row=$("scan-store-"+store);if(!row)return;
+  const row=$("scan-store-"+store);
+  if(!row)return;
   row.dataset.phase=phase;
-  row.querySelector(".scan-store-state").textContent=phase==="ok"?"Đã cập nhật":
-    phase==="error"?"Cần kiểm tra":phase==="loading"?"Đang kiểm tra…":"Đang chờ";
+  const status=phase==="ok"?"Đã cập nhật":
+    phase==="error"?"Cần kiểm tra":
+    phase==="loading"?"Đang kiểm tra…":"Đang chờ";
+  row.querySelector(".scan-store-state").textContent=status;
+  row.setAttribute("aria-label",(NAMES[store]||store)+": "+status);
 }
+/** The scan may continue while visitors browse the saved catalog. */
+export function dismissScan(){
+  const overlay=$("scan-loading");
+  if(overlay)overlay.hidden=true;
+}
+$("scan-dismiss")?.addEventListener("click",dismissScan);
+
 export function showSkeletons(){
   const grid=$("grid");grid.replaceChildren();
   for(let i=0;i<6;i++){
@@ -32,10 +62,11 @@ export function showSkeletons(){
   }
 }
 export function updateScan(done,total,store){
-  const pct=Math.round(done/total*100);
+  const pct=Math.max(0,Math.min(100,Math.round(done/Math.max(1,total)*100)));
   $("scan-count").textContent=done+"/"+total+" cửa hàng";
   $("scan-percent").textContent=pct+"%";
   $("scan-progress").style.width=pct+"%";
+  $("scan-progress-track")?.setAttribute("aria-valuenow",String(pct));
   $("scan-message").textContent=done===total?"Đang tổng hợp và phân loại ưu đãi…":
     (store?"Vừa kiểm tra "+(NAMES[store]||store)+". Đang tiếp tục tìm những sản phẩm khác.":
      "Đang đối chiếu giá, thời hạn và liên kết sản phẩm tại các cửa hàng.");

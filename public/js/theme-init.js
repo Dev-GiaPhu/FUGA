@@ -1,6 +1,7 @@
 /* Theme preference before the stylesheet is applied. No inline scripts. */
 (()=>{try{
   const saved=localStorage.getItem("fgua-theme");
-  const dark=saved==="dark"||(saved!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);
+  // Default FreeGames to its signature dark gaming look. Respect saved preference.
+  const dark=saved!=="light";
   document.documentElement.dataset.theme=dark?"dark":"light";
-}catch{document.documentElement.dataset.theme="light"}})();
+}catch{document.documentElement.dataset.theme="dark"}})();

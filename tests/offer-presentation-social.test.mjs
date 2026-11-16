@@ -85,7 +85,7 @@ test("version and HTML declare the deployed release and all reverse sort labels"
  assert.equal(CONFIG.SITE_URL,"https://freegames.fgassets.id.vn/");
  assert.match(html,/<title>FreeGames —/);
  assert.ok(html.includes("FREEGAMES • ƯU ĐÃI GAME"));
- assert.ok(html.includes("FREE<br>"));
+ assert.ok(html.includes('class="brand-name">Free<strong>Games</strong>'),"FreeGames wordmark should be a single line");
  assert.ok(!html.includes("FGASSETS • GAME DEALS & ASSETS"));
  assert.ok(!html.includes("Free Games &amp; Assets"));
  assert.ok(html.includes("footer-version") && html.includes("FG&amp;UA"));

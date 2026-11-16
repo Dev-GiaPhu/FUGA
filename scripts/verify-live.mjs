@@ -47,7 +47,7 @@ const tabMarkup=html.match(/<div class="tabs" id="tabs">([\s\S]*?)<\/div>/)?.[1]
 const tabCategories=[...tabMarkup.matchAll(/data-category="([A-Z0-9]+)"/g)].map(x=>x[1]);
 assert.deepEqual(tabCategories,["ALL","FREE","SALE100","SALE"],
   "Top bar must contain exactly the four offer filters");
-const navMarkup=html.match(/<nav class="navigation">([\s\S]*?)<\/nav>/)?.[1]||"";
+const navMarkup=html.match(/<nav class="navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1]||"";
 const headerCategories=[...navMarkup.matchAll(/data-category="([A-Z0-9]+)"/g)].map(x=>x[1]);
 assert.deepEqual(headerCategories,tabCategories,"Header navigation must match four offer tabs");
 const kindScript=await(await get("/js/state.js")).text();

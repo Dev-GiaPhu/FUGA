@@ -41,21 +41,22 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
            alt="Logo FreeGames" decoding="async"
            loading="eager">
       <span class="brand-mark">FG.</span>
-      <span class="brand-name">
-        FREE<br>
-        GAMES
-        <small>GAME • ASSET • ƯU ĐÃI</small>
-      </span>
+      <span class="brand-name">Free<strong>Games</strong><small>GAME • ASSET • ƯU ĐÃI</small></span>
     </a>
 
-    <nav class="navigation">
-      <a href="#catalog" data-category="ALL">Tất cả</a>
-      <a href="#catalog" data-category="FREE">Miễn phí</a>
-      <a href="#catalog" data-category="SALE100">Giảm 100%</a>
-      <a href="#catalog" data-category="SALE">Sale 1–99%</a>
+    <nav class="navigation" aria-label="Danh mục ưu đãi">
+      <a href="#catalog" data-category="ALL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg>Tất cả</a>
+      <a href="#catalog" data-category="FREE"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-2-4-8-5-8-1 0 2 4 1 8 1zm0 0c2-4 8-5 8-1 0 2-4 1-8 1z"/></svg>Miễn phí</a>
+      <a href="#catalog" data-category="SALE100"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><circle cx="8" cy="8" r="1.3"/><path d="m10 16 5-5"/></svg>Giảm 100%</a>
+      <a href="#catalog" data-category="SALE"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><circle cx="8" cy="8" r="1.3"/><path d="m11 16 4-4"/></svg>Sale 1–99%</a>
     </nav>
 
     <div class="header-actions">
+      <button type="button" class="header-search" id="header-search" aria-label="Tìm kiếm sản phẩm" title="Tìm game và asset">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/></svg>
+        <span>Tìm sản phẩm</span>
+        <kbd>/</kbd>
+      </button>
       <button type="button" id="theme-toggle" class="theme-toggle"
         aria-label="Chuyển chế độ tối sáng" title="Đổi giao diện tối / sáng">
         <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 15.2A8.7 8.7 0 0 1 8.8 3.4 8.8 8.8 0 1 0 20.6 15.2Z"/></svg>
@@ -95,10 +96,15 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
       </h1>
 
       <p>
-        Game miễn phí, game giảm giá, bản chơi thử
-        và Assets — một nơi để tìm kiếm
-        từ các cửa hàng chính thức.
+        Khám phá game miễn phí, các ưu đãi đang diễn ra, bản chơi thử
+        và tài nguyên phát triển game từ những cửa hàng chính thức.
       </p>
+      <div class="hero-actions">
+        <a class="hero-cta" href="#catalog">Khám phá ưu đãi
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+        </a>
+        <span class="hero-secondary"><span class="hero-status-dot" aria-hidden="true"></span> Danh mục được cập nhật tự động</span>
+      </div>
     </div>
   </div>
 
@@ -244,18 +250,74 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
         <span>GMT+7</span>
       </div>
 
-      <section id="scan-loading" class="scan-loading" role="status" aria-live="polite">
-        <div class="scan-hero-icon" aria-hidden="true">
-          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square">
-            <circle cx="27" cy="27" r="15"/><path d="M39 39L54 54M21 26l5 5 10-11"/>
-          </svg>
+      <section id="scan-loading" class="scan-loading" role="status" aria-label="Tiến độ cập nhật danh mục" aria-live="off">
+        <div class="scan-scene scan-scene-left" aria-hidden="true"></div>
+        <div class="scan-scene scan-scene-right" aria-hidden="true"></div>
+        <div class="scan-shell">
+          <div class="scan-topbar">
+            <div class="scan-top-brand">
+              <img src="/logo.png?v=__FG_VERSION__" alt="" decoding="async" aria-hidden="true">
+              <span>Free<strong>Games</strong></span>
+              <span class="scan-top-divider" aria-hidden="true"></span>
+              <small>KHÁM PHÁ ƯU ĐÃI</small>
+            </div>
+            <button id="scan-dismiss" class="scan-dismiss" type="button" aria-label="Đóng màn hình quét để xem danh mục">
+              Xem danh mục
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </button>
+          </div>
+
+          <div class="scan-content">
+            <div class="scan-hero-icon" aria-hidden="true">
+              <span class="scan-orbit"></span>
+              <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="45" cy="43" r="24" stroke-width="3.4"/>
+                <path d="m62 61 20 20" stroke-width="3.8"/>
+                <path d="m33 43 9 9 16-19" stroke-width="4"/>
+              </svg>
+            </div>
+
+            <p class="scan-overline"><span></span> FREEGAMES · TÌM KIẾM ƯU ĐÃI <span></span></p>
+            <h3>Đang tìm game &amp; assets <em>mới nhất</em></h3>
+            <p id="scan-message" class="scan-message" aria-live="polite">Đang kiểm tra giá và tình trạng ưu đãi ở các cửa hàng.</p>
+
+            <div class="scan-panel">
+              <div class="scan-panel-head">
+                <div class="scan-panel-label">
+                  <span class="scan-panel-symbol" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 0 0-14.1-5M4 4v5h5M4 13a8 8 0 0 0 14.1 5M20 20v-5h-5"/></svg>
+                  </span>
+                  <span class="scan-panel-title">Đang quét các cửa hàng</span>
+                  <span id="scan-count" class="scan-count">0/6 cửa hàng</span>
+                </div>
+                <span id="scan-percent" class="scan-percent">0%</span>
+              </div>
+              <div class="scan-track" id="scan-progress-track" role="progressbar" aria-label="Tiến độ kiểm tra cửa hàng" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span id="scan-progress" style="width:0%"></span>
+              </div>
+              <div id="scan-stores" class="scan-stores" aria-label="Tiến độ từng cửa hàng"></div>
+              <div class="scan-note">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.5"/></svg>
+                <span>Dữ liệu được đối chiếu với các cửa hàng chính thức. Bạn có thể xem danh mục trong lúc hệ thống tiếp tục cập nhật.</span>
+              </div>
+            </div>
+
+            <div class="scan-highlights" aria-label="Tính năng FreeGames">
+              <div class="scan-highlight">
+                <span class="scan-highlight-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-13h-7z"/></svg></span>
+                <span><strong>Cập nhật tự động</strong><small>Thông tin mới từ nhiều nguồn</small></span>
+              </div>
+              <div class="scan-highlight">
+                <span class="scan-highlight-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9zm-8 12h4"/></svg></span>
+                <span><strong>Thông báo ưu đãi</strong><small>Theo dõi qua Messenger</small></span>
+              </div>
+              <div class="scan-highlight">
+                <span class="scan-highlight-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5zm-9 10 9 5 9-5M3 17l9 5 9-5"/></svg></span>
+                <span><strong>Nhiều nền tảng</strong><small>Steam, Epic, GOG, itch.io, Unity, Fab</small></span>
+              </div>
+            </div>
+          </div>
         </div>
-        <p class="scan-overline">FREEGAMES · TÌM KIẾM ƯU ĐÃI</p>
-        <h3>Đang tìm game &amp; assets mới nhất</h3>
-        <p id="scan-message" class="scan-message">Đang kiểm tra giá và tình trạng ưu đãi ở các cửa hàng.</p>
-        <div class="scan-stat-line"><b id="scan-count">0/6 cửa hàng</b><span id="scan-percent">0%</span></div>
-        <div class="scan-track" aria-hidden="true"><span id="scan-progress" style="width:0%"></span></div>
-        <div id="scan-stores" class="scan-stores" aria-label="Tiến độ từng cửa hàng"></div>
       </section>
 
       <div id="grid" class="grid" aria-live="polite"></div>

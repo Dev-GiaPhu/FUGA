@@ -20,6 +20,13 @@ export function render(loadPage) {
       )
   );
 
+  document.querySelectorAll(".navigation [data-category]").forEach(link=>{
+    const active=link.dataset.category===state.category;
+    link.classList.toggle("is-active",active);
+    if(active)link.setAttribute("aria-current","page");
+    else link.removeAttribute("aria-current");
+  });
+
   drawSources(loadPage);
   drawAuxFilters(loadPage);
   drawActiveChips(loadPage);
