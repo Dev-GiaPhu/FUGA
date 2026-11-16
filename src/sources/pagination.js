@@ -26,7 +26,7 @@ export async function readStorefrontPages(baseURL, {pages=3, maxChars=1400000, t
         break;
       }
       // Some storefronts ignore ?page=N. Stop rather than rescanning page one.
-      if (result.length && result[0].html===html) break;
+      if (result.some(previous=>previous.html===html)) break;
       result.push({page,url,html});
     } catch(error) {
       if (page===1) throw error;
