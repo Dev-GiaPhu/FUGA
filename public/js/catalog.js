@@ -5,18 +5,33 @@ import { render, updateMetrics } from "./render.js";
 let activePageRequest = 0;
 let debounceSearch = null;
 
-/* Store logos are local inline vector marks; no third-party scripts or font CDNs. */
-const STORE_VECTOR_MARKS={
-  STEAM:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><circle cx="30" cy="15" r="9"/><circle cx="30" cy="15" r="4.2"/><circle cx="12.5" cy="31.5" r="7"/><path d="m18 28 10-8M6 27l9 6"/></svg>',
-  ITCH:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 19h30v18H9zM7 19l4-11h26l4 11-4 6-6-4-7 4-7-4-6 4z"/><path d="M19 37v-9h10v9"/></svg>',
-  UNITY:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="m20 5 18 4 6 18-16 14-19-6L4 18 20 5z"/><path d="m20 5 8 17-19 13m19-13 16 5M4 18l24 4"/></svg>'
-};
+/* Real vendor marks, self-hosted as SVG assets. No reconstructed brand glyphs. */
+export const STORE_LOGO_PATHS=Object.freeze({
+  STEAM:"/brands/steam.svg",
+  EPIC:"/brands/epic.svg",
+  GOG:"/brands/gog.svg",
+  ITCH:"/brands/itch.svg",
+  UNITY:"/brands/unity.svg",
+  FAB:"/brands/fab.svg"
+});
 function storeMark(store){
   const badge=element("span",undefined,"scan-store-badge");
   badge.dataset.source=store;
-  if(STORE_VECTOR_MARKS[store])badge.innerHTML=STORE_VECTOR_MARKS[store];
-  else badge.appendChild(element("span",
-    store==="EPIC"?"EPIC":store==="FAB"?"FAB":"GOG","scan-logo-letter"));
+  const url=STORE_LOGO_PATHS[store];
+  if(!url)return badge;
+  const img=element("img",undefined,"scan-store-logo");
+  img.src=url;
+  img.alt="";
+  img.width=30;
+  img.height=30;
+  img.decoding="async";
+  img.setAttribute("aria-hidden","true");
+  img.addEventListener("error",()=>{
+    // Accessible text remains present in the adjacent store name.
+    img.remove();
+    badge.classList.add("logo-unavailable");
+  },{once:true});
+  badge.appendChild(img);
   return badge;
 }
 export function setupStoreProgress(){
