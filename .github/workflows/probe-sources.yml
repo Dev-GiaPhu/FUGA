@@ -1,0 +1,22 @@
+name: Read-only storefront Sale probes
+on:
+  push:
+    branches: ["fix/catalog-integrity-*"]
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        source: [STEAM, EPIC, GOG, ITCH, UNITY, FAB]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Probe official Sale source without changing KV
+        run: node scripts/probe-live-sources.mjs ${{ matrix.source }}
