@@ -99,3 +99,27 @@ test("Fab Sale searches multiple pages and verifies matched item prices",async()
     assert.ok(offers.every(x=>x.source==="FAB"&&x.dealType==="SALE"));
   }finally{globalThis.fetch=original}
 });
+
+test("itch.io single-price card is accepted only after official product page confirms both prices",async()=>{
+  const original=globalThis.fetch;
+  let productPages=0;
+  globalThis.fetch=async input=>{
+    const u=new URL(input);
+    if(u.hostname==="studio.itch.io") {
+      productPages++;
+      return html('<h1>Characters</h1><div>On Sale! 33% Off 10.00€ 6.70€ EUR or more</div>');
+    }
+    const page=Number(u.searchParams.get("page")||1);
+    return html(`<div class="game_cell"><a href="https://studio.itch.io/item-${page}">Item</a>
+      <div class="game_title">Item ${page}</div><span>6.70€-33%</span></div>`);
+  };
+  try{
+    const games=await scanItchCatalog("SALE");
+    const assets=await scanItchAssets("SALE");
+    assert.equal(games.length,3);
+    assert.equal(assets.length,3);
+    assert.ok(games.every(item=>item.oldPrice==="10.00€"&&item.price==="6.70€"&&item.discount===33));
+    assert.ok(assets.every(item=>item.oldPrice==="10.00€"&&item.price==="6.70€"&&item.discount===33));
+    assert.ok(productPages>=3);
+  }finally{globalThis.fetch=original}
+});
