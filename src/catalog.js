@@ -421,7 +421,13 @@ export async function getCatalogPage(env, options = {}) {
   const validUpdated = snapshots.map(s => timestamp(s?.lastSuccessAt)).filter(Boolean);
   // Changes on any source invalidate a scrolling sequence, even if the
   // visible total or most recent overall timestamp stays the same.
-  const catalogRevision=snapshots.map(s=>s?.checkedAt||s?.updatedAt||"").join("|");
+  const revisions=snapshots.map(s=>s?.checkedAt||s?.updatedAt||"").join("|");
+  // Opaque, non-secret revision identifier: do not expose six internal scan
+  // timestamps directly to the browser's Network panel.
+  let revisionHash=2166136261;
+  for(let i=0;i<revisions.length;i++)
+    revisionHash=Math.imul(revisionHash^revisions.charCodeAt(i),16777619);
+  const catalogRevision=(revisionHash>>>0).toString(36);
   return {
     ok: true, page: current, pageSize, total, pages, catalogRevision,
     offers: selected.flatMap(p => p.stores),
