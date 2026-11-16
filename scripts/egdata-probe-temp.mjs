@@ -58,3 +58,16 @@ try{
     currency:x.price?.price?.currencyCode,discount:x.price?.price?.discountPrice,
     original:x.price?.price?.originalPrice,rule:x.price?.appliedRules?.[0]?.endDate}))}));
 }catch(e){console.log("EGDATA_VN_PROBE",JSON.stringify({error:String(e.message).slice(0,120)}))}
+
+try{
+  const {scanEpicMarketSales}=await import("../src/sources/epic-market.js");
+  const matches=await scanEpicMarketSales();
+  const groups=matches.reduce((x,item)=>(x[item.dealType]=(x[item.dealType]||0)+1,x),{});
+  console.log("EGDATA_LIVE_PARSER_RESULT",JSON.stringify({
+    count:matches.length,groups,
+    samples:matches.slice(0,3).map(x=>({title:x.title,url:x.url,
+      oldPrice:x.oldPrice,price:x.price,discount:x.discount,endsAt:x.endsAt,confidence:x.confidence}))
+  }));
+}catch(error){
+  console.log("EGDATA_LIVE_PARSER_RESULT",JSON.stringify({error:String(error.message).slice(0,180)}));
+}
