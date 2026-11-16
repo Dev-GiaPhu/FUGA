@@ -177,13 +177,7 @@ export function processQueue() {
 }
 
 export function lookupDetails(product, card, renderCard) {
-  if (
-    !["FREE", "ASSET"].includes(
-      product.category
-    )
-  ) {
-    return;
-  }
+  if(typeof renderCard!=="function")return;
 
   const missing = product.stores.filter(
     offer => {

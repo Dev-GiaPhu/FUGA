@@ -307,8 +307,8 @@ export function drawCard(product) {
   card.appendChild(body);
 
   // No bulk detail rescans when opening the website. Enrich only on interaction.
-  card.addEventListener("mouseenter",()=>lookupDetails(product,card),{once:true});
-  card.addEventListener("focusin",()=>lookupDetails(product,card),{once:true});
+  card.addEventListener("mouseenter",()=>lookupDetails(product,card,drawCard),{once:true});
+  card.addEventListener("focusin",()=>lookupDetails(product,card,drawCard),{once:true});
 
   return card;
 }
