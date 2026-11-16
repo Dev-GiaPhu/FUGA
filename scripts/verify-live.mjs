@@ -24,6 +24,10 @@ for(const path of ["/app.css","/css/base.css","/app.js","/js/state.js"]){
  console.log("ASSET_OK",path,body.length);
 }
 const html=await(await get("/")).text();
+assert.match(html,/<title>FreeGames —/,"Website title must use FreeGames");
+assert.ok(html.includes("FREEGAMES • ƯU ĐÃI GAME"),"Top utility bar must use FreeGames");
+assert.ok(!html.includes("FGASSETS • GAME DEALS & ASSETS"),"Old ecosystem label must be removed");
+
 const tabMarkup=html.match(/<div class="tabs" id="tabs">([\s\S]*?)<\/div>/)?.[1]||"";
 const tabCategories=[...tabMarkup.matchAll(/data-category="([A-Z0-9]+)"/g)].map(x=>x[1]);
 assert.deepEqual(tabCategories,["ALL","FREE","SALE100","SALE"],
@@ -56,6 +60,8 @@ for(let attempt=0;attempt<16;attempt++){
 assert.ok(consistent,"Cloudflare footer and health versions did not converge");
 assert.match(health.version,/^18\.\d{2,}$/,"Version must change on new deployment");
 console.log("DEPLOYED_VERSION_OK","V"+health.version);
+assert.equal(health.descriptionTranslationConfigured,true,
+  "Cloudflare Workers AI binding is required for Vietnamese Facebook synopses");
 console.log("HEALTH_OK",health.version,health.catalogStorage);
 
 // Regression for the exact duplicate shown in the FG&UA screenshot.
