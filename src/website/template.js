@@ -269,11 +269,17 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 
           <div class="scan-content">
             <div class="scan-hero-icon" aria-hidden="true">
-              <span class="scan-orbit"></span>
-              <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="45" cy="43" r="24" stroke-width="3.4"/>
-                <path d="m62 61 20 20" stroke-width="3.8"/>
-                <path d="m33 43 9 9 16-19" stroke-width="4"/>
+              <svg class="scan-search-symbol" viewBox="0 0 100 100" fill="none" focusable="false">
+                <defs>
+                  <linearGradient id="scan-search-gradient" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#ffc19b"/>
+                    <stop offset="55%" stop-color="#ff9559"/>
+                    <stop offset="100%" stop-color="#ed612d"/>
+                  </linearGradient>
+                </defs>
+                <circle cx="42" cy="41" r="25" stroke="url(#scan-search-gradient)" stroke-width="7"/>
+                <path d="M61 60L80 79" stroke="#ff9559" stroke-width="10" stroke-linecap="round"/>
+                <path d="M30 41L39 50L55 33" stroke="#fff3e9" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>
 
