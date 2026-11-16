@@ -76,124 +76,100 @@ export function unityProductTitle(html, url) {
   return tidy(slug.replace(/-\d+$/, "").replace(/-/g, " "), 160);
 }
 
+/**
+ * The official Unity listing renders actual products as:
+ * <a href="/packages/package/ID" data-test="product-card-name">...</a>
+ * <span data-test="product-card-current-price">...</span>
+ * <span data-test="product-card-original-price">...</span>
+ * Navigation links have no product-card-name and must never be used as products.
+ */
 export function unityListingEntries(html) {
-  const cleaned=String(html||"").replace(/\\u002F/gi,"/").replace(/\\\//g,"/")
-    .replace(/&amp;/g,"&");
-  const expression=/(?:https?:\/\/(?:assetstore|marketplace)\.unity\.com)?\/packages\/(?:[a-z\d._~%\-]+\/){0,6}[a-z\d._~%\-]*-\d{4,9}(?=[?\s"'<]|$)/gi;
-  const seen=new Map();
-  const found=[...cleaned.matchAll(expression)];
-  for (let i=0;i<found.length;i++) {
-    let url=found[i][0];
-    if (url.startsWith("/"))url="https://assetstore.unity.com"+url;
-    if (!validStoreURL(url,"UNITY"))continue;
-    const canonical=new URL(url);url=canonical.origin+canonical.pathname.replace(/\/$/,"");
-    // Một sản phẩm có nhiều link trùng. Giới hạn cửa sổ tại link sản phẩm kế tiếp.
-    const next=found.slice(i+1).find(x=>x[0]!==found[i][0]);
-    const stop=Math.min(cleaned.length,found[i].index+4800,next?next.index:cleaned.length);
-    const piece=cleaned.slice(Math.max(0,found[i].index-200),stop);
-    const visible=textOnly(piece);
-    if (/Sale starts\s+\d/i.test(visible.slice(0,200)) && !/Sale ends/i.test(visible)) continue;
-    let title="";
-    const anchors=[...piece.matchAll(/<a\b[^>]*>([\s\S]{0,500}?)<\/a>/gi)];
-    for (const a of anchors) {
-      if (!a[0].includes(url.split("/").pop()))continue;
-      const t=textOnly(a[1]);if (t.length>3 && t.length<160 && !/^(free|sale|view|learn more)$/i.test(t)) {title=t;break}
-    }
-    if (!title) {
-      const img=piece.match(/<img\b[^>]*>/i)?.[0]||"";
-      title=tidy(attr(img,"alt"),160);
-    }
-    if (!title)title=unityProductTitle("",url);
-    const price=unitySalePrices(cleaned.slice(found[i].index,stop));
-    const old=seen.get(url);
-    if (!old || (!old.price && price)) seen.set(url,{url,title,price});
+  const cleaned=String(html||"").replace(/\\u002F/gi,"/").replace(/\\\//g,"/");
+  const anchors=[...cleaned.matchAll(/<a\b(?=[^>]*data-test=["']product-card-name["'])[^>]*>[\s\S]*?<\/a>/gi)];
+  const entries=[];
+  const seen=new Set();
+  for(let i=0;i<anchors.length;i++){
+    const anchor=anchors[i][0];
+    const href=attr(anchor.match(/^<a\b[^>]*>/i)?.[0]||"","href");
+    let url;
+    try{url=new URL(href,"https://assetstore.unity.com").href}catch{continue}
+    if(!validStoreURL(url,"UNITY")||!new URL(url).pathname.startsWith("/packages/")||seen.has(url))continue;
+    const title=cleanProductTitle(textOnly(anchor));
+    if(!title)continue;
+    const begin=anchors[i].index+anchor.length;
+    const next=anchors[i+1]?.index ?? cleaned.length;
+    const segment=cleaned.slice(begin,Math.min(next,begin+9500));
+    const extract=test=>{
+      const match=segment.match(new RegExp('<(?:span|div)\\b(?=[^>]*data-test=["\\\']'+test+'["\\\'])[^>]*>([\\s\\S]*?)<\\/(?:span|div)>','i'));
+      return textOnly(match?.[1]||"").replace(/<!--.*?-->/g,"").replace(/\s+/g,"").trim();
+    };
+    const price=extract("product-card-current-price");
+    const oldPrice=extract("product-card-original-price");
+    const discountText=extract("product-card-discount");
+    const discount=Number(discountText.match(/\d{1,3}/)?.[0]||0);
+    const sale=discount>0&&discount<100&&validDiscountPair(price,oldPrice,discount)
+      ?{price,oldPrice,discount}:null;
+    seen.add(url);
+    entries.push({url,title,price:sale,shownPrice:price,image:""});
   }
-  return [...seen.values()];
+  return entries;
 }
 
 export async function scanUnitySales() {
-  const listings=await Promise.allSettled(UNITY_SALE_LISTINGS.map(link=>
-    readStorefrontPages(link,{pages:2,maxChars:4500000,timeout:9000})
-  ));
-  if (listings.every(item=>item.status==="rejected"))throw new Error("Không lấy được danh mục Sale Unity");
+  const listingResults=await Promise.allSettled(
+    UNITY_SALE_LISTINGS.map(link=>readStorefrontPages(link,{pages:3,maxChars:4500000,timeout:10000}))
+  );
+  if(listingResults.every(r=>r.status==="rejected"))
+    throw new Error("Không tải được danh sách Sale Unity");
   const candidates=new Map();
-  for(const listing of listings){
-    if(listing.status!=="fulfilled")continue;
-    for(const page of listing.value){
+  for(const result of listingResults){
+    if(result.status!=="fulfilled")continue;
+    for(const page of result.value){
       for(const item of unityListingEntries(page.html)){
-        const old=candidates.get(item.url);
-        if(!old||(!old.price&&item.price))candidates.set(item.url,item);
+        if(item.price&&!candidates.has(item.url))candidates.set(item.url,item);
       }
     }
   }
-  if(!candidates.size)throw new Error("Unity Sale không trả về liên kết sản phẩm");
-  // Scan all candidates with prices first; verify a bounded group of price-less cards.
-  const items=[...candidates.values()];
-  const priced=items.filter(item=>item.price);
-  const needsDetail=items.filter(item=>!item.price).slice(0,45);
-  const all=[...priced,...needsDetail].slice(0,220);
-  const verified=[];
-  let cursor=0;
-  async function worker(){while(cursor<all.length){
-    const item=all[cursor++];
-    let price=item.price;
-    let page=null;
-    if(!price) {
-      try{
-        page=await fetchStorePage({source:"UNITY",url:item.url});
-        price=unitySalePrices(page.html);
-      }catch{}
-    }
-    if(!price||!validDiscountPair(price.price,price.oldPrice,price.discount))continue;
-    const image=page?.html?metaImage(page.html,page.url):"";
-    verified.push({id:"UNITY_SALE_"+item.url.split("/").pop(),source:"UNITY",
-      category:"ASSET",dealType:"SALE",asset:true,platform:"Unity",kind:"Unity Asset Sale",
-      title:item.title,url:item.url,image:imageHostAllowed(image,"UNITY")?image:"",
-      oldPrice:price.oldPrice,price:price.price,discount:price.discount,
-      checkedAt:new Date().toISOString(),confidence:"HIGH"});
-  }}
-  await Promise.all(Array.from({length:5},worker));
-  if(!verified.length)throw new Error("Unity Sale có trang sản phẩm nhưng không đọc được cặp giá xác minh");
-  return uniqueOffers(verified);
+  if(!candidates.size)
+    throw new Error("Trang Unity Sale trả sản phẩm nhưng không có cặp giá đã xác minh");
+  const offers=[...candidates.values()].map(item=>({
+    id:"UNITY_SALE_"+item.url.split("/").pop(),
+    source:"UNITY",category:"ASSET",dealType:"SALE",asset:true,
+    platform:"Unity",kind:"Unity Asset Sale",title:item.title,url:item.url,image:item.image,
+    oldPrice:item.price.oldPrice,price:item.price.price,discount:item.price.discount,
+    checkedAt:new Date().toISOString(),confidence:"HIGH"
+  }));
+  return uniqueOffers(offers);
 }
 
 export async function scanUnityFree() {
-  const listings=[
+  const listingURLs=[
     "https://assetstore.unity.com/listing?nf-ec_price_filter=0...0",
     "https://assetstore.unity.com/listing?nf-ec_price_filter=0...0&sortCriteria=%40first_published_at+descending"
   ];
-  const responses=await Promise.allSettled(listings.map(async link=>{
-    const r=await fetch(link,{signal:AbortSignal.timeout(9500),headers:{Accept:"text/html"}});
-    if(!r.ok)throw new Error("Unity Free HTTP "+r.status);
-    return (await r.text()).slice(0,4500000);
-  }));
-  if (responses.every(r=>r.status==="rejected"))throw new Error("Unity Free chưa trả được danh mục");
-  const items=new Map();
-  for(const response of responses){
-    if(response.status!=="fulfilled")continue;
-    for(const item of unityListingEntries(response.value).slice(0,96)){
-      items.set(item.url,{id:"UNITY_FREE_"+item.url.split("/").pop(),source:"UNITY",
-        category:"ASSET",dealType:"FREE",asset:true,freePermanent:true,platform:"Unity",
-        kind:"Game Asset",title:item.title,url:item.url,image:"",oldPrice:"",
-        price:"Miễn phí",discount:0,checkedAt:new Date().toISOString(),confidence:"HIGH"});
+  const results=await Promise.allSettled(
+    listingURLs.map(url=>readStorefrontPages(url,{pages:2,maxChars:4500000,timeout:9500}))
+  );
+  if(results.every(r=>r.status==="rejected"))throw new Error("Unity Free chưa trả được danh mục");
+  const offers=new Map();
+  for(const result of results){
+    if(result.status!=="fulfilled")continue;
+    for(const page of result.value){
+      for(const item of unityListingEntries(page.html)){
+        // A listing filter alone is not sufficient. Verify the actual card price.
+        if(!/^(?:free|miễn phí|0(?:[.,]0+)?(?:\s*(?:USD|VND|₫|đ))?|\$0(?:\.0+)?|€0(?:\.0+)?|£0(?:\.0+)?)$/i.test(item.shownPrice))continue;
+        offers.set(item.url,{
+          id:"UNITY_FREE_"+item.url.split("/").pop(),
+          source:"UNITY",category:"ASSET",dealType:"FREE",asset:true,freePermanent:true,
+          platform:"Unity",kind:"Game Asset",title:item.title,url:item.url,image:item.image,
+          oldPrice:"",price:"Miễn phí",discount:0,
+          checkedAt:new Date().toISOString(),confidence:"HIGH"
+        });
+      }
     }
   }
-  if(!items.size)throw new Error("Unity Free không tìm thấy liên kết sản phẩm");
-  const values=[...items.values()];
-  let cursor=0;
-  async function coverWorker(){while(cursor<Math.min(values.length,18)){
-    const offer=values[cursor++];
-    try{
-      const page=await fetchStorePage(offer);
-      if(!page.html)continue;
-      const image=metaImage(page.html,page.url);
-      if(imageHostAllowed(image,"UNITY"))offer.image=image;
-      const title=unityProductTitle(page.html,page.url);
-      if(cleanProductTitle(title))offer.title=title;
-    }catch{}
-  }}
-  await Promise.all(Array.from({length:3},coverWorker));
-  return uniqueOffers(values);
+  if(!offers.size)throw new Error("Unity Free không có thẻ giá miễn phí đã xác minh");
+  return uniqueOffers([...offers.values()]);
 }
 
 export function unityPacificDeadline(match) {
