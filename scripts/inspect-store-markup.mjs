@@ -1,11 +1,10 @@
 import {unityListingEntries,unityProductLinks,unitySalePrices} from "../src/sources/unity.js";
 import {textOnly} from "../src/utils.js";
-
 function inspect(name,html){
   const escaped=html.replace(/\\u002f/gi,"/").replace(/\\\//g,"/");
-  const pkg=[...escaped.matchAll(/\\/packages\\/[^"\\s<>\\]+/g)];
-  const slugs=[...escaped.matchAll(/\\/(?:en-US\\/)?p\\/[a-zA-Z0-9-]+/g)];
-  const amount=(html.match(/\\$\\s*\\d+(?:\\.\\d{2})?/g)||[]).length;
+  const pkg=[...escaped.matchAll(/\/packages\/[a-zA-Z0-9_/%.-]+/g)];
+  const slugs=[...escaped.matchAll(/\/(?:en-US\/)?p\/[a-zA-Z0-9-]+/g)];
+  const amount=(html.match(/\$\s*\d+(?:\.\d{2})?/g)||[]).length;
   console.log("MARKUP",JSON.stringify({name,bytes:html.length,packageURLs:pkg.length,epicURLs:slugs.length,dollarPrices:amount,
     nextdata:html.includes("__NEXT_DATA__"),redux:html.includes("window.__"),
     sampleUrl:pkg[0]?.[0]||slugs[0]?.[0]||"",
