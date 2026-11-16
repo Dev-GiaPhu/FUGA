@@ -231,3 +231,21 @@ if(requestedCategory==="COUPON"){
 
 
 $("refresh-sources")?.addEventListener("click",()=>load({refresh:true}));
+
+/* HEADER SEARCH — same catalog input, no duplicate filtering implementation. */
+function focusCatalogSearch(){
+  const input=$("search");
+  if(!input)return;
+  input.scrollIntoView?.({behavior:"smooth",block:"center"});
+  input.focus?.({preventScroll:true});
+}
+$("header-search")?.addEventListener("click",focusCatalogSearch);
+document.addEventListener?.("keydown",event=>{
+  const tag=event.target?.tagName?.toLowerCase?.()||"";
+  const editing=tag==="input"||tag==="textarea"||tag==="select"||event.target?.isContentEditable;
+  if((event.key==="/"&&!editing&&!event.altKey&&!event.ctrlKey&&!event.metaKey)||
+     ((event.ctrlKey||event.metaKey)&&event.key?.toLowerCase?.()==="k")){
+    event.preventDefault();
+    focusCatalogSearch();
+  }
+});
