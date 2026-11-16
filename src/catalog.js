@@ -216,7 +216,10 @@ export async function refreshStore(env,store,{force=false}={}){
         errors.push({source:store,feed:job.kind,
           message:enriched.unverified+" sản phẩm giảm 100% thiếu giá gốc xác minh; không đưa vào Miễn phí"});
       }
-      if(!current.length && previous.length &&
+      // Epic's successful public promotion snapshot is authoritative for current
+      // giveaway/limited Sale items: remove vanished deals immediately. A stale
+      // 36-hour retention made Epic appear to have outdated or missing offers.
+      if(store!=="EPIC" && !current.length && previous.length &&
         (Date.now()-timestamp(feeds[job.kind]?.checkedAt))<36*3600000){
         errors.push({source:store,feed:job.kind,message:"Lần cập nhật này chưa có kết quả; đang giữ dữ liệu cũ còn hiệu lực"});
       }else{
