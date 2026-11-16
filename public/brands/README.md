@@ -9,8 +9,8 @@ These SVG files are reproduced brand marks, not hand-drawn substitutes.
 | gog.svg | [Simple Icons · GOG.com](https://github.com/simple-icons/simple-icons/blob/develop/icons/gogdotcom.svg) |
 | itch.svg | [Simple Icons · Itch.io](https://github.com/simple-icons/simple-icons/blob/develop/icons/itchdotio.svg) |
 | unity.svg | [Simple Icons · Unity](https://github.com/simple-icons/simple-icons/blob/develop/icons/unity.svg) |
-| fab.svg | [Wikimedia Commons · Fab wordmark](https://commons.wikimedia.org/wiki/File:Fab_wordmark.svg), credited there to Epic Games |
+| fab-official.svg | [Fab.com official dark-theme favicon](https://static.fab.com/static/builds/web/dist/frontend/assets/images/common/favicon/0474bf3a774e077cf48b0c755890d7ed-v1.svg) (also copied to fab.svg for legacy links) |
 
-The Simple Icons project distributes the glyphs as CC0. Fab's SVG is marked as a public-domain text logo on Wikimedia Commons, with trademark considerations noted there. Brand names and symbols remain the trademarks of their respective owners and only identify each external storefront.
+The Simple Icons project distributes the glyphs as CC0. Fab's SVG is the favicon served by the official Fab marketplace; the Fab brand remains subject to Epic Games trademark requirements. Brand names and symbols remain the trademarks of their respective owners and only identify each external storefront.
 
-The browser loads the files from /brands/*.svg, served by the site's own Cloudflare ASSETS binding. The original logo shapes have not been redrawn or replaced by typography; CSS applies a white monochrome color treatment to ensure legibility on dark store tiles.
+The browser loads the files from /brands/*.svg, served by the site's own Cloudflare ASSETS binding. The original logo shapes have not been redrawn or replaced by typography; The SVGs themselves carry the proper fill colors and CSS does not invert the image pixels. The Fab icon uses a cache-distinct path to avoid stale browsers displaying the distorted oval wordmark.
