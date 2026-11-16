@@ -61,3 +61,27 @@ try{
   }catch(error){console.log("EPIC_SCANNER_RESULT",JSON.stringify({type,error:String(error.message).slice(0,120)}))}
  }
 }catch(error){console.log("EPIC_SCANNER_IMPORT",String(error.message))}
+
+/* Compare the public Worker result without any admin token. */
+for(const url of [
+ "https://freegames.fgassets.id.vn/api/catalog-status",
+ "https://freegames.fgassets.id.vn/api/catalog-page?source=EPIC&category=ALL",
+ "https://store-content.ak.epicgames.com/api/en-US/content/store",
+ "https://store-content.ak.epicgames.com/api/en-US/content/free-games"
+]){
+ try{
+  const r=await fetch(url,{signal:AbortSignal.timeout(10000),headers:{Accept:"application/json"}});
+  const text=await r.text();
+  let summary={host:new URL(url).hostname,path:new URL(url).pathname,status:r.status,
+   size:text.length,contentType:r.headers.get("content-type")};
+  if(text.startsWith("{")){
+   const data=JSON.parse(text);
+   if(data.sources)summary.epic=data.sources.find(x=>x.source==="EPIC");
+   if(Array.isArray(data.offers))summary.epicCatalog={total:data.total,offers:data.offers.length,
+     sourceCounts:data.sourceCounts};
+   if(url.includes("store-content"))summary.rootKeys=Object.keys(data).slice(0,15);
+  }
+  console.log("EPIC_RUNTIME_PROBE",JSON.stringify(summary));
+ }catch(error){console.log("EPIC_RUNTIME_PROBE",JSON.stringify({host:new URL(url).hostname,
+    path:new URL(url).pathname,error:String(error.message).slice(0,120)}))}
+}
