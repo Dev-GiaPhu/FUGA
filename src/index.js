@@ -343,6 +343,14 @@ export default {
         }catch(error){return json({ok:false,error:tidy(error.message)},503)}
       }
 
+      if(path==="/internal/facebook-repair"){
+        // Authenticated one-off retry, edits existing Page posts only; no new posts.
+        return json(await migrateLegacyPagePosts(env,{
+          maxEdits:Math.min(15,Math.max(1,Number(body.maxEdits)||8)),
+          force:body.force===true
+        }));
+      }
+
       if (path === "/internal/notify") {
         return sendNotifications(
           body,
