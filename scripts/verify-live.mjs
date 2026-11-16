@@ -35,12 +35,27 @@ const kindScript=await(await get("/js/state.js")).text();
 assert.match(kindScript,/\["DEMO",\s*"Demo"\]/,"Demo must be available in sidebar TYPES");
 console.log("FILTER_LAYOUT_OK",JSON.stringify(tabCategories));
 
-const health=await(await get("/health")).json();
+// Require the current GitHub deploy version, not merely two matching old edge responses.
+const expectedVersion=process.env.GITHUB_RUN_NUMBER
+  ? "18."+String(Number(process.env.GITHUB_RUN_NUMBER)).padStart(2,"0") : null;
+// Different Cloudflare edge instances can briefly return different versions after deployment.
+let health=null,liveHTML=html,consistent=false;
+for(let attempt=0;attempt<16;attempt++){
+ health=await(await get("/health")).json();
+ liveHTML=await(await get("/?verification="+attempt)).text();
+ if(health.ok && (!expectedVersion||health.version===expectedVersion) &&
+    liveHTML.includes("V"+health.version) &&
+    liveHTML.includes("/app.js?v="+health.version)){
+   consistent=true;
+   break;
+ }
+ console.log("VERSION_PROPAGATING",attempt,health.version,
+   (liveHTML.match(/footer-version[^]*?<strong>([^<]+)/)||[])[1]||"none");
+ await new Promise(resolve=>setTimeout(resolve,2000));
+}
+assert.ok(consistent,"Cloudflare footer and health versions did not converge");
 assert.match(health.version,/^18\.\d{2,}$/,"Version must change on new deployment");
-assert.ok(html.includes("V"+health.version),"Footer version must match deployed Worker");
-assert.ok(html.includes("/app.js?v="+health.version),"JS must use versioned cache key");
 console.log("DEPLOYED_VERSION_OK","V"+health.version);
-assert.equal(health.ok,true);
 console.log("HEALTH_OK",health.version,health.catalogStorage);
 
 // Regression for the exact duplicate shown in the FG&UA screenshot.
