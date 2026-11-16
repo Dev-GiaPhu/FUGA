@@ -288,8 +288,12 @@ export async function scanSteamFeaturedDeals(){
   const response=await fetch(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(9000)});
   if(!response.ok)throw new Error("Steam Featured HTTP "+response.status);
   const body=await response.json();
-  const products=body?.specials?.items;
-  if(!Array.isArray(products))throw new Error("Steam Featured chưa có danh sách Sale");
+  // Steam can publish live discounted games in other merchandising sections
+  // when its "specials" bucket is empty. Validate the actual price pair
+  // rather than assuming a product is on sale from its section name.
+  const products=[body?.specials,body?.top_sellers,body?.new_releases]
+    .flatMap(section=>Array.isArray(section?.items)?section.items:[]);
+  if(!products.length) return []; // An empty featured bucket is not a scan failure.
   const offers=[];
   for(const item of products){
     const id=Number(item.id),old=Number(item.original_price),current=Number(item.final_price);
