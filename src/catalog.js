@@ -14,6 +14,7 @@ import { priceNumber, validDiscountPair, validStoreURL } from "./utils.js";
 export const CATALOG_PREFIX="catalog:v16:";
 
 export const STORE_FEED_TTL_MS=6*60*60*1000;
+export const CATALOG_SCHEMA_VERSION=2; // force one re-scan after parser corrections
 
 export function catalogKV(env){
   for(const binding of [env.FG_CATALOG,env.FG_POSTS]){
@@ -172,7 +173,8 @@ export async function refreshStore(env,store,{force=false}={}){
   if(!CONFIG.SOURCES.includes(store))throw new Error("Nguồn không hợp lệ");
   const old=await readSnapshot(env,store);
   const age=old?.checkedAt?Date.now()-timestamp(old.checkedAt):Infinity;
-  if(!force&&age<STORE_FEED_TTL_MS)return {...old,skipped:"recent"};
+  if(!force&&old?.schemaVersion===CATALOG_SCHEMA_VERSION&&age<STORE_FEED_TTL_MS)
+    return {...old,skipped:"recent"};
   const jobs=storeFeeds(store,env),results=await Promise.allSettled(jobs.map(j=>j.load()));
   const feeds={...old?.feeds};const errors=[];let changed=false;
   for(let i=0;i<jobs.length;i++){
@@ -206,10 +208,17 @@ export async function refreshStore(env,store,{force=false}={}){
       errors.push({source:store,feed:job.kind,message:tidy(result.reason?.message||result.reason,155)});
     }
   }
-  // Keep last verified feed if upstream is blocked. Never replace a good snapshot with empty errors.
+  // Old Sale data without a verified expiry must not remain published indefinitely.
+  for(const [name,feed] of Object.entries(feeds)){
+    if(!/sale|featured/i.test(name)||!feed?.offers?.length)continue;
+    if(Date.now()-timestamp(feed.checkedAt)>36*3600000){
+      feeds[name]={offers:[],checkedAt:feed.checkedAt,stale:true};
+      errors.push({source:store,feed:name,message:"Đã ẩn ưu đãi Sale quá 36 giờ chưa xác minh lại"});
+    }
+  }
   const collected=Object.values(feeds).flatMap(feed=>feed?.offers||[]);
   const offers=uniqueOffers(collected).filter(x=>normalizedSource(x.source)===store);
-  const record={source:store,offers,feeds,errors,updatedAt:new Date().toISOString(),
+  const record={schemaVersion:CATALOG_SCHEMA_VERSION,source:store,offers,feeds,errors,updatedAt:new Date().toISOString(),
     checkedAt:new Date().toISOString(),lastSuccessAt:changed?new Date().toISOString():old?.lastSuccessAt||"",
     state:errors.length?(changed?"partial":"stale"):"ok"};
   if(!changed&&!old){record.state="unavailable"}
@@ -224,7 +233,10 @@ export async function catalogStatus(env){
     source:store,ready:!!snapshots[i],count:snapshots[i]?.offers?.length||0,
     state:snapshots[i]?.state||"pending",updatedAt:snapshots[i]?.lastSuccessAt||"",
     deals:Object.fromEntries(["FREE","SALE100","SALE","COUPON","DEMO"].map(deal=>[
-      deal,(snapshots[i]?.offers||[]).filter(item=>item.dealType===deal).length])),
+      deal,uniqueOffers(snapshots[i]?.offers||[]).filter(item=>item.dealType===deal).length])),
+    warnings:(snapshots[i]?.errors||[]).map(x=>({feed:x.feed,message:tidy(x.message,150)})),
+    checkedAt:snapshots[i]?.checkedAt||"",
+    schemaVersion:snapshots[i]?.schemaVersion||1,
     feedCounts:Object.fromEntries(Object.entries(snapshots[i]?.feeds||{}).map(([name,feed])=>[
       name,feed?.offers?.length||0]))
   }));
