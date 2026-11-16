@@ -2,8 +2,10 @@
 import { CONFIG } from "../config.js";
 import { cachedDetails, findCover } from "../images.js";
 import { dateVN, normalizeOffer, sourceName, tidy, timestamp, validStoreURL } from "../utils.js";
+import { vietnameseProductDescription, vietnameseText } from "./descriptions.js";
 
 export function facebookCaption(offer) {
+  if(!vietnameseText(offer.description))throw new Error("Thiếu mô tả tiếng Việt thật của sản phẩm");
   const asset=offer.category==="ASSET";
   const demo=offer.dealType==="DEMO";
   const sale100=offer.dealType==="SALE100";
@@ -11,11 +13,7 @@ export function facebookCaption(offer) {
   const prefix=asset?"🧩 ASSET":"🎮 GAME";
   const heading=demo?"🎮 BẢN CHƠI THỬ":offer.dealType==="COUPON"?prefix+" MIỄN PHÍ VỚI MÃ":sale100?prefix+" GIẢM 100%":
     sale?prefix+" ĐANG GIẢM GIÁ":prefix+" MIỄN PHÍ";
-  const description=tidy(offer.description,440)||[
-    offer.title+" là "+(asset?"tài nguyên phát triển game":demo?"bản chơi thử":"trò chơi")+
-    " được giới thiệu trên "+sourceName(offer.source)+
-    ". Xem nội dung, tính năng và điều kiện sử dụng tại cửa hàng chính thức."
-  ].join("");
+  const description=tidy(offer.description,440);
   // Present the product introduction immediately below its name, before the deal metadata.
   const lines=[heading,"━━━━━━━━━━━━━━━━━━","","✨ "+offer.title,"",
     "📝 GIỚI THIỆU SẢN PHẨM",description,"",
@@ -102,13 +100,34 @@ export async function graphPost(path, data, env) {
   return result;
 }
 
+/** Prepare a social post with factual metadata before reserving any publishing slot. */
+export async function prepareFacebookOffer(raw, env) {
+  const offer=normalizeOffer(raw);
+  if(!offer)return null;
+  let details={};
+  try{details=await cachedDetails(offer)}catch(error){
+    console.warn("Social product detail:",tidy(error.message,120));
+  }
+  const translated=await vietnameseProductDescription(offer,env,{
+    official:details.description||"",fetchDetails:!details.description
+  });
+  if(!translated)return null;
+  offer.description=translated;
+  if(details.image)offer.image=details.image;
+  if(details.oldPrice)offer.oldPrice=details.oldPrice;
+  if(details.endsAt)offer.endsAt=details.endsAt;
+  if(details.url&&validStoreURL(details.url,offer.source))offer.url=details.url;
+  return offer;
+}
+
 export async function publishOffer(
   raw,
   env,
   {
     published = true,
     test = false,
-    force = false
+    force = false,
+    prepared = false
   } = {}
 ) {
   if (
@@ -122,62 +141,14 @@ export async function publishOffer(
     };
   }
 
-  const offer = normalizeOffer(raw);
-
-  if (!offer) {
-    return {
-      ok: true,
-      posted: false,
-      error: "Invalid offer"
-    };
+  const offer=prepared?normalizeOffer(raw):await prepareFacebookOffer(raw,env);
+  if(!offer){
+    return {ok:true,posted:false,skipped:true,reason:"missing-verified-vietnamese-description"};
   }
-
-  if (
-    !test &&
-    offer.confidence !== "HIGH"
-  ) {
-    return {
-      ok: true,
-      posted: false,
-      skipped: true
-    };
-  }
-
-  if (
-    offer.endsAt &&
-    timestamp(offer.endsAt) <= Date.now()
-  ) {
-    return {
-      ok: true,
-      posted: false,
-      skipped: true
-    };
-  }
-
-  const details = await cachedDetails(offer);
-  if (details.description) offer.description=details.description;
-
-  if (details.image) {
-    offer.image = details.image;
-  }
-
-  if (details.oldPrice) {
-    offer.oldPrice = details.oldPrice;
-  }
-
-  if (details.endsAt) {
-    offer.endsAt = details.endsAt;
-  }
-
-  if (
-    details.url &&
-    validStoreURL(
-      details.url,
-      offer.source
-    )
-  ) {
-    offer.url = details.url;
-  }
+  if(!test&&offer.confidence!=="HIGH")
+    return {ok:true,posted:false,skipped:true,reason:"unverified-offer"};
+  if(offer.endsAt&&timestamp(offer.endsAt)<=Date.now())
+    return {ok:true,posted:false,skipped:true,reason:"expired"};
 
   const cover = await findCover(offer);
 
