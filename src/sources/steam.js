@@ -303,27 +303,44 @@ export async function scanSteamFeaturedDeals(){
 }
 
 export async function scanSteamPermanentFree() {
-  const url=new URL("https://store.steampowered.com/search/results/");
-  Object.entries({start:"0",count:"80",cc:"vn",l:"english",infinite:"1",
-    ignore_preferences:"1",maxprice:"free",category1:"998",sort_by:"Reviews_DESC"})
-    .forEach(([key,value])=>url.searchParams.set(key,value));
-  const response=await fetch(url.href,{signal:AbortSignal.timeout(9000),headers:{Accept:"application/json,text/html"}});
-  if (!response.ok) throw new Error("Steam Free-to-Play HTTP "+response.status);
-  const raw=await response.text();let html=raw;
-  if (raw.trim().startsWith("{")) {try{html=JSON.parse(raw).results_html||""}catch{html=""}}
-  const rows=html.match(/<a\b[^>]*class=["'][^"']*search_result_row[^"']*["'][\s\S]*?<\/a>/gi)||[];
   const items=[];
-  for (const row of rows) {
-    const id=attr(row.match(/<a\b[^>]*>/i)?.[0]||"","href").match(/\/app\/(\d+)/)?.[1];
-    const title=steamClassText(row,"title");
-    const price=steamClassText(row,"discount_final_price")||steamClassText(row,"search_price");
-    if (!id||!title||!isFreeText(price)) continue;
-    if (steamClassText(row,"discount_original_price")) continue; // đang tặng có thời hạn → sale 100%
-    items.push({id:"STEAM_PERMANENT_FREE_"+id,source:"STEAM",category:"FREE",kind:"Game",
-      title,url:"https://store.steampowered.com/app/"+id+"/",
-      image:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/"+id+"/header.jpg",
-      price:"Miễn phí",discount:0,freePermanent:true,
-      checkedAt:new Date().toISOString(),confidence:"HIGH"});
+  let previousHTML="";
+  for(let page=0;page<4;page++){
+    const url=new URL("https://store.steampowered.com/search/results/");
+    Object.entries({start:String(page*80),count:"80",cc:"vn",l:"english",infinite:"1",
+      ignore_preferences:"1",maxprice:"free",category1:"998",sort_by:"Reviews_DESC"})
+      .forEach(([key,value])=>url.searchParams.set(key,value));
+    try{
+      const response=await fetch(url.href,{
+        signal:AbortSignal.timeout(9000),headers:{Accept:"application/json,text/html"}
+      });
+      if(!response.ok)throw new Error("Steam Free-to-Play HTTP "+response.status);
+      const raw=await response.text();
+      let html=raw;
+      if(raw.trim().startsWith("{")){
+        html=JSON.parse(raw).results_html||"";
+      }
+      if(!html||html===previousHTML)break;
+      previousHTML=html;
+      const rows=html.match(/<a\b[^>]*class=["'][^"']*search_result_row[^"']*["'][\s\S]*?<\/a>/gi)||[];
+      for(const row of rows){
+        const id=attr(row.match(/<a\b[^>]*>/i)?.[0]||"","href").match(/\/app\/(\d+)/)?.[1];
+        const title=steamClassText(row,"title");
+        const price=steamClassText(row,"discount_final_price")||steamClassText(row,"search_price");
+        if(!id||!title||!isFreeText(price))continue;
+        if(steamClassText(row,"discount_original_price"))continue;
+        items.push({id:"STEAM_PERMANENT_FREE_"+id,source:"STEAM",category:"FREE",kind:"Game",
+          title,url:"https://store.steampowered.com/app/"+id+"/",
+          image:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/"+id+"/header.jpg",
+          price:"Miễn phí",discount:0,freePermanent:true,
+          checkedAt:new Date().toISOString(),confidence:"HIGH"});
+      }
+      if(rows.length<80)break;
+    }catch(error){
+      if(page===0)throw error;
+      console.warn("Steam free subsequent page:",String(error.message||error).slice(0,100));
+      break;
+    }
   }
   return uniqueOffers(items);
 }
