@@ -31,7 +31,26 @@ export function facebookCaption(offer) {
   return lines.join("\n");
 }
 
+// One shared throttle across hourly, weekly, Messenger admin, and GAS routes.
+// A deployment does not write this key or publish anything.
 export async function graphPost(path, data, env) {
+  const creating = /\/(?:feed|photos)$/.test(path) && String(data.published ?? "true") !== "false";
+  const throttleKey = "facebook:last-create-attempt:v1";
+  if (creating) {
+    if (!env.FG_POSTS || typeof env.FG_POSTS.get !== "function")
+      throw new Error("Thiếu KV FG_POSTS, đã ngừng đăng để tránh trùng");
+    const lastRaw = await env.FG_POSTS.get(throttleKey);
+    let last = null;
+    try { last = JSON.parse(lastRaw || "null"); } catch {}
+    const lastAt = Date.parse(last?.at || "");
+    if (Number.isFinite(lastAt) && Date.now() - lastAt < 60 * 60 * 1000)
+      throw new Error("Facebook: chỉ được đăng một bài mỗi 60 phút");
+    // Reserve before sending: uncertain Graph responses must not be retried automatically.
+    await env.FG_POSTS.put(throttleKey, JSON.stringify({
+      status:"SENDING", at:new Date().toISOString(), kind:path.split("/").pop()
+    }));
+  }
+
   if (!env.PAGE_ACCESS_TOKEN) {
     throw new Error(
       "Missing PAGE_ACCESS_TOKEN"
@@ -65,12 +84,19 @@ export async function graphPost(path, data, env) {
   } catch {}
 
   if (!response.ok || result.error) {
+    // Keep SENDING reservation for 60 minutes: publication status may be ambiguous.
     throw new Error(
       result.error?.message ||
       text.slice(0, 220)
     );
   }
 
+  if (creating) {
+    await env.FG_POSTS.put(throttleKey, JSON.stringify({
+      status:"POSTED", at:new Date().toISOString(),
+      postId:String(result.post_id || result.page_story_id || result.id || "")
+    }));
+  }
   return result;
 }
 

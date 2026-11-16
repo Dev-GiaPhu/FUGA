@@ -22,14 +22,20 @@ export default {
       return;
     }
     if (cron === '0 * * * *') {
-      // No store scan on the hourly Facebook publication path.
+      // Sunday 18:05 and 19:05 VN reserve the hourly slot for the weekly digest.
+      // Never publish on Worker deploy or ordinary HTTP requests.
+      const local = localCalendarParts(planned);
+      if (local.weekday === 0 && (local.hour === 18 || local.hour === 19)) {
+        console.log('Hourly Facebook: reserved for weekly digest');
+        return;
+      }
       try {console.log('Hourly Facebook:',JSON.stringify(await publishNextFreeHourly(env,ctx)));}
       catch(error){console.error('Hourly Facebook error:',tidy(error.message));}
       return;
     }
-    if (cron === '5 11 * * 1' || cron === '5 12 * * 1') {
+    if (cron === '5 11 * * 0' || cron === '5 12 * * 0') {
       try {console.log('Weekly Facebook:',JSON.stringify(await publishWeeklyAutomatic(env,
-        cron === '5 11 * * 1' ? 'asset' : 'games')));}
+        cron === '5 11 * * 0' ? 'asset' : 'games')));}
       catch(error){console.error('Weekly Facebook error:',tidy(error.message));}
     }
   },

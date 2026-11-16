@@ -20,6 +20,8 @@ export async function publishWeeklyAutomatic(env,type="asset"){
   if(!env.FG_POSTS)throw new Error("Thiếu KV FG_POSTS");
   const week=weekKey();const key="weekly:v16:"+type+":"+week;
   const hour="hour:"+new Date().toISOString().slice(0,13);
+  if(await env.FG_POSTS.get(hour))
+    return {posted:false,skipped:true,reason:"this-hour-already-used"};
   if(await env.FG_POSTS.get(key))
     return {posted:false,skipped:true,reason:"weekly-already-posted"};
   const raw=await allPagePostCandidates(env);
@@ -32,6 +34,7 @@ export async function publishWeeklyAutomatic(env,type="asset"){
     ...items.map(formatWeeklyOffer),"","Khám phá toàn bộ:",CONFIG.SITE_URL,
     "","#FGUA "+(asset?"#AssetSale #FreeAssets":"#GameSale #FreeGames")].join("\n\n");
   await env.FG_POSTS.put(key,JSON.stringify({status:"SENDING",at:new Date().toISOString()}));
+  await env.FG_POSTS.put(hour,"SENDING",{expirationTtl:90*86400});
   try{
     const cover=await findCover(items[0]);
     const result=cover?await graphPost("/"+CONFIG.PAGE_ID+"/photos",{
