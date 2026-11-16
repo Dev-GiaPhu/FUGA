@@ -69,15 +69,15 @@ test("itch.io Game and Asset Sale use subsequent listing pages",async()=>{
   try{
     const games=await scanItchCatalog("SALE");
     const assets=await scanItchAssets("SALE");
-    assert.equal(games.length,3);
-    assert.equal(assets.length,3);
+    assert.equal(games.length,5);
+    assert.equal(assets.length,5);
     assert.ok(games.every(x=>x.dealType==="SALE"&&!x.asset));
     assert.ok(assets.every(x=>x.dealType==="SALE"&&x.asset));
     assert.ok(requested.some(x=>x.includes("page=2")));
   }finally{globalThis.fetch=original}
 });
 
-test("Unity listing Sale scans three pages and includes valid discounted Assets",async()=>{
+test("Unity listing Sale scans five pages and includes valid discounted Assets",async()=>{
   const original=globalThis.fetch;
   globalThis.fetch=async input=>{
     const u=new URL(input);
@@ -85,7 +85,7 @@ test("Unity listing Sale scans three pages and includes valid discounted Assets"
   };
   try{
     const offers=await scanUnitySales();
-    assert.equal(offers.length,3);
+    assert.equal(offers.length,5);
     assert.ok(offers.every(x=>x.source==="UNITY"&&x.dealType==="SALE"));
   }finally{globalThis.fetch=original}
 });
@@ -124,8 +124,8 @@ test("itch.io single-price card is accepted only after official product page con
   try{
     const games=await scanItchCatalog("SALE");
     const assets=await scanItchAssets("SALE");
-    assert.equal(games.length,3);
-    assert.equal(assets.length,3);
+    assert.equal(games.length,5);
+    assert.equal(assets.length,5);
     assert.ok(games.every(item=>item.oldPrice==="10.00€"&&item.price==="6.70€"&&item.discount===33));
     assert.ok(assets.every(item=>item.oldPrice==="10.00€"&&item.price==="6.70€"&&item.discount===33));
     assert.ok(productPages>=3);
