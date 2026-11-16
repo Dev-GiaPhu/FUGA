@@ -152,7 +152,8 @@ export async function loadPage(requestedPage=1,{append=false}={}){
     if(requestId!==activePageRequest)return;
     // When the catalog changes between requests, avoid joining two different
     // snapshots and showing duplicate or missing offers.
-    if(append && (data.page!==requestedPage||data.total!==state.total)){
+    if(append && (data.page!==requestedPage||data.total!==state.total||
+      (state.catalogRevision && data.catalogRevision!==state.catalogRevision))){
       await loadPage(1);
       return;
     }
@@ -161,6 +162,7 @@ export async function loadPage(requestedPage=1,{append=false}={}){
     state.sourceCounts=data.sourceCounts||{};
     state.summary=data.summary||{};
     state.total=data.total||0;
+    state.catalogRevision=data.catalogRevision||"";
     state.page=data.page||1;
     state.pages=data.pages||0;
     state.completedStores=data.readyStores||0;
