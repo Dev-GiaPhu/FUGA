@@ -12,20 +12,19 @@ export default {
   async scheduled(controller, env, ctx) {
     const cron = controller.cron;
     const planned = new Date(controller.scheduledTime || Date.now());
-    if (cron === '15 * * * *') {
-      // A DIFFERENT store each hour. Every single store is refreshed at most once per 6 hours.
-      const store = CONFIG.SOURCES[planned.getUTCHours() % CONFIG.SOURCES.length];
-      try {
-        const result = await refreshStore(env, store, {force:false});
-        console.log('6h catalog refresh:', store, result.state, result.offers?.length || 0);
-      } catch (error) { console.error('6h catalog error:',store,tidy(error.message)); }
-      // Epic has brief weekly giveaway windows. Keep its verified snapshot fresh
-      // hourly, without increasing scans for the other five storefronts.
-      if(store!=="EPIC"){
-        try {
-          const epic=await refreshStore(env,"EPIC",{force:false});
-          console.log("Hourly Epic snapshot:",epic.state,epic.offers?.length||0,epic.skipped||"");
-        }catch(error){console.warn("Hourly Epic refresh:",tidy(error.message,120))}
+    if(cron==='0 5,8,17,23 * * *'){
+      // Cloudflare runs UTC: 17:00, 23:00, 05:00, 08:00 UTC are
+      // 00:00, 06:00, 12:00, 15:00 Vietnam time respectively.
+      // Scheduled refresh always runs at these clock slots; an admin refresh
+      // NEVER moves, skips, resets or reschedules the fixed four daily slots.
+      for(const source of CONFIG.SOURCES){
+        try{
+          const result=await refreshStore(env,source,{force:true,scheduled:true});
+          console.log('Fixed Vietnam-time catalog refresh:',
+            source,result.state,result.offers?.length||0,planned.toISOString());
+        }catch(error){
+          console.warn('Fixed catalog source error:',source,tidy(error.message,150));
+        }
       }
       return;
     }
