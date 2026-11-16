@@ -92,9 +92,9 @@ export async function scanFabAssets(dealType) {
       const product=await fetchStorePage({source:"FAB",url:current.url});
       if(!product.html)continue;
       const title=tidy(
-        textOnly(product.html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i)?.[1]||
-          (product.html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]||"").replace(/\\s*\\|\\s*Fab.*$/i,"")),160);
-      if(!title||/\\b(casino|betting|gambling|poker|adult only|nsfw|porn|weapons?|guns?|rifles?|knives|knifes|pistols?)\\b/i.test(title))continue;
+        textOnly(product.html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]||
+          (product.html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]||"").replace(/\s*\|\s*Fab.*$/i,"")),160);
+      if(!title||/\b(casino|betting|gambling|poker|adult only|nsfw|porn|weapons?|guns?|rifles?|knives|knifes|pistols?)\b/i.test(title))continue;
       const image=metaImage(product.html,product.url);
       const nextLink=allLinks.find(link=>link.pageNumber===current.pageNumber&&link.position>current.position);
       const stop=Math.min(current.html.length,current.position+2200,nextLink?nextLink.position:current.html.length);
@@ -106,7 +106,7 @@ export async function scanFabAssets(dealType) {
       offers.push({
         id:"FAB_ASSET_"+dealType+"_"+current.url.split("/").pop(),
         source:"FAB",category:"ASSET",dealType,asset:true,
-        platform:/Included formats[\\s\\S]{0,600}Unreal Engine/i.test(textOnly(product.html))
+        platform:/Included formats[\s\S]{0,600}Unreal Engine/i.test(textOnly(product.html))
           ?"Unreal Engine":"Fab",
         kind:"Fab Game Asset",title,url:current.url,
         image:imageHostAllowed(image,"FAB")?image:"",
