@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import worker from "../src/index.js";
 import {siteHTML} from "../src/website/render.js";
-import {STORE_LOGO_PATHS} from "../public/js/catalog.js";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const STORE_FILES={
@@ -18,7 +17,7 @@ test("six storefront cards use genuine self-hosted SVG brand artwork, not hand-d
   const expectedTitles={steam:"Steam",epic:"Epic Games",gog:"GOG.com",itch:"Itch.io",unity:"Unity"};
   for(const [store,file] of Object.entries(STORE_FILES)){
     const url="/brands/"+file;
-    assert.equal(STORE_LOGO_PATHS[store],url);
+    assert.ok(js.includes(store+':"'+url+'"'),"Logo map missing "+store);
     const svg=read("public/brands/"+file);
     assert.match(svg,/<svg\b/);
     assert.match(svg,/<path\b/);
