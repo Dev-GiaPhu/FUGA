@@ -25,7 +25,14 @@ export function drawSources(loadPage){
 export function drawAuxFilters(loadPage){
   drawChoiceGroup("kind-filters",TYPES,state.productType,key=>{
     state.productType=key;
-    if(key==="GAME" && state.category==="ASSET")state.category="ALL";
+    // Demo is a distinct product type, not a discounted full game.
+    // Reset an incompatible price tab so choosing Demo always shows its results.
+    if(key==="DEMO")state.category="ALL";
+    const url=new URL(location.href);
+    if(key==="ALL")url.searchParams.delete("type");
+    else url.searchParams.set("type",key);
+    if(key==="DEMO")url.searchParams.delete("category");
+    history.replaceState({}, "",url.pathname+url.search+url.hash);
     loadPage(1);
   });
   // Offer type is selected only through the horizontal category tabs.
@@ -35,7 +42,12 @@ export function drawActiveChips(loadPage){
   box.replaceChildren();
   const selections=[];
   if(state.source!=="ALL")selections.push(["Cửa hàng: "+(NAMES[state.source]||state.source),()=>{state.source="ALL"}]);
-  if(state.productType!=="ALL")selections.push(["Loại: "+TYPES.find(x=>x[0]===state.productType)?.[1],()=>{state.productType="ALL"}]);
+  if(state.productType!=="ALL")selections.push(["Loại: "+TYPES.find(x=>x[0]===state.productType)?.[1],()=>{
+    state.productType="ALL";
+    const url=new URL(location.href);
+    url.searchParams.delete("type");
+    history.replaceState({}, "",url.pathname+url.search+url.hash);
+  }]);
   if(state.deal!=="ALL")selections.push(["Ưu đãi: "+DEALS.find(x=>x[0]===state.deal)?.[1],()=>{state.deal="ALL"}]);
   if(state.highOnly)selections.push(["Đã xác minh",()=>{state.highOnly=false;$("high-only").checked=false}]);
   if(state.endingOnly)selections.push(["Hết hạn 48 giờ",()=>{state.endingOnly=false;$("ending-only").checked=false}]);

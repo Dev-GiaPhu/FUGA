@@ -12,11 +12,11 @@ export function setCategory(category, updateURL) {
 
   state.category = category;
   state.deal = "ALL";
-  // Switching the top-level offer tab clears the previous product-kind filter.
-  // Otherwise Asset → Sale keeps ASSET and silently hides all Game Sale results.
-  if(category==="ASSET")state.productType="ASSET";
-  else if(category==="DEMO")state.productType="GAME";
-  else state.productType="ALL";
+  // Keep Game/Asset filters while navigating discounts. Demo is only shown
+  // in the "Tất cả" view, so reset that filter on an incompatible tab.
+  if(category!=="ALL"&&state.productType==="DEMO"){
+    state.productType="ALL";
+  }
   loadPage(1);
 
   if (updateURL) {
@@ -35,6 +35,7 @@ export function setCategory(category, updateURL) {
       );
     }
 
+    if(state.productType==="ALL")url.searchParams.delete("type");
     history.replaceState(
       {},
       "",
@@ -108,6 +109,10 @@ $("clear-filters").addEventListener(
     state.endingOnly = false;
     state.query = "";
     state.sort = "latest";
+    const url=new URL(location.href);
+    url.searchParams.delete("category");
+    url.searchParams.delete("type");
+    history.replaceState({}, "",url.pathname+url.search+url.hash);
 
     $("search").value = "";
     $("sort").value = "latest";
@@ -198,13 +203,26 @@ $("theme-toggle")?.addEventListener("click",()=>{
 });
 setTheme(document.documentElement.dataset.theme||"light");
 
-/* INITIAL CATEGORY */
-
-const requestedCategory =
-  new URLSearchParams(location.search).get("category");
-const initialCategory = String(requestedCategory || "").toUpperCase();
-if (CATEGORIES.includes(initialCategory)) state.category=initialCategory;
-else if (initialCategory==="COUPON") {
+/* INITIAL CATEGORY / KIND — keep old DEMO and ASSET bookmarks working */
+const initialParams=new URLSearchParams(location.search);
+const requestedCategory=String(initialParams.get("category")||"").toUpperCase();
+const requestedType=String(initialParams.get("type")||"").toUpperCase();
+if(CATEGORIES.includes(requestedCategory))state.category=requestedCategory;
+if(["GAME","DEMO","ASSET"].includes(requestedType))state.productType=requestedType;
+if(["DEMO","ASSET"].includes(requestedCategory)){
+  state.category="ALL";
+  state.productType=requestedCategory;
+  const url=new URL(location.href);
+  url.searchParams.delete("category");
+  url.searchParams.set("type",requestedCategory);
+  history.replaceState({}, "",url.pathname+url.search+url.hash);
+} else if(state.productType==="DEMO"&&state.category!=="ALL") {
+  state.category="ALL";
+  const url=new URL(location.href);
+  url.searchParams.delete("category");
+  history.replaceState({}, "",url.pathname+url.search+url.hash);
+}
+if(requestedCategory==="COUPON"){
   state.category="SALE100";
   const url=new URL(location.href);
   url.searchParams.set("category","SALE100");

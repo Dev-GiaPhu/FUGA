@@ -8,15 +8,16 @@ export function matchesTab(product){
     case "FREE":return offers.some(x=>offerDeal(x)==="FREE");
     case "SALE100":return offers.some(x=>["SALE100","COUPON"].includes(offerDeal(x)));
     case "SALE":return offers.some(x=>offerDeal(x)==="SALE");
-    case "DEMO":return offers.some(x=>offerDeal(x)==="DEMO");
-    case "ASSET":return product.category==="ASSET";
     default:return false;
   }
 }
 export function matchesFilters(product,{ignoreSource=false,ignoreDeal=false}={}){
   if(!matchesTab(product))return false;
-  if(state.productType==="ASSET" && product.category!=="ASSET")return false;
-  if(state.productType==="GAME" && product.category==="ASSET")return false;
+  const isDemo=product.category==="DEMO"||product.stores.some(item=>offerDeal(item)==="DEMO");
+  const isAsset=product.category==="ASSET"||product.asset===true;
+  if(state.productType==="ASSET"&&!isAsset)return false;
+  if(state.productType==="GAME"&&(isAsset||isDemo))return false;
+  if(state.productType==="DEMO"&&!isDemo)return false;
   const offers=product.stores.filter(item=>ignoreSource||state.source==="ALL"||source(item.source)===state.source);
   if(!offers.length)return false;
   if(!ignoreDeal && state.deal!=="ALL" && !offers.some(item=>offerDeal(item)===state.deal))return false;

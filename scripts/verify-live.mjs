@@ -23,6 +23,18 @@ for(const path of ["/app.css","/css/base.css","/app.js","/js/state.js"]){
  assert.ok(!body.toLowerCase().includes("<!doctype html"),"HTML returned instead of "+path);
  console.log("ASSET_OK",path,body.length);
 }
+const html=await(await get("/")).text();
+const tabMarkup=html.match(/<div class="tabs" id="tabs">([\s\S]*?)<\/div>/)?.[1]||"";
+const tabCategories=[...tabMarkup.matchAll(/data-category="([A-Z0-9]+)"/g)].map(x=>x[1]);
+assert.deepEqual(tabCategories,["ALL","FREE","SALE100","SALE"],
+  "Top bar must contain exactly the four offer filters");
+const navMarkup=html.match(/<nav class="navigation">([\s\S]*?)<\/nav>/)?.[1]||"";
+const headerCategories=[...navMarkup.matchAll(/data-category="([A-Z0-9]+)"/g)].map(x=>x[1]);
+assert.deepEqual(headerCategories,tabCategories,"Header navigation must match four offer tabs");
+const kindScript=await(await get("/js/state.js")).text();
+assert.match(kindScript,/\["DEMO",\s*"Demo"\]/,"Demo must be available in sidebar TYPES");
+console.log("FILTER_LAYOUT_OK",JSON.stringify(tabCategories));
+
 const health=await(await get("/health")).json();
 assert.equal(health.ok,true);
 console.log("HEALTH_OK",health.version,health.catalogStorage);
@@ -64,5 +76,14 @@ for(const source of ["STEAM","GOG","ITCH","UNITY","FAB","EPIC"]){
  assert.ok(data.offers.every(offer=>offer.source===source),
    "Store filter leaked offers from a different platform: "+source);
  console.log("STORE_OK",source,data.total);
+}
+for(const [kind,expected] of [
+ ["GAME",offer=>offer.category!=="ASSET"&&offer.category!=="DEMO"&&offer.dealType!=="DEMO"],
+ ["DEMO",offer=>offer.category==="DEMO"||offer.dealType==="DEMO"],
+ ["ASSET",offer=>offer.category==="ASSET"||offer.asset===true]
+]){
+ const results=await catalog("category=ALL&productType="+kind+"&page=1");
+ assert.ok(results.offers.every(expected),"Incorrect kind filter: "+kind);
+ console.log("PRODUCT_TYPE_OK",kind,results.total);
 }
 console.log("DEPLOYMENT_SMOKE_OK");
