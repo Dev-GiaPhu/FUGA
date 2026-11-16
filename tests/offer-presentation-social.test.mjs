@@ -7,6 +7,7 @@ import { siteHTML } from "../src/website/render.js";
 import { facebookCaption, graphPost } from "../src/facebook/publisher.js";
 import { rewriteLegacyPost, migrateLegacyPagePosts } from "../src/facebook/legacy.js";
 import { messengerOfferElement } from "../src/messenger/cards.js";
+import { meaningfulDescription, vietnameseProductDescription } from "../src/facebook/descriptions.js";
 
 class KV {
   constructor(){this.map=new Map()}
@@ -82,10 +83,16 @@ test("version and HTML declare the deployed release and all reverse sort labels"
    assert.match(html,new RegExp('value="'+key+'"'));
  }
  assert.equal(CONFIG.SITE_URL,"https://freegames.fgassets.id.vn/");
+ assert.match(html,/<title>FreeGames —/);
+ assert.ok(html.includes("FREEGAMES • ƯU ĐÃI GAME"));
+ assert.ok(html.includes("FREE<br>"));
+ assert.ok(!html.includes("FGASSETS • GAME DEALS & ASSETS"));
+ assert.ok(!html.includes("Free Games &amp; Assets"));
+ assert.ok(html.includes("footer-version") && html.includes("FG&amp;UA"));
 });
 
 test("Facebook and Messenger include new domain, verified product description",()=>{
- const offer=game("Knightica","SALE100",{description:"A fantasy game featuring strategic battles and exploration."});
+ const offer=game("Knightica","SALE100",{description:"Người chơi khám phá một vương quốc giả tưởng, tham gia những trận chiến chiến thuật và tìm hiểu các khu vực mới."});
  const caption=facebookCaption(offer);
  assert.ok(caption.includes("📝 GIỚI THIỆU SẢN PHẨM"));
  assert.ok(caption.includes(offer.description));
@@ -98,6 +105,10 @@ test("Facebook and Messenger include new domain, verified product description",(
  assert.ok(card.buttons[1].url.startsWith(CONFIG.SITE_URL));
  assert.ok(card.buttons[1].url.includes("category=SALE100"));
  assert.ok(card.subtitle.includes("📝"));
+ assert.equal(card.buttons[1].title,"Khám phá FreeGames");
+ assert.throws(()=>facebookCaption(game("Knightica","SALE100",{
+   description:"Knightica là trò chơi được giới thiệu trên STEAM. Thông tin chi tiết có tại cửa hàng chính thức."
+ })),/Thiếu mô tả/);
  const extracted=metaDescription('<meta property="og:description" content="A verified official game summary providing context.">');
  assert.equal(extracted,"A verified official game summary providing context.");
 });
@@ -105,12 +116,14 @@ test("Facebook and Messenger include new domain, verified product description",(
 test("only own old FG&UA Page posts are migrated, keeping unrelated Page posts intact",async()=>{
  const old="https://free-games-messenger.robloxphu113.workers.dev/";
  const raw="🎮 GAME GIẢM 100%\n✨ Knightica\n🏬 Nền tảng: Epic Games\n#FGUA\n"+old;
- const rewritten=rewriteLegacyPost(raw,[game("Knightica","SALE100")]);
+ const summary="Người chơi khám phá một vương quốc giả tưởng, tham gia những trận chiến chiến thuật và tìm hiểu các khu vực mới.";
+ const verified=game("Knightica","SALE100",{description:summary});
+ const rewritten=rewriteLegacyPost(raw,[verified]);
  assert.ok(rewritten.includes(CONFIG.SITE_URL));
  assert.ok(rewritten.includes("📝 GIỚI THIỆU SẢN PHẨM"));
  assert.ok(rewritten.indexOf("📝 GIỚI THIỆU SẢN PHẨM") < rewritten.indexOf("🏬 Nền tảng:"));
  const appended=raw+"\n\n📝 GIỚI THIỆU SẢN PHẨM\nA strategy game featuring tactical battles.";
- const reordered=rewriteLegacyPost(appended,[game("Knightica","SALE100")]);
+ const reordered=rewriteLegacyPost(appended,[verified]);
  assert.ok(reordered.indexOf("📝 GIỚI THIỆU SẢN PHẨM") < reordered.indexOf("🏬 Nền tảng:"));
  assert.equal(reordered.match(/📝 GIỚI THIỆU SẢN PHẨM/g).length,1);
  assert.equal(rewriteLegacyPost(reordered,[]),null,"Moving the summary must be idempotent");
@@ -124,7 +137,7 @@ test("only own old FG&UA Page posts are migrated, keeping unrelated Page posts i
   ENABLE_PAGE_POSTS:"true"};
  for(const store of CONFIG.SOURCES){
   await env.FG_CATALOG.put("catalog:v16:"+store,JSON.stringify({
-   source:store,offers:store==="EPIC"?[game("Knightica","SALE100")]:[],
+   source:store,offers:store==="EPIC"?[verified]:[],
    feeds:{},errors:[],state:"ok"
   }));
  }
@@ -157,4 +170,23 @@ test("only own old FG&UA Page posts are migrated, keeping unrelated Page posts i
   const second=await migrateLegacyPagePosts(env);
   assert.equal(second.updated,0);
  }finally{globalThis.fetch=fetchBefore}
+});
+
+test("Vietnamese description translates actual official content and never creates generic filler",async()=>{
+  const src="A quiet puzzle adventure where players restore an abandoned village by solving environmental challenges.";
+  const offer=game("Village Story","SALE100");
+  const env={FG_CATALOG:new KV(),AI:{run:async(model,args)=>{
+    assert.equal(model,"@cf/meta/m2m100-1.2b");
+    assert.equal(args.target_lang,"vi");
+    assert.equal(args.text,src);
+    return {translated_text:"Một cuộc phiêu lưu giải đố nhẹ nhàng, nơi người chơi khôi phục ngôi làng bỏ hoang bằng cách vượt qua các thử thách môi trường."};
+  }}};
+  assert.equal(meaningfulDescription("Sản phẩm được giới thiệu trên STEAM. Thông tin chi tiết tại cửa hàng chính thức."),false);
+  const translated=await vietnameseProductDescription(offer,env,{official:src,fetchDetails:false});
+  assert.ok(translated.includes("ngôi làng"));
+  env.AI.run=()=>{throw Error("Cached translation was not reused")};
+  assert.equal(await vietnameseProductDescription(offer,env,{fetchDetails:false}),translated);
+  const unavailable=await vietnameseProductDescription(game("Another Title","SALE100"),{},
+    {official:src,fetchDetails:false});
+  assert.equal(unavailable,"");
 });
