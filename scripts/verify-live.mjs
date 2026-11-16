@@ -25,6 +25,8 @@ for(const path of ["/app.css","/css/base.css","/app.js","/js/state.js"]){
 }
 const html=await(await get("/")).text();
 assert.match(html,/<title>FreeGames —/,"Website title must use FreeGames");
+assert.ok(html.includes('class="brand-logo" src="/logo.png?v='),"Image logo HTML is missing");
+assert.ok(html.includes('class="brand-mark">FG.</span>'),"Text logo fallback is missing");
 assert.ok(html.includes("FREEGAMES • ƯU ĐÃI GAME"),"Top utility bar must use FreeGames");
 assert.ok(!html.includes("FGASSETS • GAME DEALS & ASSETS"),"Old ecosystem label must be removed");
 
