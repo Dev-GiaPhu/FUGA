@@ -38,10 +38,17 @@ console.log("SALE_OK",sale.total,JSON.stringify(sale.sourceCounts||{}));
 
 const hundred=await catalog("category=SALE100&page=1");
 for(const offer of hundred.offers){
- assert.equal(offer.dealType,"SALE100");
- assert.ok(priceNumber(offer.oldPrice)>0,"100% sale missing verified original price");
- assert.equal(offer.discount,100);
+ assert.ok(["SALE100","COUPON"].includes(offer.dealType),"Unexpected deal in 100% tab");
+ if(offer.dealType==="COUPON") {
+   assert.ok(offer.coupon&&/mã|code|coupon/i.test(offer.price),
+     "Coupon in merged Sale100 tab must show its redemption condition");
+ }else {
+   assert.ok(priceNumber(offer.oldPrice)>0,"Regular 100% sale missing verified original price");
+   assert.equal(offer.discount,100);
+ }
 }
+const oldCouponLink=await catalog("category=COUPON&page=1");
+assert.equal(oldCouponLink.total,hundred.total,"Old coupon URLs must resolve to unified 100% results");
 console.log("SALE100_OK",hundred.total);
 
 const free=await catalog("category=FREE&page=1");

@@ -6,9 +6,8 @@ export function matchesTab(product){
   switch(state.category){
     case "ALL":return true;
     case "FREE":return offers.some(x=>offerDeal(x)==="FREE");
-    case "SALE100":return offers.some(x=>offerDeal(x)==="SALE100");
+    case "SALE100":return offers.some(x=>["SALE100","COUPON"].includes(offerDeal(x)));
     case "SALE":return offers.some(x=>offerDeal(x)==="SALE");
-    case "COUPON":return offers.some(x=>offerDeal(x)==="COUPON");
     case "DEMO":return offers.some(x=>offerDeal(x)==="DEMO");
     case "ASSET":return product.category==="ASSET";
     default:return false;
@@ -39,7 +38,7 @@ export function products() {
   for (const item of state.items) {
     const key =
       (item.asset===true||item.category==="ASSET"?"ASSET":"GAME") +
-      "|" + offerDeal(item) +
+      "|" + (offerDeal(item)==="COUPON"?"SALE100":offerDeal(item)) +
       "|" +
       searchKey(item.title);
 
