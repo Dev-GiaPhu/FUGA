@@ -19,6 +19,14 @@ export default {
         const result = await refreshStore(env, store, {force:false});
         console.log('6h catalog refresh:', store, result.state, result.offers?.length || 0);
       } catch (error) { console.error('6h catalog error:',store,tidy(error.message)); }
+      // Epic has brief weekly giveaway windows. Keep its verified snapshot fresh
+      // hourly, without increasing scans for the other five storefronts.
+      if(store!=="EPIC"){
+        try {
+          const epic=await refreshStore(env,"EPIC",{force:false});
+          console.log("Hourly Epic snapshot:",epic.state,epic.offers?.length||0,epic.skipped||"");
+        }catch(error){console.warn("Hourly Epic refresh:",tidy(error.message,120))}
+      }
       return;
     }
     if (cron === '7,22,37,52 * * * *') {

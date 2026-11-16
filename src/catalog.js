@@ -3,7 +3,7 @@ import { CONFIG } from "./config.js";
 import { json, tidy, norm, sourceName, normalizedSource, timestamp, uniqueOffers } from "./utils.js";
 import { scanSteam, scanSteamFeaturedDeals, scanSteamPermanentFree, scanSteamFree } from "./sources/steam.js";
 import { scanGogSales, scanGogFree } from "./sources/gog.js";
-import { scanEpicSales, scanEpicFree } from "./sources/epic.js";
+import { scanEpicPublicCatalog } from "./sources/epic.js";
 import { scanItchCatalog, scanItchFreeGames, scanItchAssets } from "./sources/itch.js";
 import { scanUnitySales, scanUnityFree, scanUnityPublisherGiveaway } from "./sources/unity.js";
 import { scanFabAssets, scanFabPermanentFree } from "./sources/fab.js";
@@ -14,7 +14,9 @@ import { priceNumber, validDiscountPair, validStoreURL } from "./utils.js";
 export const CATALOG_PREFIX="catalog:v16:";
 
 export const STORE_FEED_TTL_MS=6*60*60*1000;
-export const CATALOG_SCHEMA_VERSION=2; // force one re-scan after parser corrections
+export const EPIC_FEED_TTL_MS=60*60*1000;
+export const CATALOG_SCHEMA_VERSION=2; // other storefronts remain unchanged
+export function catalogSchemaFor(store){return store==="EPIC"?3:CATALOG_SCHEMA_VERSION}
 
 export function catalogKV(env){
   for(const binding of [env.FG_CATALOG,env.FG_POSTS]){
@@ -94,8 +96,15 @@ export function storeFeeds(store,env){
       add("sale",()=>scanSteam("SALE"));
       add("sale-featured",scanSteamFeaturedDeals);
       add("demo",()=>scanSteam("DEMO"));break;
-    case "EPIC":
-      add("free",scanEpicFree);add("sale",scanEpicSales);break;
+    case "EPIC": {
+      // Both product types are parsed from one official public JSON request.
+      // Running duplicate requests increased the chance of temporary blocks.
+      let shared;
+      const load=()=>shared||(shared=scanEpicPublicCatalog());
+      add("free",async()=>(await load()).free);
+      add("sale",async()=>(await load()).sale);
+      break;
+    }
     case "GOG":
       add("free",scanGogFree);add("sale",scanGogSales);break;
     case "ITCH":
@@ -173,7 +182,8 @@ export async function refreshStore(env,store,{force=false}={}){
   if(!CONFIG.SOURCES.includes(store))throw new Error("Nguồn không hợp lệ");
   const old=await readSnapshot(env,store);
   const age=old?.checkedAt?Date.now()-timestamp(old.checkedAt):Infinity;
-  if(!force&&old?.schemaVersion===CATALOG_SCHEMA_VERSION&&age<STORE_FEED_TTL_MS)
+  const freshness=store==="EPIC"?EPIC_FEED_TTL_MS:STORE_FEED_TTL_MS;
+  if(!force&&old?.schemaVersion===catalogSchemaFor(store)&&age<freshness)
     return {...old,skipped:"recent"};
   const jobs=storeFeeds(store,env),results=await Promise.allSettled(jobs.map(j=>j.load()));
   // Optional Steam "featured" is not the canonical Sale feed. A valid Steam
@@ -196,7 +206,8 @@ export async function refreshStore(env,store,{force=false}={}){
       const enriched=await enrichIncompletePromotions(items,[...previous,...(old?.offers||[])]);
       const current=uniqueOffers(enriched.items);
       const saleFeed=/sale|featured/i.test(job.kind);
-      if(saleFeed && !(job.kind==="sale-featured" && steamSaleVerified) &&
+      if(saleFeed && !(store==="EPIC" && job.kind==="sale") &&
+        !(job.kind==="sale-featured" && steamSaleVerified) &&
         !current.some(x=>x.dealType==="SALE"||x.dealType==="SALE100")){
         errors.push({source:store,feed:job.kind,
           message:"Không xác minh được ưu đãi Sale tại nguồn; giữ dữ liệu cũ nếu còn hiệu lực"});
@@ -205,7 +216,10 @@ export async function refreshStore(env,store,{force=false}={}){
         errors.push({source:store,feed:job.kind,
           message:enriched.unverified+" sản phẩm giảm 100% thiếu giá gốc xác minh; không đưa vào Miễn phí"});
       }
-      if(!current.length && previous.length &&
+      // Epic's successful public promotion snapshot is authoritative for current
+      // giveaway/limited Sale items: remove vanished deals immediately. A stale
+      // 36-hour retention made Epic appear to have outdated or missing offers.
+      if(store!=="EPIC" && !current.length && previous.length &&
         (Date.now()-timestamp(feeds[job.kind]?.checkedAt))<36*3600000){
         errors.push({source:store,feed:job.kind,message:"Lần cập nhật này chưa có kết quả; đang giữ dữ liệu cũ còn hiệu lực"});
       }else{
@@ -232,7 +246,7 @@ export async function refreshStore(env,store,{force=false}={}){
   }
   const collected=Object.values(feeds).flatMap(feed=>feed?.offers||[]);
   const offers=uniqueOffers(collected).filter(x=>normalizedSource(x.source)===store);
-  const record={schemaVersion:CATALOG_SCHEMA_VERSION,source:store,offers,feeds,errors,updatedAt:new Date().toISOString(),
+  const record={schemaVersion:catalogSchemaFor(store),source:store,offers,feeds,errors,updatedAt:new Date().toISOString(),
     checkedAt:new Date().toISOString(),lastSuccessAt:changed?new Date().toISOString():old?.lastSuccessAt||"",
     state:errors.length?(changed?"partial":"stale"):"ok"};
   if(!changed&&!old){record.state="unavailable"}

@@ -51,12 +51,11 @@ test("public website and APIs do not disclose detailed crawlers or Worker secret
   assert.match(await yesAuth.text(),/PRIVATE_INTERNAL_TRACE/);
 });
 
-test("Epic falls back to the publisher's public promotions and verifies discounted price pairs",async()=>{
+test("Epic uses one public publisher promotion request and verifies discounted prices",async()=>{
   const original=globalThis.fetch;
   const calls=[];
   globalThis.fetch=async url=>{
     calls.push(String(url));
-    if(String(url).includes("/graphql"))return new Response("Denied",{status:403});
     return new Response(JSON.stringify({data:{Catalog:{searchStore:{elements:[
       {id:"epic1",title:"Forest Quest",productSlug:"forest-quest",
        keyImages:[],price:{totalPrice:{originalPrice:1999,discountPrice:999,currencyCode:"USD",currencyInfo:{decimals:2},
@@ -72,8 +71,9 @@ test("Epic falls back to the publisher's public promotions and verifies discount
     assert.equal(items[0].dealType,"SALE");
     assert.equal(items[0].oldPrice,"$19.99");
     assert.equal(items[0].price,"$9.99");
-    assert.equal(calls.length,2);
-    assert.ok(calls[1].includes("freeGamesPromotions"));
+    assert.equal(calls.length,1);
+    assert.ok(calls[0].includes("freeGamesPromotions"));
+    assert.ok(!calls[0].includes("/graphql"));
   }finally{globalThis.fetch=original}
 });
 

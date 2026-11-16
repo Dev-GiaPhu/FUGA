@@ -26,30 +26,34 @@ function fabCard(id) {
   return `<a href="/listings/${id}">Asset ${id}</a><div>-50% $5.00 $10.00</div>`;
 }
 
-test("Epic Sale reads multiple onSale pages and preserves verified prices",async()=>{
+test("Epic paid Sale uses one public publisher feed and verified price pairs",async()=>{
   const original=globalThis.fetch;
   const requested=[];
   globalThis.fetch=async input=>{
     const u=new URL(input);
-    const q=u.searchParams.get("query")||"";
-    const offset=Number(q.match(/start:(\d+)/)?.[1]||0);
-    requested.push(offset);
-    const count=offset===0?100:1;
-    const elements=Array.from({length:count},(_,i)=>{
-      const n=offset+i;
-      return {id:String(n),title:"Game "+n,productSlug:"game-"+n,
+    requested.push(u.href);
+    return new Response(JSON.stringify({data:{Catalog:{searchStore:{elements:[
+      {id:"1",title:"Puzzle Journey",offerType:"BASE_GAME",
+        productSlug:"puzzle-journey",
         price:{totalPrice:{originalPrice:2000,discountPrice:1000,
           currencyCode:"USD",currencyInfo:{decimals:2},
-          fmtPrice:{originalPrice:"$20.00",discountPrice:"$10.00"}}}};
-    });
-    return new Response(JSON.stringify({data:{Catalog:{searchStore:{
-      paging:{total:101,count},elements}}}}),{headers:{"Content-Type":"application/json"}});
+          fmtPrice:{originalPrice:"$20.00",discountPrice:"$10.00"}}}},
+      {id:"2",title:"Always Free",offerType:"BASE_GAME",productSlug:"always-free",
+        price:{totalPrice:{originalPrice:0,discountPrice:0,currencyCode:"USD"}}},
+      {id:"3",title:"Unverified Price",offerType:"BASE_GAME",
+        productSlug:"unverified",price:{totalPrice:{originalPrice:0,discountPrice:1000}}}
+    ]}}}}),{headers:{"Content-Type":"application/json"}});
   };
   try {
     const offers=await scanEpicSales();
-    assert.equal(offers.length,101);
-    assert.deepEqual(requested,[0,100]);
-    assert.ok(offers.every(x=>x.dealType==="SALE"&&x.discount===50));
+    assert.equal(offers.length,1);
+    assert.equal(requested.length,1);
+    assert.ok(requested[0].includes("freeGamesPromotions"));
+    assert.equal(offers[0].title,"Puzzle Journey");
+    assert.equal(offers[0].dealType,"SALE");
+    assert.equal(offers[0].oldPrice,"$20.00");
+    assert.equal(offers[0].price,"$10.00");
+    assert.equal(offers[0].discount,50);
   }finally{globalThis.fetch=original}
 });
 

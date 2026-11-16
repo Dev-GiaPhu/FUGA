@@ -99,6 +99,20 @@ for(const offer of sale.offers){
 }
 console.log("SALE_OK",sale.total,JSON.stringify(sale.sourceCounts||{}));
 
+// Epic must be visible through the regular public API when a valid offer is
+// stored; do not make deployment fail just because the weekly event has ended.
+const epicCatalog=await catalog("category=ALL&source=EPIC&page=1");
+assert.ok(epicCatalog.offers.every(offer=>offer.source==="EPIC"),"Epic page has a wrong source");
+assert.equal(epicCatalog.sourceCounts?.EPIC,epicCatalog.total,"Epic filter dropped available offers");
+for(const offer of epicCatalog.offers){
+ if(offer.dealType==="SALE100"||offer.dealType==="SALE"){
+   assert.ok(validDiscountPair(offer.price,offer.oldPrice,offer.discount),
+     "Epic discount must have publisher-backed original and final prices");
+ }
+}
+console.log("EPIC_CATALOG_OK",JSON.stringify({total:epicCatalog.total,
+  types:epicCatalog.offers.reduce((m,x)=>(m[x.dealType]=(m[x.dealType]||0)+1,m),{})}));
+
 const hundred=await catalog("category=SALE100&page=1");
 for(const offer of hundred.offers){
  assert.ok(["SALE100","COUPON"].includes(offer.dealType),"Unexpected deal in 100% tab");
