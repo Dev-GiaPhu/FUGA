@@ -75,7 +75,7 @@ export default {
 
     if (request.method === "GET" && (path === "/app.css" || path === "/app.js" || path === "/logo.png" ||
         /^\/banner\/[123]\.png$/.test(path) ||
-        /^\/brands\/(?:steam|epic|gog|itch|unity|fab)\.svg$/.test(path) ||
+        /^\/brands\/(?:steam|epic|gog|itch|unity|fab|fab-official)\.svg$/.test(path) ||
         /^\/(?:css\/[a-z0-9_-]+\.css|js\/[a-z0-9_-]+\.js)$/i.test(path))) {
       return env.ASSETS.fetch(request);
     }
