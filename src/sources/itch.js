@@ -23,7 +23,7 @@ export function itchPageSalePrices(html) {
 }
 
 export async function verifyItchSaleCandidates(candidates,{asset=false}={}) {
-  const unique=[...new Map(candidates.map(x=>[x.url,x])).values()].slice(0,36);
+  const unique=[...new Map(candidates.map(x=>[x.url,x])).values()].slice(0,7);
   const offers=[];
   let cursor=0;
   async function worker(){
