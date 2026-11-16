@@ -13,10 +13,10 @@ import { installMessengerMenu, menuButtons, preferenceButtons, subscriberText } 
 
 export async function messengerHome(psid, state, env) {
   await messengerText(psid, [
-    "🎮 FG ASSETS | KHÁM PHÁ ƯU ĐÃI",
+    "🎮 FREEGAMES | KHÁM PHÁ ƯU ĐÃI",
     "━━━━━━━━━━━━━━━━━━",
     "",
-    "Chào mừng bạn đến FG Assets!",
+    "Chào mừng bạn đến FreeGames!",
     "",
     "🎁 GAME MIỄN PHÍ",
     "Những trò chơi đang được tặng.",
@@ -178,7 +178,7 @@ export async function messengerHandle(
       if(command==="SYNC_OLD_POSTS") {
         const result=await migrateLegacyPagePosts(env);
         return messengerText(psid,
-          "Đồng bộ các bài FG&UA cũ: "+result.updated+" bài sửa được, "+
+          "Đồng bộ các bài FreeGames cũ: "+result.updated+" bài sửa được, "+
           result.failed+" bài cần kiểm tra. "+(result.complete?"Đã duyệt hết.":"Còn đang duyệt."),
           env);
       }
