@@ -1,0 +1,114 @@
+/* INFO */
+
+.info {
+  display:grid;
+  grid-template-columns:
+    repeat(3,minmax(0,1fr));
+  gap:26px;
+  padding:40px 0;
+  border-top:1px solid var(--line);
+}
+
+.info article {
+  border-top:3px solid #232323;
+  padding-top:18px;
+}
+
+.info article b {
+  font-size:11px;
+  color:var(--orange);
+}
+
+.info article h3 {
+  font-size:17px;
+  margin:10px 0 7px;
+}
+
+.info article p {
+  font-size:12px;
+  color:var(--muted);
+  margin:0;
+  line-height:1.8;
+}
+
+/* FOOTER */
+
+.footer {
+  background:#1b1b1b;
+  color:#f4efeb;
+  padding:40px 0 24px;
+}
+
+.footer-inner {
+  display:flex;
+  justify-content:space-between;
+  gap:24px;
+  flex-wrap:wrap;
+}
+
+.footer h2 {
+  font-size:20px;
+  margin:0 0 6px;
+}
+
+.footer p {
+  color:#b8b3ae;
+  max-width:560px;
+  font-size:12px;
+  margin:0;
+}
+
+.footer-links {
+  display:flex;
+  gap:22px;
+  font-size:12px;
+  font-weight:750;
+}
+
+.foot-bottom {
+  border-top:1px solid #494744;
+  margin-top:30px;
+  padding-top:15px;
+  display:flex;
+  justify-content:space-between;
+  gap:15px;
+  color:#aaa49d;
+  font-size:11px;
+}
+
+/* LEGAL / DISCLAIMER */
+.legal {
+  margin-top:32px;
+  padding:27px 0 29px;
+  border-top:1px solid #494744;
+  border-bottom:1px solid #494744;
+}
+.legal h2 {
+  margin:0 0 19px;
+  font-size:17px;
+  letter-spacing:-.01em;
+  color:#f7f4f0;
+}
+.legal p {
+  max-width:1100px;
+  margin:0 0 13px;
+  color:#c8c1b9;
+  font-size:11px;
+  line-height:1.85;
+}
+.legal strong {color:#f0eae5}
+.legal a {color:#f5a27a;text-decoration:underline}
+.legal p:last-child {margin-bottom:0}
+
+/* Click để mở điều khoản pháp lý; không hiển thị đoạn văn dài mặc định */
+.legal { padding:0; margin-top:27px; }
+.legal-summary {list-style:none;display:flex;justify-content:space-between;align-items:center;
+  gap:20px;cursor:pointer;font-size:12px;font-weight:850;letter-spacing:.05em;
+  padding:21px 0;color:#f6f2ed;}
+.legal-summary::-webkit-details-marker {display:none}
+.legal-summary:hover {color:#f4a17b}
+.legal-more {font-size:22px;color:#f4a17b;line-height:1;transition:transform .2s}
+.legal[open] .legal-more {transform:rotate(45deg)}
+.legal-content {padding:0 0 24px}
+.legal-content p {font-size:12px;line-height:1.95;max-width:1100px}
+
