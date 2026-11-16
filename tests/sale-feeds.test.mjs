@@ -73,7 +73,7 @@ test("itch.io Game and Asset Sale use subsequent listing pages",async()=>{
   }finally{globalThis.fetch=original}
 });
 
-test("Unity listing Sale scans page two and includes valid discounted Assets",async()=>{
+test("Unity listing Sale scans three pages and includes valid discounted Assets",async()=>{
   const original=globalThis.fetch;
   globalThis.fetch=async input=>{
     const u=new URL(input);
@@ -81,7 +81,7 @@ test("Unity listing Sale scans page two and includes valid discounted Assets",as
   };
   try{
     const offers=await scanUnitySales();
-    assert.equal(offers.length,2);
+    assert.equal(offers.length,3);
     assert.ok(offers.every(x=>x.source==="UNITY"&&x.dealType==="SALE"));
   }finally{globalThis.fetch=original}
 });
