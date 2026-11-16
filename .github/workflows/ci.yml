@@ -23,3 +23,6 @@ jobs:
         run: npm run check
       - name: Verify Wrangler bundle and public assets
         run: npx wrangler deploy --dry-run --outdir .wrangler-check
+      - name: Inspect genuine Fab brand asset (temporary)
+        if: github.head_ref == 'fix/real-store-logos-scan-search-icon'
+        run: node scripts/fab-logo-probe-temp.mjs
