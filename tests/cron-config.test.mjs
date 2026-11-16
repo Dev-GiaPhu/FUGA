@@ -33,7 +33,7 @@ test("scheduled handler cron strings match Wrangler exactly", () => {
 test("four fixed Vietnam-time catalog windows are independent of manual refresh",()=>{
  const cron="0 5,8,17,23 * * *";
  assert.ok(wrangler.triggers.crons.includes(cron));
- assert.ok(workerSource.includes("cron==='"+cron+"'"));
+ assert.ok(workerSource.includes("cron === '"+cron+"'"));
  assert.ok(workerSource.includes("refreshStore(env,source,{force:true,scheduled:true})"));
  const utcHours=[5,8,17,23];
  const vnHours=utcHours.map(hour=>(hour+7)%24).sort((a,b)=>a-b);
