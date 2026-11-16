@@ -12,19 +12,24 @@ export default {
   async scheduled(controller, env, ctx) {
     const cron = controller.cron;
     const planned = new Date(controller.scheduledTime || Date.now());
-    if (cron === '0 5,8,17,23 * * *') {
-      // Cloudflare runs UTC: 17:00, 23:00, 05:00, 08:00 UTC are
-      // 00:00, 06:00, 12:00, 15:00 Vietnam time respectively.
-      // Scheduled refresh always runs at these clock slots; an admin refresh
-      // NEVER moves, skips, resets or reschedules the fixed four daily slots.
-      for(const source of CONFIG.SOURCES){
-        try{
-          const result=await refreshStore(env,source,{force:true,scheduled:true});
-          console.log('Fixed Vietnam-time catalog refresh:',
-            source,result.state,result.offers?.length||0,planned.toISOString());
-        }catch(error){
-          console.warn('Fixed catalog source error:',source,tidy(error.message,150));
-        }
+    if (cron === '0,2,4,6,8,10 5,8,17,23 * * *') {
+      // UTC 17/23/05/08 = Vietnam 00/06/12/15. Each of the four
+      // fixed daily windows refreshes all six sources, staggered by 2 min:
+      // this keeps each source in a separate Worker invocation to respect
+      // Cloudflare Free plan's subrequest and CPU limits.
+      const minuteOffsets=[0,2,4,6,8,10];
+      const sourceOrder=["EPIC","STEAM","GOG","ITCH","UNITY","FAB"];
+      const index=minuteOffsets.indexOf(planned.getUTCMinutes());
+      const source=sourceOrder[index];
+      if(!source)return;
+      try{
+        // Force the fixed scan regardless of any previous manual refresh.
+        // Manual updates cannot shift, skip, or reset this clock schedule.
+        const result=await refreshStore(env,source,{force:true,scheduled:true});
+        console.log("Fixed Vietnam-time catalog refresh:",
+          source,result.state,result.offers?.length||0,planned.toISOString());
+      }catch(error){
+        console.warn("Fixed catalog source error:",source,tidy(error.message,150));
       }
       return;
     }
