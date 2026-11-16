@@ -11,7 +11,8 @@ export async function scanItchCatalog(category) {
       const links=row.match(/<a\b[^>]*>/gi)||[];
       const productURL=links.map(tag=>attr(tag,"href")).find(href=>validStoreURL(href,"ITCH"));
       if (!productURL)continue;
-      const title=textOnly(row.match(/class=["'][^"']*game_title[^"']*["'][^>]*>([\s\S]*?)<\/div>/i)?.[1]);
+      const title=textOnly(row.match(/class=["'][^"']*game_title[^"']*["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] ||
+        row.match(/<a\b[^>]*class=["'][^"']*(?:title|game_link)[^"']*["'][^>]*>([\s\S]*?)<\/a>/i)?.[1] || "");
       if (!title || /\b(casino|gambling|betting|poker|adult only|nsfw|porn)\b/i.test(title))continue;
       const imageTag=row.match(/<img\b[^>]*>/i)?.[0]||"";
       const image=attr(imageTag,"data-lazy_src")||attr(imageTag,"src");

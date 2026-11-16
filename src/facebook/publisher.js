@@ -36,6 +36,7 @@ export function facebookCaption(offer) {
 export async function graphPost(path, data, env) {
   const creating = /\/(?:feed|photos)$/.test(path) && String(data.published ?? "true") !== "false";
   const throttleKey = "facebook:last-create-attempt:v1";
+  if (!env.PAGE_ACCESS_TOKEN) throw new Error("Missing PAGE_ACCESS_TOKEN");
   if (creating) {
     if (!env.FG_POSTS || typeof env.FG_POSTS.get !== "function")
       throw new Error("Thiếu KV FG_POSTS, đã ngừng đăng để tránh trùng");
@@ -49,12 +50,6 @@ export async function graphPost(path, data, env) {
     await env.FG_POSTS.put(throttleKey, JSON.stringify({
       status:"SENDING", at:new Date().toISOString(), kind:path.split("/").pop()
     }));
-  }
-
-  if (!env.PAGE_ACCESS_TOKEN) {
-    throw new Error(
-      "Missing PAGE_ACCESS_TOKEN"
-    );
   }
 
   const response = await fetch(
