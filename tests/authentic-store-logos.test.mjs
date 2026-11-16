@@ -42,6 +42,8 @@ test("prominent magnifying/check icon has a balanced bold line weight and clean 
   const css=read("public/css/premium.css");
   assert.match(css,/\.scan-store-logo\s*\{/);
   assert.match(css,/\.scan-loading \.scan-hero-icon svg\s*\{/);
+  assert.match(css,/\.scan-store-logo\s*\{[^}]*filter:none;/s);
+  assert.doesNotMatch(css,/\.scan-store-logo\s*\{[^}]*filter:\s*(?:brightness|invert|grayscale)/s);
   assert.ok(!css.includes(".scan-logo-letter"));
   assert.ok(!css.includes(".scan-orbit{"));
 });
@@ -61,4 +63,25 @@ test("brand assets are served locally via Cloudflare ASSETS and never proxied fr
    assert.match(await response.text(),/<svg\b/);
  }
  assert.deepEqual(seen,Object.values(STORE_FILES).map(file=>"/brands/"+file));
+});
+
+test("SVG paint retains original transparent cutouts and Fab's black/white wordmark",()=>{
+  const css=read("public/css/premium.css");
+  for(const name of ["steam","epic","gog","itch","unity"]){
+    const svg=read("public/brands/"+name+".svg");
+    // White is set on the glyph itself. The original path shape remains intact.
+    // Applying CSS brightness/invert to the rendered image can flatten Fab's
+    // separately painted black and white elements into one white blob.
+    assert.match(svg,/<svg[^>]*fill="#ffffff"/,name+" lacks an intrinsic white fill");
+    assert.equal((svg.match(/<path\b/g)||[]).length,1,
+      "Simple Icons' original geometry must remain intact: "+name);
+  }
+  const fab=read("public/brands/fab.svg");
+  assert.match(fab,/fill:#000000/,"Fab's dark background silhouette must be retained");
+  assert.match(fab,/fill:#ffffff/,"Fab's white letters must be retained");
+  assert.match(fab,/<ellipse\b/,"Fab logo's background mark missing");
+  assert.ok((fab.match(/<path\b/g)||[]).length>=3,
+    "Fab wordmark letter paths must remain distinct");
+  assert.match(css,/\.scan-store-badge\[data-source="FAB"\][^}]*background:/s);
+  assert.match(css,/\.scan-store-logo\s*\{[^}]*filter:none;/s);
 });
