@@ -90,7 +90,7 @@ test("infinite scroll appends instead of replacing, offers keyboard fallback and
  assert.match(client,/new IntersectionObserver\(/);
  assert.match(client,/loadPage\(state\.page\+1,\{append:true\}\)/);
  assert.match(client,/state\.items=append \? state\.items\.concat\(data\.offers\) : data\.offers/);
- assert.match(client,/if\(!append\|\|previousVisible>items\.length\)grid\.replaceChildren\(\)/);
+ assert.match(renderer,/if\(!append\|\|previousVisible>items\.length\)grid\.replaceChildren\(\)/);
  assert.match(renderer,/items\.slice\(previousVisible\)/);
  assert.match(renderer,/format\(Math\.max\(0,Number\(value\)\|\|0\)\)\+"\+"/);
  assert.match(app,/setupInfiniteScroll\(\)/);
