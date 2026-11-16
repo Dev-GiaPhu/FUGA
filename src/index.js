@@ -78,7 +78,8 @@ export default {
         facebookStorage:env.FG_POSTS&&typeof env.FG_POSTS.put==="function"?"KV":"MISSING",
         facebookPostsEnabled:env.ENABLE_PAGE_POSTS==="true",
         facebookTokenConfigured:!!env.PAGE_ACCESS_TOKEN,
-        refreshKeyConfigured:!!env.ADMIN_REFRESH_KEY
+        refreshKeyConfigured:!!env.ADMIN_REFRESH_KEY,
+        descriptionTranslationConfigured:typeof env.AI?.run==="function"
       });
     }
 
