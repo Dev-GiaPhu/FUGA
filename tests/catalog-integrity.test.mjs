@@ -173,3 +173,17 @@ test("Cover and details accept a valid store URL without a price",()=>{
   encodeURIComponent("https://example.invalid/product")+"&title=Sample");
  assert.equal(lookupRequestOffer(invalid),null);
 });
+
+test("UI merges coupon and verified 100% offers into a single logical product",()=>{
+ const original={...state};
+ try{
+  const coupon=normalizeOffer({...make("UNITY","ASSET","COUPON100",500),title:"Shared Asset",id:"coupon-test"});
+  const hundred=normalizeOffer({...make("FAB","ASSET","SALE100",501),title:"Shared Asset",id:"full-test"});
+  Object.assign(state,{items:[coupon,hundred],category:"SALE100",source:"ALL",
+    productType:"ALL",deal:"ALL",highOnly:false,endingOnly:false,query:""});
+  const products=filteredProducts();
+  assert.equal(products.length,1);
+  assert.equal(products[0].stores.length,2);
+  assert.ok(products[0].stores.some(x=>x.coupon==="SAMPLECODE"));
+ }finally{Object.assign(state,original)}
+});

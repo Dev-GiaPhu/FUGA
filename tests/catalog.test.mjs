@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 import {normalizeOffer} from '../src/utils.js';
-import { getCatalogPage, readSnapshot, refreshStore } from '../src/catalog.js';
+import { getCatalogPage, getCatalog, readSnapshot, refreshStore } from '../src/catalog.js';
 import { publishNextFreeHourly, publishWeeklyAutomatic } from '../src/facebook.js';
 import {siteHTML} from '../src/website/render.js';
 
@@ -93,7 +93,8 @@ test('website has single filter group and pagination, footer version and static 
   assert.match(html,/id="pagination"/);
   assert.match(html,/V17\.0/);
   assert.match(html,/banner\/1\.png/);
-  assert.match(html,/Ưu đãi có mã/);
+  assert.match(html,/data-category="SALE100"/);
+  assert.doesNotMatch(html,/data-category="COUPON"/);
 });
 
 test('hourly Facebook prioritizes SALE100 and never posts twice in the same hour',async()=>{
@@ -142,4 +143,33 @@ test('weekly Asset Sale digest is separate from hourly post slot and not repeate
     assert.equal(twice.posted,false);
     assert.equal(graphCount,1);
   } finally {globalThis.fetch=oldFetch;globalThis.caches=oldCaches}
+});
+
+
+test("Coupon promotions appear in unified 100% category without an invented original price",async()=>{
+ const e=env();
+ const coupon=offer("UNITY",400,"COUPON");
+ assert.equal(coupon.dealType,"COUPON");
+ assert.equal(coupon.oldPrice,"");
+ assert.ok(coupon.coupon);
+ const verified=offer("EPIC",401,"SALE100");
+ const free=offer("STEAM",402,"FREE");
+ await seed(e,[coupon,verified,free]);
+ const unified=await getCatalogPage(e,{category:"SALE100",page:1});
+ assert.equal(unified.total,2);
+ assert.deepEqual(new Set(unified.offers.map(x=>x.dealType)),new Set(["COUPON","SALE100"]));
+ assert.ok(unified.offers.some(x=>x.coupon==="GIVEAWAY123" && !x.oldPrice));
+ const unity=await getCatalogPage(e,{category:"SALE100",source:"UNITY",productType:"ASSET"});
+ assert.equal(unity.total,1);
+ assert.equal(unity.offers[0].coupon,"GIVEAWAY123");
+ const oldLink=await getCatalogPage(e,{category:"COUPON"});
+ assert.equal(oldLink.total,2);
+ const raw=await getCatalog(e,{category:"SALE100"});
+ assert.ok(raw.offers.some(x=>x.coupon==="GIVEAWAY123"));
+ const permanent=await getCatalogPage(e,{category:"FREE"});
+ assert.equal(permanent.total,1);
+ assert.ok(permanent.offers.every(x=>x.dealType==="FREE"));
+ Object.assign(state,{items:unity.offers,category:"SALE100",source:"UNITY",productType:"ASSET",
+   deal:"ALL",highOnly:false,endingOnly:false,query:""});
+ assert.equal(filteredProducts().length,1);
 });
