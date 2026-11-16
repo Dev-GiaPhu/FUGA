@@ -17,7 +17,7 @@ export function epicProductSlug(product) {
     product?.productSlug,product?.urlSlug
   ];
   for(const raw of paths){
-    if(!raw||typeof raw!=="string")continue;
+    if(!raw||typeof raw!=="string"||raw.includes("://"))continue;
     const candidate=raw.split("?")[0].split("/").filter(Boolean).pop()||"";
     if(/^[a-z0-9][a-z0-9-]*$/i.test(candidate))return candidate;
   }
