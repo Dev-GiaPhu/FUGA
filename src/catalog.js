@@ -418,8 +418,11 @@ export async function getCatalogPage(env, options = {}) {
     asset: summaryGroups.filter(p => p.asset === true || p.category === 'ASSET').length
   };
   const validUpdated = snapshots.map(s => timestamp(s?.lastSuccessAt)).filter(Boolean);
+  // Changes on any source invalidate a scrolling sequence, even if the
+  // visible total or most recent overall timestamp stays the same.
+  const catalogRevision=snapshots.map(s=>s?.checkedAt||s?.updatedAt||"").join("|");
   return {
-    ok: true, page: current, pageSize, total, pages,
+    ok: true, page: current, pageSize, total, pages, catalogRevision,
     offers: selected.flatMap(p => p.stores),
     sourceCounts, summary,
     cached: true,
