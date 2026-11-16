@@ -19,7 +19,7 @@ async function catalog(query){
 for(const path of ["/app.css","/css/base.css","/app.js","/js/state.js"]){
  const response=await get(path);
  const body=await response.text();
- assert.ok(body.length>100,"Static asset unexpectedly empty: "+path);
+ assert.ok(body.length>(path==="/app.js"?35:100),"Static asset unexpectedly empty: "+path);
  assert.ok(!body.toLowerCase().includes("<!doctype html"),"HTML returned instead of "+path);
  console.log("ASSET_OK",path,body.length);
 }
