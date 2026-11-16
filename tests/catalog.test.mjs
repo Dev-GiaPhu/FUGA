@@ -5,6 +5,8 @@ import {normalizeOffer} from '../src/utils.js';
 import { getCatalogPage, getCatalog, readSnapshot, refreshStore } from '../src/catalog.js';
 import { publishNextFreeHourly, publishWeeklyAutomatic } from '../src/facebook.js';
 import {siteHTML} from '../src/website/render.js';
+import {state} from '../public/js/state.js';
+import {filteredProducts} from '../public/js/products.js';
 
 class FakeKV {
   constructor(){this.data=new Map()}
