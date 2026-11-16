@@ -46,3 +46,15 @@ try{
    }));
  }
 }catch(e){console.log("EGDATA_PROBE",JSON.stringify({error:String(e?.message||e).slice(0,200)}))}
+
+try{
+ const u=new URL("/search/v2/search","https://api.egdata.app");
+ for(const [k,v] of Object.entries({country:"VN",locale:"en-US",offerType:"BASE_GAME",onSale:"true",
+  sortBy:"discountPercent",sortDir:"desc",limit:"2",page:"1",facets:"none"}))u.searchParams.set(k,v);
+ const r=await fetch(u,{signal:AbortSignal.timeout(11000),headers:{Accept:"application/json"}});
+ const body=await r.json().catch(()=>null);
+ console.log("EGDATA_VN_PROBE",JSON.stringify({status:r.status,total:body?.total,
+  count:body?.offers?.length,prices:body?.offers?.slice(0,2).map(x=>({country:x.price?.country,
+    currency:x.price?.price?.currencyCode,discount:x.price?.price?.discountPrice,
+    original:x.price?.price?.originalPrice,rule:x.price?.appliedRules?.[0]?.endDate}))}));
+}catch(e){console.log("EGDATA_VN_PROBE",JSON.stringify({error:String(e.message).slice(0,120)}))}
