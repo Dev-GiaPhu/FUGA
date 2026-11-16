@@ -29,6 +29,19 @@ assert.ok(html.includes('class="brand-logo" src="/logo.png?v='),"Image logo HTML
 assert.ok(html.includes('class="brand-mark">FG.</span>'),"Text logo fallback is missing");
 assert.ok(html.includes("FREEGAMES • ƯU ĐÃI GAME"),"Top utility bar must use FreeGames");
 assert.ok(!html.includes("FGASSETS • GAME DEALS & ASSETS"),"Old ecosystem label must be removed");
+assert.ok(!html.includes("id=\"source-health\""),"Crawler diagnostics must not be rendered publicly");
+assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>[^<]+<\/script>/i.test(html),"All executable scripts must be external");
+const secureHome=await get("/");
+assert.match(secureHome.headers.get("content-security-policy")||"",/script-src 'self';/);
+assert.doesNotMatch(secureHome.headers.get("content-security-policy")||"",/script-src [^;]*'unsafe-inline'/);
+for(const path of ["/api/catalog-status","/api/catalog-page?category=ALL","/api/offers?limit=2"]){
+ const response=await get(path);
+ const data=await response.json();
+ assert.ok(!("warnings" in data)&&!("storage" in data)&&!("errors" in data)&&!("sourcesStatus" in data),
+   "Public API leaks diagnostics at "+path);
+ assert.ok(!JSON.stringify(data).includes("Epic Games HTTP 403"),"Upstream errors leaked at "+path);
+}
+
 
 const tabMarkup=html.match(/<div class="tabs" id="tabs">([\s\S]*?)<\/div>/)?.[1]||"";
 const tabCategories=[...tabMarkup.matchAll(/data-category="([A-Z0-9]+)"/g)].map(x=>x[1]);
@@ -62,9 +75,8 @@ for(let attempt=0;attempt<16;attempt++){
 assert.ok(consistent,"Cloudflare footer and health versions did not converge");
 assert.match(health.version,/^18\.\d{2,}$/,"Version must change on new deployment");
 console.log("DEPLOYED_VERSION_OK","V"+health.version);
-assert.equal(health.descriptionTranslationConfigured,true,
-  "Cloudflare Workers AI binding is required for Vietnamese Facebook synopses");
-console.log("HEALTH_OK",health.version,health.catalogStorage);
+assert.deepEqual(Object.keys(health).sort(),["ok","service","version"],"Health must not expose Worker environment settings");
+console.log("HEALTH_OK",health.version,health.service);
 
 // Regression for the exact duplicate shown in the FG&UA screenshot.
 const knighticaAll=await catalog("category=ALL&q=Knightica&page=1");
