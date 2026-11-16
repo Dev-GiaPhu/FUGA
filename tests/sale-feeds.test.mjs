@@ -15,8 +15,12 @@ function itchCard(slug) {
     <span class="price">$5.00</span><span class="original">$10.00</span></div>`;
 }
 function unityCard(id) {
-  return `<a href="/packages/3d/test-pack-${id}">Test Pack ${id}</a>
-  <div>$5.00 $10.00 -50%</div>`;
+  return '<div data-test="product-card"><a href="/packages/package/'+id+
+    '" data-test="product-card-name"><span>Test Pack '+id+
+    '</span></a><div data-test="search-results-price">'+
+    '<span data-test="product-card-current-price">$5.00</span>'+
+    '<span data-test="product-card-original-price">$10.00</span>'+
+    '<span data-test="product-card-discount">-<!-- -->50<!-- -->%</span></div></div>';
 }
 function fabCard(id) {
   return `<a href="/listings/${id}">Asset ${id}</a><div>-50% $5.00 $10.00</div>`;

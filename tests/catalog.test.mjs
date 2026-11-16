@@ -39,7 +39,7 @@ async function seed(e,items){
   for(const shop of shops){
     const stored=items.filter(item=>item?.source===shop);
     await e.FG_CATALOG.put('catalog:v16:'+shop,JSON.stringify({
-      source:shop, offers:stored, feeds:{}, errors:[],state:'ok',checkedAt:new Date().toISOString(),
+      source:shop, offers:stored, feeds:{}, errors:[],state:'ok',schemaVersion:2,checkedAt:new Date().toISOString(),
       lastSuccessAt:new Date().toISOString()}));
   }
 }
