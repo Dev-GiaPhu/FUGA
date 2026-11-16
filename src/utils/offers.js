@@ -2,7 +2,7 @@
 import { tidy, norm, timestamp } from "./base.js";
 import { decodeEntities } from "./html.js";
 import { httpsURL, validStoreURL } from "./urls.js";
-import { validDiscountPair, verifiedOfferDeal } from "./pricing.js";
+import { priceNumber, validDiscountPair, verifiedOfferDeal } from "./pricing.js";
 
 export function cleanProductTitle(value) {
   const input=decodeEntities(String(value || ""));
@@ -38,6 +38,8 @@ export function normalizeOffer(raw) {
     price:price || (dealType === "FREE" || dealType === "SALE100" ? "Miễn phí" :
       dealType === "COUPON" ? "Miễn phí với mã" : ""),
     discount:dealType === "SALE100" ? 100 : dealType === "FREE" ? 0 :
+      dealType === "SALE" ? Math.max(1,Math.min(99,
+        Number(raw.discount) || Math.round((1-priceNumber(price)/priceNumber(oldPrice))*100))) :
       Math.max(0,Math.min(100,Number(raw.discount)||0)),
     coupon:tidy(raw.coupon,50),endsAt:String(raw.endsAt||""),
     firstSeen:String(raw.firstSeen||""),verifiedAt:String(raw.verifiedAt||""),

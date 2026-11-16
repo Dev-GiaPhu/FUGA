@@ -11,6 +11,8 @@ export function setCategory(category, updateURL) {
 
   state.category = category;
   state.deal = "ALL";
+  // Switching the top-level offer tab clears the previous product-kind filter.
+  // Otherwise Asset → Sale keeps ASSET and silently hides all Game Sale results.
   if(category==="ASSET")state.productType="ASSET";
   else if(category==="DEMO")state.productType="GAME";
   else state.productType="ALL";

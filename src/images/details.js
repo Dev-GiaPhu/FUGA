@@ -429,72 +429,29 @@ export async function cachedDetails(offer, ctx) {
   return data;
 }
 
+/** Cover/metadata lookup does not require an offer with a known price. */
+export function lookupRequestOffer(request) {
+  const params=new URL(request.url).searchParams;
+  const source=String(params.get("source")||"").toUpperCase();
+  const url=String(params.get("url")||"");
+  const title=tidy(params.get("title")||"Product",160);
+  if(!CONFIG.SOURCES.includes(source)||!validStoreURL(url,source)||
+     title.length<3 || /[<>]/.test(title)) return null;
+  return {source,url,title,category:source==="UNITY"||source==="FAB"?"ASSET":"FREE",
+    image:"",oldPrice:"",price:"",confidence:"REVIEW"};
+}
+
 export async function detailsEndpoint(request, ctx) {
-  const url = new URL(request.url);
-
-  const offer = normalizeOffer({
-    source: url.searchParams.get("source"),
-    url: url.searchParams.get("url"),
-    title: url.searchParams.get("title") || ""
-  });
-
-  if (!offer || !offer.title) {
-    return json(
-      {
-        ok: false,
-        error: "Invalid product"
-      },
-      400
-    );
-  }
-
-  const details = await cachedDetails(
-    offer,
-    ctx
-  );
-
-  return json({
-    ok: true,
-    ...details
-  });
+  const offer=lookupRequestOffer(request);
+  if(!offer) return json({ok:false,error:"Invalid product"},400);
+  const details=await cachedDetails(offer,ctx);
+  return json({ok:true,...details});
 }
 
 export async function coverEndpoint(request, ctx) {
-  const url = new URL(request.url);
-
-  const offer = normalizeOffer({
-    source: url.searchParams.get("source"),
-    url: url.searchParams.get("url"),
-    title: url.searchParams.get("title") || "Product"
-  });
-
-  if (!offer) {
-    return json(
-      {
-        ok: false,
-        image: ""
-      },
-      400
-    );
-  }
-
-  const details = await cachedDetails(
-    offer,
-    ctx
-  );
-
-  const image =
-    details.image ||
-    await findCover(offer);
-
-  return json({
-    ok: true,
-    image:
-      imageHostAllowed(
-        image,
-        offer.source
-      )
-        ? image
-        : ""
-  });
+  const offer=lookupRequestOffer(request);
+  if(!offer) return json({ok:false,image:""},400);
+  const details=await cachedDetails(offer,ctx);
+  const image=details.image || await findCover(offer);
+  return json({ok:true,image:imageHostAllowed(image,offer.source)?image:""});
 }
