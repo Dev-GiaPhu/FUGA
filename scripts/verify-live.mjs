@@ -35,12 +35,16 @@ const kindScript=await(await get("/js/state.js")).text();
 assert.match(kindScript,/\["DEMO",\s*"Demo"\]/,"Demo must be available in sidebar TYPES");
 console.log("FILTER_LAYOUT_OK",JSON.stringify(tabCategories));
 
+// Require the current GitHub deploy version, not merely two matching old edge responses.
+const expectedVersion=process.env.GITHUB_RUN_NUMBER
+  ? "18."+String(Number(process.env.GITHUB_RUN_NUMBER)).padStart(2,"0") : null;
 // Different Cloudflare edge instances can briefly return different versions after deployment.
 let health=null,liveHTML=html,consistent=false;
 for(let attempt=0;attempt<16;attempt++){
  health=await(await get("/health")).json();
  liveHTML=await(await get("/?verification="+attempt)).text();
- if(health.ok && liveHTML.includes("V"+health.version) &&
+ if(health.ok && (!expectedVersion||health.version===expectedVersion) &&
+    liveHTML.includes("V"+health.version) &&
     liveHTML.includes("/app.js?v="+health.version)){
    consistent=true;
    break;
