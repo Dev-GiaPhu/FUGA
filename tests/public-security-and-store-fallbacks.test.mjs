@@ -84,3 +84,19 @@ test("empty Steam featured merchandise buckets are not treated as HTTP failures"
   try{assert.deepEqual(await scanSteamFeaturedDeals(),[])}
   finally{globalThis.fetch=original}
 });
+
+test("image proxy rejects oversized streaming responses even without Content-Length",async()=>{
+  const previousFetch=globalThis.fetch,previousCaches=globalThis.caches;
+  globalThis.caches={default:{match:async()=>null,put:async()=>{}}};
+  globalThis.fetch=async()=>new Response(new Uint8Array(6000001),
+    {status:200,headers:{"Content-Type":"image/png"}});
+  try{
+    const src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/42/header.jpg";
+    const response=await worker.fetch(new Request(
+      "https://fgua.test/api/image?source=STEAM&url="+encodeURIComponent(src)),{},{});
+    assert.equal(response.status,413);
+  }finally{
+    globalThis.fetch=previousFetch;
+    globalThis.caches=previousCaches;
+  }
+});
