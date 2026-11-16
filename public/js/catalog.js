@@ -91,32 +91,53 @@ export function schedulePageLoad(){
   clearTimeout(debounceSearch);
   debounceSearch=setTimeout(()=>loadPage(1),300);
 }
+/* Incremental page loading: the backend still returns at most 20 grouped
+ * products per request, while the browser appends every subsequent page.
+ * A visible button remains available for keyboard and older browsers. */
+let pageInFlight=false;
+let observerInstalled=false;
+let activeObserver=null;
 export function drawPagination(){
-  const nav=$("pagination");if(!nav)return;
+  const nav=$("pagination");
+  if(!nav)return;
   nav.replaceChildren();
-  const count=state.pages;
-  if(count<2)return;
-  function add(label,target,disabled,current=false){
-    const button=element("button",label);
-    button.type="button";
-    if(current)button.setAttribute("aria-current","page");
-    button.disabled=disabled;
-    button.addEventListener("click",()=>loadPage(target));
-    nav.appendChild(button);
-  }
-  add("‹",state.page-1,state.page<=1);
-  const candidates=new Set([1,count,state.page-1,state.page,state.page+1]);
-  let last=0;
-  for(const page of [...candidates].filter(x=>x>=1&&x<=count).sort((a,b)=>a-b)){
-    if(last&&page-last>1)nav.appendChild(element("span","…"));
-    add(String(page),page,false,page===state.page);last=page;
-  }
-  add("›",state.page+1,state.page>=count);
+  const more=state.page<state.pages && state.pages>0;
+  nav.hidden=!more;
+  if(!more)return;
+  const button=element("button","Tải thêm sản phẩm","load-more-button");
+  button.type="button";
+  button.id="load-more";
+  button.setAttribute("aria-label","Tải thêm sản phẩm của trang tiếp theo");
+  button.addEventListener("click",()=>loadNextPage());
+  nav.appendChild(button);
 }
-export async function loadPage(requestedPage=1,{quiet=false}={}){
+export function loadNextPage(){
+  if(pageInFlight||state.loading||!state.pages||state.page>=state.pages)return;
+  return loadPage(state.page+1,{append:true});
+}
+export function setupInfiniteScroll(){
+  if(observerInstalled)return;
+  observerInstalled=true;
+  const marker=$("scroll-sentinel");
+  if(!marker)return;
+  if(typeof IntersectionObserver==="function"){
+    activeObserver=new IntersectionObserver(entries=>{
+      if(entries.some(item=>item.isIntersecting))loadNextPage();
+    },{rootMargin:"0px 0px 520px 0px",threshold:0});
+    activeObserver.observe(marker);
+  }else{
+    window.addEventListener("scroll",()=>{
+      if(marker.getBoundingClientRect().top<window.innerHeight+520)loadNextPage();
+    },{passive:true});
+  }
+}
+export async function loadPage(requestedPage=1,{append=false}={}){
+  if(append && (pageInFlight||state.loading||requestedPage!==state.page+1||state.page>=state.pages))return;
   const requestId=++activePageRequest;
   const indicator=$("page-loading");
   if(indicator)indicator.hidden=false;
+  pageInFlight=true;
+  const previousCount=append ? state.items.length : 0;
   const url=new URL("/api/catalog-page",location.origin);
   for(const [key,value] of Object.entries({
     category:state.category,source:state.source,productType:state.productType,
@@ -129,27 +150,37 @@ export async function loadPage(requestedPage=1,{quiet=false}={}){
     const data=await response.json();
     if(!data.ok||!Array.isArray(data.offers))throw new Error(data.error||"Dữ liệu không hợp lệ");
     if(requestId!==activePageRequest)return;
-    state.items=data.offers;
+    // When the catalog changes between requests, avoid joining two different
+    // snapshots and showing duplicate or missing offers.
+    if(append && (data.page!==requestedPage||data.total!==state.total)){
+      await loadPage(1);
+      return;
+    }
+    const previousVisible=append ? (await import("./products.js")).filteredProducts().length : 0;
+    state.items=append ? state.items.concat(data.offers) : data.offers;
     state.sourceCounts=data.sourceCounts||{};
     state.summary=data.summary||{};
     state.total=data.total||0;
     state.page=data.page||1;
     state.pages=data.pages||0;
     state.completedStores=data.readyStores||0;
-
     state.loading=false;
-    updateMetrics();render(loadPage);drawPagination();
+    updateMetrics();
+    render(loadPage,{append,previousVisible});
+    drawPagination();
     const update=data.updatedAt;
     $("updated").textContent=update?"CẬP NHẬT: "+formatDate(update):"CHƯA CÓ BẢN LƯU";
   }catch(error){
     if(requestId!==activePageRequest)return;
     state.loading=false;
     $("status").textContent="Không tải được danh sách sản phẩm: "+error.message;
-    if(!state.items.length){
+    if(!state.items.length)
       $("grid").replaceChildren(element("div","Không lấy được danh mục đã lưu.","blank"));
-    }
   }finally{
-    if(requestId===activePageRequest&&indicator)indicator.hidden=true;
+    if(requestId===activePageRequest){
+      pageInFlight=false;
+      if(indicator)indicator.hidden=true;
+    }
   }
 }
 export async function load({refresh=false}={}){
