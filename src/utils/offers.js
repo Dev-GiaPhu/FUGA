@@ -37,6 +37,7 @@ export function normalizeOffer(raw) {
     asset, freePermanent:raw.freePermanent === true,
     platform:tidy(raw.platform || (raw.source === "FAB" ? "Fab" : raw.source === "UNITY" ? "Unity" : ""),50),
     title:cleanProductTitle(raw.title),url:raw.url,kind:tidy(raw.kind,80),
+    description:tidy(raw.description||raw.summary||raw.shortDescription,440),
     image:httpsURL(raw.image),oldPrice,
     price:price || (dealType === "FREE" || dealType === "SALE100" ? "Miễn phí" :
       dealType === "COUPON" ? "Miễn phí với mã" : ""),

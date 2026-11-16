@@ -13,6 +13,12 @@ export function facebookCaption(offer) {
     sale?prefix+" ĐANG GIẢM GIÁ":prefix+" MIỄN PHÍ";
   const lines=[heading,"━━━━━━━━━━━━━━━━━━","","✨ "+offer.title,"",
     "🏬 Nền tảng: "+sourceName(offer.source)];
+  const description=tidy(offer.description,440)||[
+    offer.title+" là "+(asset?"tài nguyên phát triển game":demo?"bản chơi thử":"trò chơi")+
+    " được giới thiệu trên "+sourceName(offer.source)+
+    ". Xem nội dung, tính năng và điều kiện sử dụng tại cửa hàng chính thức."
+  ].join("");
+  lines.push("","📝 GIỚI THIỆU SẢN PHẨM",description);
   if(sale100||sale){
     lines.push("💰 Giá gốc: "+offer.oldPrice,
       "🏷️ Giá hiện tại: "+(sale100?"Miễn phí":offer.price),
@@ -148,6 +154,7 @@ export async function publishOffer(
   }
 
   const details = await cachedDetails(offer);
+  if (details.description) offer.description=details.description;
 
   if (details.image) {
     offer.image = details.image;

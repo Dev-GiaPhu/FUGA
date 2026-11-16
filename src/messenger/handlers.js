@@ -48,7 +48,12 @@ export async function messengerHome(psid, state, env) {
           ...(HERO_IMAGES[image - 1] ? { image_url: CONFIG.SITE_URL + "banner/" + image } : {}),
           buttons: [
             {type: "postback", title: "Xem danh mục", payload: category},
-            {type: "web_url", title: "Xem trên website", url: CONFIG.SITE_URL + "?category=" + category}
+            {type: "web_url", title: "Xem trên website", url: (()=>{
+              const site=new URL(CONFIG.SITE_URL);
+              if(category==="DEMO"||category==="ASSET")site.searchParams.set("type",category);
+              else site.searchParams.set("category",category);
+              return site.href;
+            })()}
           ]
         }))
       }},

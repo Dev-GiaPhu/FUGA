@@ -1,6 +1,6 @@
 /** FG&UA V18 — details.js */
 import { CONFIG } from "../config.js";
-import { attr, fetchStorePage, httpsURL, imageHostAllowed, json, metaImage, norm, normalizeOffer, normalizedSource, textOnly, tidy, timestamp, validStoreURL } from "../utils.js";
+import { attr, fetchStorePage, httpsURL, imageHostAllowed, json, metaImage, metaDescription, norm, normalizeOffer, normalizedSource, textOnly, tidy, timestamp, validStoreURL } from "../utils.js";
 import { findCover, steamCover } from "./covers.js";
 
 export function readOldPrice(html) {
@@ -151,6 +151,7 @@ export async function officialDetails(offer) {
   const data = {
     image: "",
     oldPrice: "",
+    description: "",
     endsAt: "",
     url: "",
     source: offer.source,
@@ -186,6 +187,7 @@ export async function officialDetails(offer) {
       const game = payload?.[match[1]]?.data;
 
       if (!game) return data;
+      data.description=tidy(textOnly(game.short_description||game.detailed_description||""),440);
 
       data.image =
         httpsURL(game.header_image) ||
@@ -256,6 +258,7 @@ export async function officialDetails(offer) {
           norm(game.title) === norm(offer.title);
 
         if (!matching) continue;
+        data.description=tidy(textOnly(game.description||game.shortDescription||""),440);
 
         const promotions = (
           game.promotions?.promotionalOffers || []
@@ -344,6 +347,7 @@ export async function officialDetails(offer) {
         page.html,
         page.url
       );
+      data.description=metaDescription(page.html);
 
       if (
         !imageHostAllowed(

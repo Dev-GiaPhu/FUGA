@@ -153,3 +153,19 @@ export function metaImage(html, pageURL) {
 
   return "";
 }
+
+
+/** A short factual description supplied by the official product page. */
+export function metaDescription(html) {
+  const tags=String(html||"").match(/<meta\b[^>]*>/gi)||[];
+  for(const name of ["og:description","description","twitter:description"]){
+    for(const tag of tags){
+      const key=(attr(tag,"property")||attr(tag,"name")).toLowerCase();
+      if(key!==name)continue;
+      const value=textOnly(attr(tag,"content")).replace(/\s+/g," ").trim();
+      if(value.length>=25 && !/^\s*(?:sign in|log in|cookies? policy)/i.test(value))
+        return value.slice(0,440);
+    }
+  }
+  return "";
+}
