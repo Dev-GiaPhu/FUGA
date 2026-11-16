@@ -27,8 +27,11 @@ export function normalizeOffer(raw) {
   const oldPrice = tidy(raw.oldPrice,80);
   const price = tidy(raw.price,80);
   // Không hiển thị Sale thiếu giá hoặc giá 100% chưa có giá gốc thật.
+  const couponZero=dealType==="SALE100" && !!raw.coupon && raw.priceAfterCoupon===0;
   if (["SALE","SALE100"].includes(dealType) &&
-      !validDiscountPair(price,oldPrice,dealType === "SALE100" ? 100 : raw.discount)) return null;
+      !validDiscountPair(couponZero?"Miễn phí":price,oldPrice,
+        dealType==="SALE100" ? 100 : (Number(raw.discount) ||
+          Math.round((1-priceNumber(price)/priceNumber(oldPrice))*100)))) return null;
   return {
     id: tidy(raw.id,200), source:raw.source, category, dealType,
     asset, freePermanent:raw.freePermanent === true,
@@ -41,7 +44,9 @@ export function normalizeOffer(raw) {
       dealType === "SALE" ? Math.max(1,Math.min(99,
         Number(raw.discount) || Math.round((1-priceNumber(price)/priceNumber(oldPrice))*100))) :
       Math.max(0,Math.min(100,Number(raw.discount)||0)),
-    coupon:tidy(raw.coupon,50),endsAt:String(raw.endsAt||""),
+    coupon:tidy(raw.coupon,50),
+    priceAfterCoupon:raw.priceAfterCoupon===0 ? 0 : null,
+    endsAt:String(raw.endsAt||""),
     firstSeen:String(raw.firstSeen||""),verifiedAt:String(raw.verifiedAt||""),
     checkedAt:String(raw.checkedAt||""),confidence:raw.confidence === "HIGH" ? "HIGH" : "REVIEW"
   };

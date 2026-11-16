@@ -76,7 +76,8 @@ export function offerDeal(item){
   const deal=String(item?.dealType||"").toUpperCase();
   if(deal==="DEMO")return "DEMO";
   if(deal==="COUPON")return "COUPON";
-  if(deal==="SALE100")return isZeroPrice(item.price)&&hasOriginalPrice(item.oldPrice)
+  if(deal==="SALE100")return hasOriginalPrice(item.oldPrice) &&
+    (isZeroPrice(item.price)||(item.coupon&&item.priceAfterCoupon===0))
     ? "SALE100" : "UNKNOWN";
   if(deal==="SALE")return Number(item.discount)>0&&Number(item.discount)<100 &&
     hasOriginalPrice(item.oldPrice) ? "SALE" : "UNKNOWN";
