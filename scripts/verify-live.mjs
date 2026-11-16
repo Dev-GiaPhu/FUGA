@@ -23,6 +23,18 @@ for(const path of ["/app.css","/css/base.css","/app.js","/js/state.js"]){
  assert.ok(!body.toLowerCase().includes("<!doctype html"),"HTML returned instead of "+path);
  console.log("ASSET_OK",path,body.length);
 }
+for(const brand of ["steam","epic","gog","itch","unity","fab"]){
+ const path="/brands/"+brand+".svg";
+ const response=await get(path);
+ const mime=response.headers.get("content-type")||"";
+ assert.match(mime,/image\/svg\+xml/i,"Brand logo is not served as SVG: "+path);
+ const source=await response.text();
+ assert.ok(source.includes("<svg")&&source.includes("<path"),
+   "Real brand artwork missing or invalid: "+path);
+ assert.ok(!source.toLowerCase().includes("<!doctype html"),"HTML instead of SVG: "+path);
+}
+console.log("BRAND_LOGOS_OK","STEAM EPIC GOG ITCH UNITY FAB");
+
 const html=await(await get("/")).text();
 assert.match(html,/<title>FreeGames —/,"Website title must use FreeGames");
 assert.ok(html.includes('class="brand-logo" src="/logo.png?v='),"Image logo HTML is missing");
