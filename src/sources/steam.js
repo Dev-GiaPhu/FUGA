@@ -96,7 +96,8 @@ export function parseSteamResults(html, category) {
         discount >= 100 ||
         !original ||
         !current ||
-        /^free$/i.test(current)
+        /^free$/i.test(current) ||
+        !validDiscountPair(current,original,discount)
       ) {
         continue;
       }
