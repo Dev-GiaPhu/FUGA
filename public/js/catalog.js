@@ -1,6 +1,7 @@
 import { $, NAMES, state, SCAN_STORES } from "./state.js";
 import { element, formatDate } from "./helpers.js";
 import { render, updateMetrics } from "./render.js";
+import { filteredProducts } from "./products.js";
 
 let activePageRequest = 0;
 let debounceSearch = null;
@@ -137,7 +138,6 @@ export async function loadPage(requestedPage=1,{append=false}={}){
   const indicator=$("page-loading");
   if(indicator)indicator.hidden=false;
   pageInFlight=true;
-  const previousCount=append ? state.items.length : 0;
   const url=new URL("/api/catalog-page",location.origin);
   for(const [key,value] of Object.entries({
     category:state.category,source:state.source,productType:state.productType,
@@ -156,7 +156,7 @@ export async function loadPage(requestedPage=1,{append=false}={}){
       await loadPage(1);
       return;
     }
-    const previousVisible=append ? (await import("./products.js")).filteredProducts().length : 0;
+    const previousVisible=append ? filteredProducts().length : 0;
     state.items=append ? state.items.concat(data.offers) : data.offers;
     state.sourceCounts=data.sourceCounts||{};
     state.summary=data.summary||{};
