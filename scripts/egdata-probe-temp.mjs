@@ -26,6 +26,15 @@ try{
   error:data?.error||data?.message||null
  }));
  if(arr[0]?.id){
+   console.log("EGDATA_SLUG_PROBE",JSON.stringify({
+    offers:arr.slice(0,5).map(x=>({title:x.title,productSlug:x.productSlug,
+     offerMappings:x.offerMappings,urlSlug:x.urlSlug,url:x.url,
+     effectiveDate:x.effectiveDate,viewableDate:x.viewableDate,
+     priceUpdatedAt:x.price?.updatedAt,hasDiscount:x.price?.price?.discount>0,
+     price:x.price?.price,appliedRules:x.price?.appliedRules?.map(r=>({
+       startDate:r.startDate,endDate:r.endDate,promotionStatus:r.promotionStatus
+     })).slice(0,2)}))
+   }));
    const p=new URL("/offers/"+encodeURIComponent(arr[0].id)+"/price",root);
    p.searchParams.set("country","US");
    const response=await fetch(p,{signal:AbortSignal.timeout(12000),headers:{Accept:"application/json"}});
