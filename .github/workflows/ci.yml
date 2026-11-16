@@ -23,3 +23,6 @@ jobs:
         run: npm run check
       - name: Verify Wrangler bundle and public assets
         run: npx wrangler deploy --dry-run --outdir .wrangler-check
+      - name: Inspect official Fab mark (temporary, read-only)
+        if: github.head_ref == 'fix/fab-official-mark-no-oval'
+        run: node scripts/fab-logo-official-temp.mjs
