@@ -1,43 +1,42 @@
 /** FG&UA V17 — Module extracted from V16.2 with original functionality preserved. */
 import { validStoreURL, priceNumber, validDiscountPair, uniqueOffers, attr, textOnly } from "../utils.js";
+import { readStorefrontPages } from "./pagination.js";
 
 export async function scanItchCatalog(category) {
-  const url = category === "SALE"
-    ? "https://itch.io/games/on-sale"
-    : "https://itch.io/games/free/tag-demo";
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(8000),
-    headers:{Accept:"text/html"}
-  });
-  if (!response.ok) throw new Error("itch.io tạm thời chưa có thông tin");
-  const html = (await response.text()).slice(0,650000);
-  const rows = html.match(/<div\b[^>]*class=["'][^"']*\bgame_cell\b[^"']*["'][\s\S]*?(?=<div\b[^>]*class=["'][^"']*\bgame_cell\b|$)/gi) || [];
+  const url=category==="SALE"?"https://itch.io/games/on-sale":"https://itch.io/games/free/tag-demo";
+  const pages=await readStorefrontPages(url,{pages:3,maxChars:900000});
   const result=[];
-  for (const row of rows) {
-    const links=row.match(/<a\b[^>]*>/gi)||[];
-    const productURL=links.map(tag=>attr(tag,"href")).find(href=>validStoreURL(href,"ITCH"));
-    if (!productURL) continue;
-    const title=textOnly(row.match(/class=["'][^"']*game_title[^"']*["'][^>]*>([\s\S]*?)<\/div>/i)?.[1]);
-    if (!title || /\b(casino|gambling|betting|poker|adult only|nsfw|porn)\b/i.test(title)) continue;
-    const imageTag=row.match(/<img\b[^>]*>/i)?.[0]||"";
-    const image=attr(imageTag,"data-lazy_src")||attr(imageTag,"src");
-    if (category === "DEMO") {
-      result.push({id:"ITCH_DEMO_"+productURL,source:"ITCH",category,
-        kind:"Demo",title,url:productURL,image,price:"Chơi thử miễn phí",confidence:"REVIEW"});
-      continue;
-    }
-    const discount=Number(row.match(/sale_tag[^>]*>[\s\S]{0,90}?(\d{1,2})\s*%/i)?.[1]||0);
-    const prices=row.match(/(?:\$|€|£)\s*\d+(?:\.\d{1,2})?/g)||[];
-    if (discount>0 && discount<100 && prices.length>=2) {
-      const sorted=prices.map(price=>({price,value:priceNumber(price)}))
-        .filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.value-b.value);
-      const now=sorted[0],old=sorted[sorted.length-1];
-      if (!now||!old||!validDiscountPair(now.price,old.price,discount)) continue;
-      result.push({id:"ITCH_SALE_"+productURL,source:"ITCH",category,
-        kind:"Game Sale",title,url:productURL,image,
-        oldPrice:old.price,price:now.price,discount,confidence:"HIGH"});
+  for (const {html} of pages) {
+    for (const row of itchAssetCells(html)) {
+      const links=row.match(/<a\\b[^>]*>/gi)||[];
+      const productURL=links.map(tag=>attr(tag,"href")).find(href=>validStoreURL(href,"ITCH"));
+      if (!productURL)continue;
+      const title=textOnly(row.match(/class=["'][^"']*game_title[^"']*["'][^>]*>([\\s\\S]*?)<\\/div>/i)?.[1]);
+      if (!title || /\\b(casino|gambling|betting|poker|adult only|nsfw|porn)\\b/i.test(title))continue;
+      const imageTag=row.match(/<img\\b[^>]*>/i)?.[0]||"";
+      const image=attr(imageTag,"data-lazy_src")||attr(imageTag,"src");
+      if (category==="DEMO") {
+        result.push({id:"ITCH_DEMO_"+productURL,source:"ITCH",category,
+          kind:"Demo",title,url:productURL,image,price:"Chơi thử miễn phí",confidence:"REVIEW"});
+        continue;
+      }
+      const discount=Number(row.match(/sale_tag[^>]*>[\\s\\S]{0,90}?(\\d{1,3})\\s*%/i)?.[1]||
+        textOnly(row).match(/-\\s*(\\d{1,3})\\s*%/)?.[1]||0);
+      const prices=row.match(/(?:US\\$|\\$|€|£)\\s*\\d+(?:[.,]\\d{1,2})?/g)||[];
+      if(discount>0&&discount<=100&&prices.length>=2){
+        const sorted=prices.map(price=>({price,value:priceNumber(price)}))
+          .filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.value-b.value);
+        const now=sorted[0],old=sorted[sorted.length-1];
+        if(!now||!old||!validDiscountPair(now.price,old.price,discount))continue;
+        result.push({id:"ITCH_SALE_"+productURL,source:"ITCH",category,
+          kind:"Game Sale",title,url:productURL,image,
+          oldPrice:old.price,price:now.price,discount,confidence:"HIGH",
+          checkedAt:new Date().toISOString()});
+      }
     }
   }
+  if (category==="SALE"&&!result.length)
+    throw new Error("itch.io Sale chưa xác minh được cặp giá từ danh mục");
   return uniqueOffers(result);
 }
 
@@ -104,16 +103,11 @@ export function itchAssetItem(row, dealType) {
 }
 
 export async function scanItchAssets(dealType) {
-  const link = dealType === "SALE"
-    ? "https://itch.io/game-assets/on-sale"
-    : "https://itch.io/game-assets/free";
-  const response = await fetch(link, {
-    signal: AbortSignal.timeout(8500),
-    headers: {Accept:"text/html"}
-  });
-  if (!response.ok) throw new Error("itch.io chưa cập nhật danh sách Asset");
-  const html = (await response.text()).slice(0,800000);
-  const offers = itchAssetCells(html)
-    .map(row=>itchAssetItem(row,dealType)).filter(Boolean);
-  return uniqueOffers(offers).slice(0,48);
+  const link=dealType==="SALE"?"https://itch.io/game-assets/on-sale":"https://itch.io/game-assets/free";
+  const pages=await readStorefrontPages(link,{pages:3,maxChars:900000});
+  const offers=pages.flatMap(page=>itchAssetCells(page.html)
+    .map(row=>itchAssetItem(row,dealType)).filter(Boolean));
+  if (dealType==="SALE"&&!offers.length)
+    throw new Error("itch.io Asset Sale chưa xác minh được giá tại các trang đã đọc");
+  return uniqueOffers(offers);
 }

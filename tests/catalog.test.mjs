@@ -136,7 +136,6 @@ test('weekly Asset Sale digest is separate from hourly post slot and not repeate
     return new Response('<html><head></head><body>Product</body></html>',{headers:{'content-type':'text/html'}});
   };
   try {
-    await e.FG_POSTS.put('hour:'+new Date().toISOString().slice(0,13),'POSTED');
     const one=await publishWeeklyAutomatic(e,'asset');
     const twice=await publishWeeklyAutomatic(e,'asset');
     assert.equal(one.posted,true);

@@ -1,5 +1,6 @@
 /** FG&UA V17 — Module extracted from V16.2 with original functionality preserved. */
 import { tidy, timestamp, validStoreURL, imageHostAllowed, cleanProductTitle, uniqueOffers, textOnly, metaImage, fetchStorePage } from "../utils.js";
+import { readStorefrontPages } from "./pagination.js";
 
 export function fabOfferDeadline(html) {
   const heading = textOnly(html).match(
@@ -69,59 +70,58 @@ export function fabSalePrice(text) {
 }
 
 export async function scanFabAssets(dealType) {
-  const pageURL = FAB_OFFICIAL_PAGES[dealType];
-  const response = await fetch(pageURL, {
-    signal: AbortSignal.timeout(8500),
-    headers: {Accept:"text/html"}
+  const pages=await readStorefrontPages(FAB_OFFICIAL_PAGES[dealType],{
+    pages:dealType==="SALE"?3:2,maxChars:1400000,timeout:8500
   });
-  if (!response.ok) throw new Error("Fab tạm thời chưa trả danh sách ưu đãi");
-  const html = (await response.text()).slice(0,1200000);
-  const links = fabListingLinks(html).slice(0,dealType === "FREE" ? 14 : 20);
-  if (!links.length) return [];
-  const freeDeadline = dealType === "FREE" ? fabOfferDeadline(html) : "";
-  if (freeDeadline && timestamp(freeDeadline) <= Date.now()) return [];
-  const offers = [];
-  let cursor = 0;
-  async function worker() {
-    while (cursor < links.length) {
-      const current = links[cursor++];
-      try {
-        const product = await fetchStorePage({source:"FAB",url:current.url});
-        if (!product.html) continue;
-        const title = tidy(
-          textOnly(product.html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ||
-            (product.html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").replace(/\s*\|\s*Fab.*$/i,"")),160);
-        if (!title || /\b(casino|betting|gambling|poker|adult only|nsfw|porn|weapons?|guns?|rifles?|knives|knifes|pistols?)\b/i.test(title)) continue;
-        const image = metaImage(product.html,product.url);
-        // Only use a short price window belonging to the same product card.
-        const nextLink = links.find(link => link.position > current.position);
-        const stop = Math.min(html.length, current.position + 1800,
-          nextLink ? nextLink.position : html.length);
-        const segment = html.slice(current.position, stop);
-        const prices = dealType === "SALE"
-          ? fabSalePrice(segment) || fabSalePrice(product.html.slice(0,6000))
-          : null;
-        if (dealType === "SALE" && !prices) continue;
-        offers.push({
-          id:"FAB_ASSET_"+dealType+"_"+current.url.split("/").pop(),
-          source:"FAB",category:"ASSET",dealType,asset:true,
-          platform:/Included formats[\s\S]{0,600}Unreal Engine/i.test(textOnly(product.html))
-            ? "Unreal Engine" : "Fab",
-          kind:"Fab Game Asset",title,url:current.url,
-          image:imageHostAllowed(image,"FAB") ? image : "",
-          oldPrice:prices?.oldPrice || "",
-          price:dealType === "FREE" ? "Miễn phí" : prices.price,
-          discount:prices?.discount || 0,
-          freePermanent:false,
-          endsAt:freeDeadline,
-          checkedAt:new Date().toISOString(),
-          verifiedAt:new Date().toISOString(),
-          confidence:"HIGH"
-        });
-      } catch {}
+  const allLinks=[];
+  for(const page of pages){
+    for(const link of fabListingLinks(page.html)){
+      allLinks.push({...link,html:page.html,pageNumber:page.page});
     }
   }
-  await Promise.all(Array.from({length:3},worker));
+  const links=[...new Map(allLinks.map(link=>[link.url,link])).values()]
+    .slice(0,dealType==="FREE"?25:48);
+  if(!links.length)throw new Error("Fab chưa trả về liên kết ưu đãi");
+  const freeDeadline=dealType==="FREE"?fabOfferDeadline(pages[0].html):"";
+  if(freeDeadline&&timestamp(freeDeadline)<=Date.now())return [];
+  const offers=[];
+  let cursor=0;
+  async function worker(){while(cursor<links.length){
+    const current=links[cursor++];
+    try{
+      const product=await fetchStorePage({source:"FAB",url:current.url});
+      if(!product.html)continue;
+      const title=tidy(
+        textOnly(product.html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i)?.[1]||
+          (product.html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]||"").replace(/\\s*\\|\\s*Fab.*$/i,"")),160);
+      if(!title||/\\b(casino|betting|gambling|poker|adult only|nsfw|porn|weapons?|guns?|rifles?|knives|knifes|pistols?)\\b/i.test(title))continue;
+      const image=metaImage(product.html,product.url);
+      const nextLink=allLinks.find(link=>link.pageNumber===current.pageNumber&&link.position>current.position);
+      const stop=Math.min(current.html.length,current.position+2200,nextLink?nextLink.position:current.html.length);
+      const segment=current.html.slice(current.position,stop);
+      const prices=dealType==="SALE"
+        ?fabSalePrice(segment)||fabSalePrice(product.html.slice(0,8000))
+        :null;
+      if(dealType==="SALE"&&!prices)continue;
+      offers.push({
+        id:"FAB_ASSET_"+dealType+"_"+current.url.split("/").pop(),
+        source:"FAB",category:"ASSET",dealType,asset:true,
+        platform:/Included formats[\\s\\S]{0,600}Unreal Engine/i.test(textOnly(product.html))
+          ?"Unreal Engine":"Fab",
+        kind:"Fab Game Asset",title,url:current.url,
+        image:imageHostAllowed(image,"FAB")?image:"",
+        oldPrice:prices?.oldPrice||"",
+        price:dealType==="FREE"?"Miễn phí":prices.price,
+        discount:prices?.discount||0,
+        freePermanent:false,endsAt:freeDeadline,
+        checkedAt:new Date().toISOString(),
+        verifiedAt:new Date().toISOString(),confidence:"HIGH"
+      });
+    }catch{}
+  }}
+  await Promise.all(Array.from({length:5},worker));
+  if(dealType==="SALE"&&!offers.length)
+    throw new Error("Fab Sale chưa xác minh được giá từ các trang đã đọc");
   return uniqueOffers(offers);
 }
 

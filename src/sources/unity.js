@@ -1,6 +1,7 @@
 /** FG&UA V17 — Module extracted from V16.2 with original functionality preserved. */
 import { tidy, timestamp, validStoreURL, imageHostAllowed, validDiscountPair, cleanProductTitle, uniqueOffers, attr, textOnly, metaImage, fetchStorePage } from "../utils.js";
 import { unityProductLink } from "../images.js";
+import { readStorefrontPages } from "./pagination.js";
 
 export const UNITY_SALE_LISTINGS = [
   "https://assetstore.unity.com/listing?f-ec_sale_filters=on_sale",
@@ -111,37 +112,39 @@ export function unityListingEntries(html) {
 }
 
 export async function scanUnitySales() {
-  const listings=await Promise.allSettled(UNITY_SALE_LISTINGS.map(async link=>{
-    const r=await fetch(link,{redirect:"follow",headers:{Accept:"text/html"},signal:AbortSignal.timeout(9000)});
-    if (!r.ok||!String(r.headers.get("content-type")||"").includes("html"))throw new Error("Unity Sale HTTP "+r.status);
-    return (await r.text()).slice(0,4500000);
-  }));
-  if (listings.every(item=>item.status==="rejected"))throw new Error("Không lấy được 3 danh mục Sale Unity");
+  const listings=await Promise.allSettled(UNITY_SALE_LISTINGS.map(link=>
+    readStorefrontPages(link,{pages:2,maxChars:4500000,timeout:9000})
+  ));
+  if (listings.every(item=>item.status==="rejected"))throw new Error("Không lấy được danh mục Sale Unity");
   const candidates=new Map();
-  for (const listing of listings) {
-    if (listing.status!=="fulfilled")continue;
-    for (const item of unityListingEntries(listing.value)) {
-      const old=candidates.get(item.url);
-      if (!old || (!old.price && item.price))candidates.set(item.url,item);
+  for(const listing of listings){
+    if(listing.status!=="fulfilled")continue;
+    for(const page of listing.value){
+      for(const item of unityListingEntries(page.html)){
+        const old=candidates.get(item.url);
+        if(!old||(!old.price&&item.price))candidates.set(item.url,item);
+      }
     }
   }
-  if (!candidates.size) throw new Error("Unity Sale không trả về liên kết sản phẩm");
-  const all=[...candidates.values()].slice(0,120);
+  if(!candidates.size)throw new Error("Unity Sale không trả về liên kết sản phẩm");
+  // Scan all candidates with prices first; verify a bounded group of price-less cards.
+  const items=[...candidates.values()];
+  const priced=items.filter(item=>item.price);
+  const needsDetail=items.filter(item=>!item.price).slice(0,45);
+  const all=[...priced,...needsDetail].slice(0,220);
   const verified=[];
   let cursor=0;
   async function worker(){while(cursor<all.length){
     const item=all[cursor++];
-    // Khi dữ liệu giá đã ở danh sách chính thức, không cần truy vấn lại từng trang.
     let price=item.price;
     let page=null;
-    if (!price) {
-      // Một phần sản phẩm chỉ xuất hiện giá trên trang chi tiết.
-      // Giới hạn 30 request bổ sung để tránh quá tải.
-      if (cursor>30) continue;
-      try{page=await fetchStorePage({source:"UNITY",url:item.url});
-        price=unitySalePrices(page.html)}catch{}
+    if(!price) {
+      try{
+        page=await fetchStorePage({source:"UNITY",url:item.url});
+        price=unitySalePrices(page.html);
+      }catch{}
     }
-    if (!price || !validDiscountPair(price.price,price.oldPrice,price.discount))continue;
+    if(!price||!validDiscountPair(price.price,price.oldPrice,price.discount))continue;
     const image=page?.html?metaImage(page.html,page.url):"";
     verified.push({id:"UNITY_SALE_"+item.url.split("/").pop(),source:"UNITY",
       category:"ASSET",dealType:"SALE",asset:true,platform:"Unity",kind:"Unity Asset Sale",
@@ -150,6 +153,7 @@ export async function scanUnitySales() {
       checkedAt:new Date().toISOString(),confidence:"HIGH"});
   }}
   await Promise.all(Array.from({length:5},worker));
+  if(!verified.length)throw new Error("Unity Sale có trang sản phẩm nhưng không đọc được cặp giá xác minh");
   return uniqueOffers(verified);
 }
 
