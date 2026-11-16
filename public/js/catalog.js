@@ -12,7 +12,7 @@ export const STORE_LOGO_PATHS=Object.freeze({
   GOG:"/brands/gog.svg",
   ITCH:"/brands/itch.svg",
   UNITY:"/brands/unity.svg",
-  FAB:"/brands/fab.svg"
+  FAB:"/brands/fab-official.svg"
 });
 function storeMark(store){
   const badge=element("span",undefined,"scan-store-badge");
