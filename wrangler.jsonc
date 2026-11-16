@@ -6,8 +6,8 @@
   "compatibility_date": "2026-11-15",
   "assets": {"directory": "./public/", "binding": "ASSETS", "run_worker_first": true},
   "kv_namespaces": [
-    {"binding": "FG_CATALOG", "id": "REPLACE_WITH_EXISTING_FG_CATALOG_NAMESPACE_ID"},
-    {"binding": "FG_POSTS", "id": "REPLACE_WITH_EXISTING_FG_POSTS_NAMESPACE_ID"}
+    {"binding": "FG_CATALOG", "id": "244d0d072b01418284ceccf35aaaa0a0"},
+    {"binding": "FG_POSTS", "id": "5b62085f9700420fa8b14f220bd65639"}
   ],
   "triggers": {"crons": [
     "15 * * * *",
