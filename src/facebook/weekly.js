@@ -128,13 +128,9 @@ export async function weeklyDigest(body, env) {
     lines.push(
       "• " +
         offer.title +
-        " — " + sourceName(offer.source) + " — Giảm " +
-        offer.discount +
-        "%",
-      offer.oldPrice +
-        " → " +
-        offer.price,
+        " — " + sourceName(offer.source),
       "Giới thiệu: "+(tidy(offer.description,120)||"Sản phẩm đang được giảm giá tại cửa hàng chính thức."),
+      "Giảm "+offer.discount+"% · "+offer.oldPrice+" → "+offer.price,
       offer.url
     );
   }

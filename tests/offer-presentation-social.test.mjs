@@ -89,6 +89,9 @@ test("Facebook and Messenger include new domain, verified product description",(
  const caption=facebookCaption(offer);
  assert.ok(caption.includes("📝 GIỚI THIỆU SẢN PHẨM"));
  assert.ok(caption.includes(offer.description));
+ assert.ok(caption.indexOf("✨ Knightica") < caption.indexOf("📝 GIỚI THIỆU SẢN PHẨM"));
+ assert.ok(caption.indexOf("📝 GIỚI THIỆU SẢN PHẨM") < caption.indexOf("🏬 Nền tảng:"));
+ assert.ok(caption.indexOf("📝 GIỚI THIỆU SẢN PHẨM") < caption.indexOf("💰 Giá gốc:"));
  assert.ok(caption.includes(CONFIG.SITE_URL));
  assert.ok(!caption.includes("robloxphu113.workers.dev"));
  const card=messengerOfferElement(offer,"");
@@ -105,6 +108,12 @@ test("only own old FG&UA Page posts are migrated, keeping unrelated Page posts i
  const rewritten=rewriteLegacyPost(raw,[game("Knightica","SALE100")]);
  assert.ok(rewritten.includes(CONFIG.SITE_URL));
  assert.ok(rewritten.includes("📝 GIỚI THIỆU SẢN PHẨM"));
+ assert.ok(rewritten.indexOf("📝 GIỚI THIỆU SẢN PHẨM") < rewritten.indexOf("🏬 Nền tảng:"));
+ const appended=raw+"\n\n📝 GIỚI THIỆU SẢN PHẨM\nA strategy game featuring tactical battles.";
+ const reordered=rewriteLegacyPost(appended,[game("Knightica","SALE100")]);
+ assert.ok(reordered.indexOf("📝 GIỚI THIỆU SẢN PHẨM") < reordered.indexOf("🏬 Nền tảng:"));
+ assert.equal(reordered.match(/📝 GIỚI THIỆU SẢN PHẨM/g).length,1);
+ assert.equal(rewriteLegacyPost(reordered,[]),null,"Moving the summary must be idempotent");
  assert.equal(rewriteLegacyPost("Other unrelated Page announcement "+old,[]),
   // Old domain is a project signature, and therefore it is considered an FG&UA post.
   "Other unrelated Page announcement "+CONFIG.SITE_URL);
@@ -142,6 +151,7 @@ test("only own old FG&UA Page posts are migrated, keeping unrelated Page posts i
   const newMessage=new URLSearchParams(posted.opts.body).get("message");
   assert.ok(newMessage.includes(CONFIG.SITE_URL));
   assert.ok(newMessage.includes("GIỚI THIỆU SẢN PHẨM"));
+  assert.ok(newMessage.indexOf("GIỚI THIỆU SẢN PHẨM") < newMessage.indexOf("🏬 Nền tảng:"));
   assert.equal(await env.FG_POSTS.get("facebook:last-create-attempt:v1"),null,
     "Editing existing Page posts must not consume the new-post throttle");
   const second=await migrateLegacyPagePosts(env);

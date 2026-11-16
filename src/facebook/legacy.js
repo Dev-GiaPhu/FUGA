@@ -7,28 +7,48 @@ import { readSnapshot } from "../catalog.js";
 import { norm, tidy } from "../utils.js";
 import { graphPost } from "./publisher.js";
 
-const MARK="facebook:legacy-v18:";
-const PREVIOUS_DOMAIN="https://free-games-messenger.robloxphu113.workers.dev";
+const MARK="facebook:legacy-v18-summary-order-v1:";
 
+/**
+ * Put the introduction immediately below the product title.
+ * Reorder existing introductions (including ones appended after hashtags) instead of
+ * duplicating them. Preserve prices, promotion codes, source and original links.
+ */
 export function rewriteLegacyPost(message, offers=[]) {
   const source=String(message||"");
   const isOurs=/(?:#FGUA\b|FG\s*&\s*UA|FG\s*ASSETS|free-games-messenger\.robloxphu113\.workers\.dev)/i.test(source);
   if(!isOurs)return null;
-  let next=source.replace(/https:\/\/free-games-messenger\.robloxphu113\.workers\.dev\/?/gi,CONFIG.SITE_URL);
-  const hasSummary=/📝\s*(?:GIỚI THIỆU|MÔ TẢ)/i.test(next);
-  if(!hasSummary){
-    const title=next.match(/✨\s*([^\n\r]+)/)?.[1]?.trim();
-    if(title){
-      const match=offers.find(x=>norm(x.title)===norm(title));
-      const shop=match?.source||next.match(/🏬\s*Nền tảng:\s*([^\n]+)/i)?.[1]?.trim()||"cửa hàng chính thức";
-      const asset=match?.asset||match?.category==="ASSET"||/🧩 ASSET/.test(next);
-      const type=asset?"tài nguyên phát triển game":/BẢN CHƠI THỬ/i.test(next)?"bản chơi thử":"trò chơi";
-      const description=tidy(match?.description,390) ||
-        title+" là "+type+" được giới thiệu trên "+shop+
-        ". Thông tin chi tiết về nội dung và điều kiện sử dụng có tại cửa hàng chính thức.";
-      next+="\n\n📝 GIỚI THIỆU SẢN PHẨM\n"+description;
-    }
+  const canonical=source.replace(/https:\/\/free-games-messenger\.robloxphu113\.workers\.dev\/?/gi,CONFIG.SITE_URL);
+  const lines=canonical.split(/\r?\n/);
+  const titleAt=lines.findIndex(line=>/^\s*✨\s*\S/.test(line));
+  // Weekly round-ups or other posts without a named single product are left intact.
+  if(titleAt<0)return canonical===source?null:canonical;
+  const title=lines[titleAt].replace(/^\s*✨\s*/,"").trim();
+  const summaryAt=lines.findIndex(line=>/^\s*📝\s*(?:GIỚI THIỆU|MÔ TẢ)(?:\s+SẢN PHẨM)?\s*$/i.test(line));
+  let description="";
+  let remaining=lines;
+  if(summaryAt>=0){
+    let end=summaryAt+1;
+    while(end<lines.length&&!lines[end].trim())end++;
+    const bodyAt=end;
+    const nextSection=/^(?:🏬|💰|🏷️|📉|🎟️|🎁|⏰|🔗|🌐|✨|🎮|🧩|#|https?:\/\/|━|Bản chơi thử miễn phí)/i;
+    while(end<lines.length&&lines[end].trim()&&!nextSection.test(lines[end].trim()))end++;
+    description=lines.slice(bodyAt,end).join(" ").trim();
+    remaining=[...lines.slice(0,summaryAt),...lines.slice(end)];
   }
+  if(!description){
+    const match=offers.find(item=>norm(item.title)===norm(title));
+    const shop=match?.source||canonical.match(/🏬\s*Nền tảng:\s*([^\n]+)/i)?.[1]?.trim()||"cửa hàng chính thức";
+    const asset=match?.asset||match?.category==="ASSET"||/🧩 ASSET/.test(canonical);
+    const type=asset?"tài nguyên phát triển game":/BẢN CHƠI THỬ/i.test(canonical)?"bản chơi thử":"trò chơi";
+    description=tidy(match?.description,390)||
+      title+" là "+type+" được giới thiệu trên "+shop+
+      ". Thông tin chi tiết về nội dung và điều kiện sử dụng có tại cửa hàng chính thức.";
+  }
+  const insertAt=remaining.findIndex(line=>/^\s*✨\s*\S/.test(line))+1;
+  while(insertAt<remaining.length&&!remaining[insertAt].trim())remaining.splice(insertAt,1);
+  remaining.splice(insertAt,0,"","📝 GIỚI THIỆU SẢN PHẨM",description,"");
+  const next=remaining.join("\n").replace(/\n{3,}/g,"\n\n").trimEnd();
   return next===source?null:next;
 }
 

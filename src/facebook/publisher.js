@@ -11,14 +11,15 @@ export function facebookCaption(offer) {
   const prefix=asset?"🧩 ASSET":"🎮 GAME";
   const heading=demo?"🎮 BẢN CHƠI THỬ":offer.dealType==="COUPON"?prefix+" MIỄN PHÍ VỚI MÃ":sale100?prefix+" GIẢM 100%":
     sale?prefix+" ĐANG GIẢM GIÁ":prefix+" MIỄN PHÍ";
-  const lines=[heading,"━━━━━━━━━━━━━━━━━━","","✨ "+offer.title,"",
-    "🏬 Nền tảng: "+sourceName(offer.source)];
   const description=tidy(offer.description,440)||[
     offer.title+" là "+(asset?"tài nguyên phát triển game":demo?"bản chơi thử":"trò chơi")+
     " được giới thiệu trên "+sourceName(offer.source)+
     ". Xem nội dung, tính năng và điều kiện sử dụng tại cửa hàng chính thức."
   ].join("");
-  lines.push("","📝 GIỚI THIỆU SẢN PHẨM",description);
+  // Present the product introduction immediately below its name, before the deal metadata.
+  const lines=[heading,"━━━━━━━━━━━━━━━━━━","","✨ "+offer.title,"",
+    "📝 GIỚI THIỆU SẢN PHẨM",description,"",
+    "🏬 Nền tảng: "+sourceName(offer.source)];
   if(sale100||sale){
     lines.push("💰 Giá gốc: "+offer.oldPrice,
       "🏷️ Giá hiện tại: "+(sale100?"Miễn phí":offer.price),
