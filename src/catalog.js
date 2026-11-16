@@ -4,6 +4,7 @@ import { json, tidy, norm, sourceName, normalizedSource, timestamp, uniqueOffers
 import { scanSteam, scanSteamFeaturedDeals, scanSteamPermanentFree, scanSteamFree } from "./sources/steam.js";
 import { scanGogSales, scanGogFree } from "./sources/gog.js";
 import { scanEpicPublicCatalog } from "./sources/epic.js";
+import { scanEpicMarketSales } from "./sources/epic-market.js";
 import { scanItchCatalog, scanItchFreeGames, scanItchAssets } from "./sources/itch.js";
 import { scanUnitySales, scanUnityFree, scanUnityPublisherGiveaway } from "./sources/unity.js";
 import { scanFabAssets, scanFabPermanentFree } from "./sources/fab.js";
@@ -16,7 +17,7 @@ export const CATALOG_PREFIX="catalog:v16:";
 export const STORE_FEED_TTL_MS=6*60*60*1000;
 export const EPIC_FEED_TTL_MS=60*60*1000;
 export const CATALOG_SCHEMA_VERSION=2; // other storefronts remain unchanged
-export function catalogSchemaFor(store){return store==="EPIC"?3:CATALOG_SCHEMA_VERSION}
+export function catalogSchemaFor(store){return store==="EPIC"?5:CATALOG_SCHEMA_VERSION}
 
 export function catalogKV(env){
   for(const binding of [env.FG_CATALOG,env.FG_POSTS]){
@@ -103,6 +104,9 @@ export function storeFeeds(store,env){
       const load=()=>shared||(shared=scanEpicPublicCatalog());
       add("free",async()=>(await load()).free);
       add("sale",async()=>(await load()).sale);
+      // A separate documented, read-only aggregator search covers paid Epic
+      // discounts missing from Epic's small public weekly giveaway feed.
+      add("sale-market",scanEpicMarketSales);
       break;
     }
     case "GOG":
@@ -178,7 +182,7 @@ export async function enrichIncompletePromotions(items, previousOffers = []) {
   return {items:result,repaired,unverified:pending.filter(x=>!(priceNumber(x.oldPrice)>0)).length};
 }
 
-export async function refreshStore(env,store,{force=false}={}){
+export async function refreshStore(env,store,{force=false,scheduled=false}={}){
   if(!CONFIG.SOURCES.includes(store))throw new Error("Nguồn không hợp lệ");
   const old=await readSnapshot(env,store);
   const age=old?.checkedAt?Date.now()-timestamp(old.checkedAt):Infinity;
@@ -206,7 +210,7 @@ export async function refreshStore(env,store,{force=false}={}){
       const enriched=await enrichIncompletePromotions(items,[...previous,...(old?.offers||[])]);
       const current=uniqueOffers(enriched.items);
       const saleFeed=/sale|featured/i.test(job.kind);
-      if(saleFeed && !(store==="EPIC" && job.kind==="sale") &&
+      if(saleFeed && !(store==="EPIC" && (job.kind==="sale"||job.kind==="sale-market")) &&
         !(job.kind==="sale-featured" && steamSaleVerified) &&
         !current.some(x=>x.dealType==="SALE"||x.dealType==="SALE100")){
         errors.push({source:store,feed:job.kind,
@@ -248,6 +252,8 @@ export async function refreshStore(env,store,{force=false}={}){
   const offers=uniqueOffers(collected).filter(x=>normalizedSource(x.source)===store);
   const record={schemaVersion:catalogSchemaFor(store),source:store,offers,feeds,errors,updatedAt:new Date().toISOString(),
     checkedAt:new Date().toISOString(),lastSuccessAt:changed?new Date().toISOString():old?.lastSuccessAt||"",
+    lastScheduledAt:scheduled?new Date().toISOString():old?.lastScheduledAt||"",
+    manualRefreshAt:old?.manualRefreshAt||"",
     state:errors.length?(changed?"partial":"stale"):"ok"};
   if(!changed&&!old){record.state="unavailable"}
   const storage=await writeSnapshot(env,store,record);

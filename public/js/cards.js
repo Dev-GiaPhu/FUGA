@@ -210,6 +210,11 @@ export function drawCard(product) {
       : "-" + product.discount + "%");
   }
 
+  if(first.source==="EPIC" && String(first.id||"").startsWith("EGDATA_EPIC_")){
+    // Independent price snapshots are informative, not first-party Epic quotes.
+    detail(metadata,"Nguồn giá","EGData · tham khảo, kiểm tra tại Epic");
+  }
+
   if (product.category === "DEMO") {
     detail(
       metadata,

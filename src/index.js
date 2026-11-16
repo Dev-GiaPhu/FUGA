@@ -12,20 +12,24 @@ export default {
   async scheduled(controller, env, ctx) {
     const cron = controller.cron;
     const planned = new Date(controller.scheduledTime || Date.now());
-    if (cron === '15 * * * *') {
-      // A DIFFERENT store each hour. Every single store is refreshed at most once per 6 hours.
-      const store = CONFIG.SOURCES[planned.getUTCHours() % CONFIG.SOURCES.length];
-      try {
-        const result = await refreshStore(env, store, {force:false});
-        console.log('6h catalog refresh:', store, result.state, result.offers?.length || 0);
-      } catch (error) { console.error('6h catalog error:',store,tidy(error.message)); }
-      // Epic has brief weekly giveaway windows. Keep its verified snapshot fresh
-      // hourly, without increasing scans for the other five storefronts.
-      if(store!=="EPIC"){
-        try {
-          const epic=await refreshStore(env,"EPIC",{force:false});
-          console.log("Hourly Epic snapshot:",epic.state,epic.offers?.length||0,epic.skipped||"");
-        }catch(error){console.warn("Hourly Epic refresh:",tidy(error.message,120))}
+    if (cron === '0,2,4,6,8,10 5,8,17,23 * * *') {
+      // UTC 17/23/05/08 = Vietnam 00/06/12/15. Each of the four
+      // fixed daily windows refreshes all six sources, staggered by 2 min:
+      // this keeps each source in a separate Worker invocation to respect
+      // Cloudflare Free plan's subrequest and CPU limits.
+      const minuteOffsets=[0,2,4,6,8,10];
+      const sourceOrder=["EPIC","STEAM","GOG","ITCH","UNITY","FAB"];
+      const index=minuteOffsets.indexOf(planned.getUTCMinutes());
+      const source=sourceOrder[index];
+      if(!source)return;
+      try{
+        // Force the fixed scan regardless of any previous manual refresh.
+        // Manual updates cannot shift, skip, or reset this clock schedule.
+        const result=await refreshStore(env,source,{force:true,scheduled:true});
+        console.log("Fixed Vietnam-time catalog refresh:",
+          source,result.state,result.offers?.length||0,planned.toISOString());
+      }catch(error){
+        console.warn("Fixed catalog source error:",source,tidy(error.message,150));
       }
       return;
     }

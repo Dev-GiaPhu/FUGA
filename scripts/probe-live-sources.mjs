@@ -1,6 +1,7 @@
 // Read-only production-source probes. No KV, Facebook, or Cloudflare mutations.
 import { scanSteam, scanSteamFeaturedDeals } from "../src/sources/steam.js";
 import { scanEpicSales } from "../src/sources/epic.js";
+import { scanEpicMarketSales } from "../src/sources/epic-market.js";
 import { scanGogSales } from "../src/sources/gog.js";
 import { scanItchCatalog, scanItchAssets } from "../src/sources/itch.js";
 import { scanUnitySales } from "../src/sources/unity.js";
@@ -8,7 +9,7 @@ import { scanFabAssets } from "../src/sources/fab.js";
 
 const probes = {
   STEAM: [["sale",()=>scanSteam("SALE")],["featured",scanSteamFeaturedDeals]],
-  EPIC: [["sale",scanEpicSales]],
+  EPIC: [["sale-official-promotion",scanEpicSales],["sale-market-VN",scanEpicMarketSales]],
   GOG: [["sale",scanGogSales]],
   ITCH: [["game-sale",()=>scanItchCatalog("SALE")],["asset-sale",()=>scanItchAssets("SALE")]],
   UNITY: [["asset-sale",scanUnitySales]],

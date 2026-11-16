@@ -259,3 +259,13 @@ Các entrypoint cũ `src/index.js`, `src/utils.js`, `src/images.js`, `src/facebo
 5. Trước khi ảnh tồn tại hoặc nếu ảnh tải lỗi, website giữ khối chữ `FG.`. Ảnh tự co theo tỷ lệ, tối đa 52px cao trên desktop và 44px trên mobile, không cắt ảnh.
 6. Đổi logo trong tương lai: thay lại đúng file `public/logo.png`, commit lên `main`. URL có mã phiên bản khi deploy mới nên tránh cache ảnh cũ.
 7. Kiểm tra file: `https://freegames.fgassets.id.vn/logo.png`. Không dùng URL `raw.githubusercontent.com`, cũng không đặt ảnh vào `src/`.
+
+## 17. Lịch cập nhật nguồn cố định và dữ liệu Sale của Epic (2026-11)
+
+- **Bốn khung giờ cố định mỗi ngày theo Việt Nam:** `00:00`, `06:00`, `12:00`, `15:00`. Cron Cloudflare sử dụng UTC: `0,2,4,6,8,10 5,8,17,23 * * *`. Cloudflare nhận một cron duy nhất và xử lý lần lượt sáu nguồn theo phút `00/02/04/06/08/10` trong từng khung giờ, để tránh giới hạn subrequest của Workers Free.
+- Trong mỗi khung: Epic vào phút 00; Steam 02; GOG 04; itch.io 06; Unity 08; Fab 10. Mọi nguồn đều được cập nhật **bốn lần/ngày** với thời điểm cố định. Cron truyền `force:true, scheduled:true`: một lần người dùng tự bấm cập nhật KHÔNG làm lùi, bỏ qua hay thay đổi lịch này.
+- Lịch đăng Facebook (mỗi giờ), lịch đồng bộ bài Facebook cũ (15 phút/lần) và hai khung đăng tổng hợp hằng tuần **giữ nguyên**. Việc triển khai Worker không tự đăng Facebook.
+- Epic có hai nguồn dữ liệu: **Epic public freeGamesPromotions** dùng cho game miễn phí/giảm 100% và một phần ưu đãi; **EGData public search v2** dùng để khám phá Sale trả phí theo vùng `country=VN`. Nguồn EGData là nhà tổng hợp độc lập, **không phải API do Epic vận hành**. Không cần đăng nhập Epic hay lưu API key trên frontend.
+- Chỉ nhận Sale khi `offerType=BASE_GAME`, có đường dẫn sản phẩm hợp lệ, cặp giá gốc/giá giảm nhất quán, vùng VN, bản ghi giá không quá 4 ngày và thời gian khuyến mãi còn hiệu lực. Bỏ qua dữ liệu lỗi, hết hạn, giá thiếu hoặc không chứng minh được còn Sale. Hiển thị **EGData · tham khảo, kiểm tra tại Epic** trên thẻ sản phẩm lấy giá từ EGData.
+- Có thể kiểm tra từng nguồn đọc-only qua GitHub Actions `Read-only storefront Sale probes`; nguồn Epic có mục `sale-market-VN` riêng. Nếu dữ liệu từ EGData không truy cập được, Worker giữ bản đã lưu khi còn hợp lệ thay vì tự tạo giá.
+- Cron Triggers của Cloudflare có thể cần tối đa 15 phút để đồng bộ sau khi triển khai. Bản cập nhật đầu tiên có thể thực hiện thủ công bằng quản trị viên; thao tác này không tác động đến bốn khung giờ đã thiết lập.

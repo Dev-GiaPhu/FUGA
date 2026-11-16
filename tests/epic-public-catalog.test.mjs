@@ -70,6 +70,9 @@ test("Epic store feeds and refresh call official promotions once for Free and Sa
   const now=Date.now();
   globalThis.fetch=async input=>{
     count++;
+    if(String(input).startsWith("https://api.egdata.app/"))
+      return new Response(JSON.stringify({offers:[],total:0,page:1,limit:100}),
+        {headers:{"Content-Type":"application/json"}});
     assert.ok(String(input).startsWith("https://store-site-backend-static.ak.epicgames.com/"));
     return new Response(JSON.stringify({data:{Catalog:{searchStore:{elements:[
       storeGame("gift","Puzzle Story",1499,0,activePromotion(now,0)),
@@ -79,38 +82,43 @@ test("Epic store feeds and refresh call official promotions once for Free and Sa
   try{
     const env={FG_CATALOG:new KV()};
     const feeds=storeFeeds("EPIC",env);
-    assert.deepEqual(feeds.map(x=>x.kind),["free","sale"]);
+    assert.deepEqual(feeds.map(x=>x.kind),["free","sale","sale-market"]);
     const result=await Promise.all(feeds.map(x=>x.load()));
     assert.equal(result[0].length,1);
     assert.equal(result[1].length,1);
-    assert.equal(count,1);
+    assert.equal(result[2].length,0);
+    assert.equal(count,2);
     const record=await refreshStore(env,"EPIC",{force:true});
     assert.equal(record.state,"ok");
     assert.equal(record.offers.length,2);
-    assert.equal(record.schemaVersion,3);
-    assert.equal(count,2); // one per refresh, not one per feed
+    assert.equal(record.schemaVersion,5);
+    assert.equal(count,4); // two official feeds share one request; market search is separate
     assert.equal(catalogSchemaFor("STEAM"),2);
-    assert.equal(catalogSchemaFor("EPIC"),3);
+    assert.equal(catalogSchemaFor("EPIC"),5);
     assert.equal(EPIC_FEED_TTL_MS,3600000);
   }finally{globalThis.fetch=old}
 });
 test("Epic healthy giveaway with no paid Sale has no false sale-outage warning",async()=>{
   const old=globalThis.fetch;const now=Date.now();
   let count=0;
-  globalThis.fetch=async()=>{count++;return new Response(JSON.stringify({
-    data:{Catalog:{searchStore:{elements:[
-      storeGame("gift","Puzzle Story",1499,0,activePromotion(now,0))
-    ]}}}
-  }),{headers:{"Content-Type":"application/json"}})};
+  globalThis.fetch=async input=>{
+    count++;
+    return new Response(JSON.stringify(String(input).startsWith("https://api.egdata.app/")
+      ?{offers:[],total:0,page:1,limit:100}
+      :{data:{Catalog:{searchStore:{elements:[
+        storeGame("gift","Puzzle Story",1499,0,activePromotion(now,0))
+      ]}}}}
+    ),{headers:{"Content-Type":"application/json"}});
+  };
   try{
     const env={FG_CATALOG:new KV()};
     const record=await refreshStore(env,"EPIC",{force:true});
     assert.equal(record.state,"ok");
     assert.equal(record.offers.length,1);
     assert.deepEqual(record.errors,[]);
-    assert.equal(count,1);
+    assert.equal(count,2);
     const again=await refreshStore(env,"EPIC",{force:false});
     assert.equal(again.skipped,"recent");
-    assert.equal(count,1);
+    assert.equal(count,2);
   }finally{globalThis.fetch=old}
 });
