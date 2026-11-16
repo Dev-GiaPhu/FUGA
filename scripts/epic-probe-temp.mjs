@@ -27,6 +27,16 @@ for(const url of roots){
        fields:elements[0]?Object.keys(elements[0]).slice(0,35):[],
        priceFields:elements[0]?.price?.totalPrice?Object.keys(elements[0].price.totalPrice):[],
        promoFields:elements[0]?.promotions?Object.keys(elements[0].promotions):[],
+       activeSummaries:elements.map(item=>{
+         const promos=(item.promotions?.promotionalOffers||[]).flatMap(x=>x.promotionalOffers||[])
+           .filter(x=>Date.parse(x.startDate)<=Date.now()&&Date.parse(x.endDate)>Date.now());
+         if(!promos.length && item.price?.totalPrice?.discountPrice!==0)return null;
+         const p=item.price?.totalPrice||{};
+         return {id:String(item.id||"").slice(0,12),slug:!!(item.productSlug||item.urlSlug||item.offerMappings?.length),
+           original:p.originalPrice,final:p.discountPrice,offerType:item.offerType,
+           promotions:promos.map(x=>({percentage:x.discountSetting?.discountPercentage,
+            endDate:x.endDate})),categoryTags:item.categories?.map(x=>x.path).slice(0,4)};
+       }).filter(Boolean).slice(0,8),
        errors:payload.errors?.map(x=>x.message?.slice(0,100))});
     }catch(error){info.parseError=String(error.message).slice(0,100)}
    } else if(text.includes("<html")){
@@ -38,3 +48,16 @@ for(const url of roots){
    console.log("EPIC_PUBLIC_PROBE",JSON.stringify(info));
  }catch(error){console.log("EPIC_PUBLIC_PROBE",JSON.stringify({host:new URL(url).hostname,path:new URL(url).pathname,error:String(error?.message||error).slice(0,130)}))}
 }
+
+console.log("EPIC_SCANNER_PROBE_START");
+try{
+ const {scanEpicFree,scanEpicSales}=await import("../src/sources/epic.js");
+ for(const [type,scan] of [["free",scanEpicFree],["sale",scanEpicSales]]){
+  try{
+   const data=await scan();
+   console.log("EPIC_SCANNER_RESULT",JSON.stringify({type,offers:data.length,
+    classes:data.reduce((m,x)=>(m[x.dealType]=(m[x.dealType]||0)+1,m),{}),
+    linksValid:data.filter(x=>x.url?.startsWith("https://store.epicgames.com/en-US/p/")).length}));
+  }catch(error){console.log("EPIC_SCANNER_RESULT",JSON.stringify({type,error:String(error.message).slice(0,120)}))}
+ }
+}catch(error){console.log("EPIC_SCANNER_IMPORT",String(error.message))}
