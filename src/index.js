@@ -74,17 +74,18 @@ export default {
       return json({
         ok: true,
         version: CONFIG.VERSION,
-        catalogStorage: catalogKV(env)?"KV":"TEMPORARY_CACHE",
-        facebookStorage:env.FG_POSTS&&typeof env.FG_POSTS.put==="function"?"KV":"MISSING",
-        facebookPostsEnabled:env.ENABLE_PAGE_POSTS==="true",
-        facebookTokenConfigured:!!env.PAGE_ACCESS_TOKEN,
-        refreshKeyConfigured:!!env.ADMIN_REFRESH_KEY,
-        descriptionTranslationConfigured:typeof env.AI?.run==="function"
+        // Never publish configuration state, secret presence or binding names.
+        service:"FreeGames"
       });
     }
 
     if(path==="/api/catalog-status"&&request.method==="GET"){
-      return json(await catalogStatus(env));
+      const status=await catalogStatus(env);
+      return json({ok:true,version:CONFIG.VERSION,readyStores:status.readyStores,
+        sources:status.sources.map(x=>({
+          source:x.source,ready:x.ready,count:x.count,updatedAt:x.updatedAt
+        }))});
+    
     }
     if(path==="/api/facebook-status"&&request.method==="GET"){
       if(!internalAuth(request,env.BRIDGE_SECRET))return json({ok:false,error:"Unauthorized"},401);
@@ -107,8 +108,11 @@ export default {
           await writeSnapshot(env,source,updated);
         }
         return json({ok:true,source,skipped:data.skipped||"",state:data.state,
-          count:data.offers.length,updatedAt:data.lastSuccessAt,warnings:data.errors});
-      }catch(error){return json({ok:false,error:tidy(error.message)},503)}
+          count:data.offers.length,updatedAt:data.lastSuccessAt});
+      }catch(error){
+        console.warn("Admin refresh:",tidy(error.message,100));
+        return json({ok:false,error:"Nguồn đang tạm thời không khả dụng"},503);
+      }
     }
 
     if (path === "/api/catalog-page" && request.method === "GET") {
@@ -118,7 +122,7 @@ export default {
       if (!CONFIG.CATEGORIES.includes(category) || !['ALL',...CONFIG.SOURCES].includes(source) ||
           !['ALL','GAME','DEMO','ASSET'].includes(productType)) return json({ok:false,error:'Bộ lọc không hợp lệ'},400);
       try {
-        return json(await getCatalogPage(env, {
+        const result=await getCatalogPage(env, {
           category, source, productType,
           search:url.searchParams.get('q') || '',
           sort:url.searchParams.get('sort') || 'latest',
@@ -126,7 +130,11 @@ export default {
           pageSize:20,
           highOnly:url.searchParams.get('verified') === '1',
           endingOnly:url.searchParams.get('ending') === '1'
-        }));
+        });
+        // The public catalog contains offers and availability only; crawler
+        // exceptions, feed health and source diagnostics are private.
+        const {warnings,sourcesStatus,...publicPage}=result;
+        return json(publicPage);
       } catch (error) {
         console.error('Page catalog:',error);
         return json({ok:false,error:'Không thể đọc danh mục đã lưu'},503);
@@ -198,8 +206,6 @@ export default {
           updatedAt: data.updatedAt,
           readAt:
             new Date().toISOString(),
-          warnings: data.errors,
-          sourcesStatus: data.status,
           cached: data.cached,
           pendingSources: data.pendingSources
         });
@@ -301,12 +307,18 @@ export default {
             "Content-Security-Policy":
               "default-src 'none'; " +
               "style-src 'self' 'unsafe-inline'; " +
-              "script-src 'self' 'unsafe-inline'; " +
+              "script-src 'self'; " +
               "connect-src 'self'; " +
               "img-src 'self' https: data:; " +
               "base-uri 'none'; " +
               "form-action 'none'; " +
-              "frame-ancestors 'none'"
+              "frame-ancestors 'none'; " +
+              "object-src 'none'; upgrade-insecure-requests",
+            "Referrer-Policy":"no-referrer",
+            "X-Frame-Options":"DENY",
+            "Strict-Transport-Security":"max-age=31536000",
+            "Cross-Origin-Opener-Policy":"same-origin",
+            "Permissions-Policy":"camera=(), microphone=(), geolocation=()"
           }
         }
       );
@@ -343,6 +355,11 @@ export default {
         );
       }
 
+      if(path==="/internal/catalog-status"){
+        // Explicitly authenticated diagnostics; these never appear in F12
+        // for a visitor opening the website or public catalog endpoints.
+        return json(await catalogStatus(env));
+      }
       if(path==="/internal/catalog-refresh"){
         const source=String(body.source||"").toUpperCase();
         if(!CONFIG.SOURCES.includes(source))return json({ok:false,error:"Invalid source"},400);

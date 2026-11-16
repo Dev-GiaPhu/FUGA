@@ -6,7 +6,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#191919">
-<script>try{var __t=localStorage.getItem("fgua-theme");document.documentElement.dataset.theme=__t==="dark"||(__t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<script src="/js/theme-init.js"></script>
 <meta name="description" content="FreeGames — khám phá game miễn phí, ưu đãi game, bản demo và asset từ các nền tảng chính thức.">
 <meta property="og:site_name" content="FreeGames">
 <meta property="og:title" content="FreeGames — Khám phá game và ưu đãi">
@@ -39,8 +39,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
     <a class="brand" href="/" aria-label="FreeGames — Trang chủ">
       <img class="brand-logo" src="/logo.png?v=__FG_VERSION__"
            alt="Logo FreeGames" decoding="async"
-           onload="this.classList.toggle('is-ready',this.naturalWidth>0)"
-           onerror="this.classList.remove('is-ready')">
+           loading="eager">
       <span class="brand-mark">FG.</span>
       <span class="brand-name">
         FREE<br>
@@ -244,10 +243,6 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
         <span id="status" role="status">Đang tải danh mục...</span>
         <span>GMT+7</span>
       </div>
-      <details id="source-health" class="source-health" hidden>
-        <summary>Tình trạng cập nhật từng nguồn (các sản phẩm đã lưu vẫn có thể xem)</summary>
-        <ul id="source-health-list"></ul>
-      </details>
 
       <section id="scan-loading" class="scan-loading" role="status" aria-live="polite">
         <div class="scan-hero-icon" aria-hidden="true">
@@ -255,7 +250,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
             <circle cx="27" cy="27" r="15"/><path d="M39 39L54 54M21 26l5 5 10-11"/>
           </svg>
         </div>
-        <p class="scan-overline">FG&amp;UA · TÌM KIẾM ƯU ĐÃI</p>
+        <p class="scan-overline">FREEGAMES · TÌM KIẾM ƯU ĐÃI</p>
         <h3>Đang tìm game &amp; assets mới nhất</h3>
         <p id="scan-message" class="scan-message">Đang kiểm tra giá và tình trạng ưu đãi ở các cửa hàng.</p>
         <div class="scan-stat-line"><b id="scan-count">0/6 cửa hàng</b><span id="scan-percent">0%</span></div>

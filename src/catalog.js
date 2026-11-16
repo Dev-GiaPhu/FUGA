@@ -176,6 +176,13 @@ export async function refreshStore(env,store,{force=false}={}){
   if(!force&&old?.schemaVersion===CATALOG_SCHEMA_VERSION&&age<STORE_FEED_TTL_MS)
     return {...old,skipped:"recent"};
   const jobs=storeFeeds(store,env),results=await Promise.allSettled(jobs.map(j=>j.load()));
+  // Optional Steam "featured" is not the canonical Sale feed. A valid Steam
+  // search result must not be marked unhealthy because merchandising is empty.
+  const steamSaleIndex=jobs.findIndex(job=>job.kind==="sale");
+  const steamSaleResult=steamSaleIndex<0?null:results[steamSaleIndex];
+  const steamSaleVerified=store==="STEAM" && steamSaleResult?.status==="fulfilled" &&
+    uniqueOffers(steamSaleResult.value||[]).some(item=>
+      item.dealType==="SALE"||item.dealType==="SALE100");
   const feeds={...old?.feeds};const errors=[];let changed=false;
   for(let i=0;i<jobs.length;i++){
     const job=jobs[i],result=results[i];
@@ -189,7 +196,8 @@ export async function refreshStore(env,store,{force=false}={}){
       const enriched=await enrichIncompletePromotions(items,[...previous,...(old?.offers||[])]);
       const current=uniqueOffers(enriched.items);
       const saleFeed=/sale|featured/i.test(job.kind);
-      if(saleFeed && !current.some(x=>x.dealType==="SALE"||x.dealType==="SALE100")){
+      if(saleFeed && !(job.kind==="sale-featured" && steamSaleVerified) &&
+        !current.some(x=>x.dealType==="SALE"||x.dealType==="SALE100")){
         errors.push({source:store,feed:job.kind,
           message:"Không xác minh được ưu đãi Sale tại nguồn; giữ dữ liệu cũ nếu còn hiệu lực"});
       }
@@ -205,7 +213,13 @@ export async function refreshStore(env,store,{force=false}={}){
         changed=true;
       }
     }else{
-      errors.push({source:store,feed:job.kind,message:tidy(result.reason?.message||result.reason,155)});
+      if(job.kind==="sale-featured" && steamSaleVerified){
+        // Keep the verified primary Sale scan; report optional provider outages
+        // to server logs only, never classify the whole storefront as down.
+        console.warn("Optional Steam featured feed unavailable");
+      }else{
+        errors.push({source:store,feed:job.kind,message:tidy(result.reason?.message||result.reason,155)});
+      }
     }
   }
   // Old Sale data without a verified expiry must not remain published indefinitely.

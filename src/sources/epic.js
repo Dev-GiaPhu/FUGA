@@ -22,6 +22,41 @@ export function epicFormattedPrice(number, fmt, currency, decimals=2) {
   return priceAsText(Number(number)/Math.pow(10,decimals),currency || "USD");
 }
 
+/** Fallback when Epic declines the optional public GraphQL sale-search.
+ * This is Epic's own published promotions feed, not an untrusted proxy.
+ * It contains only a limited subset of the whole Epic sale catalog.
+ */
+export async function scanEpicSalePromotions(){
+  const url="https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=US&allowCountries=US";
+  const response=await fetch(url,{signal:AbortSignal.timeout(9000),headers:{Accept:"application/json"}});
+  if(!response.ok)throw new Error("Epic promotions feed HTTP "+response.status);
+  const payload=await response.json();
+  const elements=payload?.data?.Catalog?.searchStore?.elements;
+  if(!Array.isArray(elements))throw new Error("Epic promotions format unavailable");
+  const offers=[];
+  const seen=new Set();
+  for(const item of elements){
+    const p=item?.price?.totalPrice||{};
+    const original=Number(p.originalPrice),current=Number(p.discountPrice);
+    const slug=epicProductSlug(item);
+    if(!slug||!item.title||!Number.isFinite(original)||!Number.isFinite(current)||
+      !(original>current&&current>0))continue;
+    const discount=Math.round(100*(1-current/original));
+    if(discount<1||discount>99)continue;
+    const decimals=Number.isInteger(p.currencyInfo?.decimals)?p.currencyInfo.decimals:2;
+    const oldPrice=epicFormattedPrice(original,p.fmtPrice?.originalPrice,p.currencyCode,decimals);
+    const price=epicFormattedPrice(current,p.fmtPrice?.discountPrice,p.currencyCode,decimals);
+    if(!validDiscountPair(price,oldPrice,discount))continue;
+    const link="https://store.epicgames.com/en-US/p/"+slug;
+    if(seen.has(link))continue;
+    seen.add(link);
+    offers.push({id:"EPIC_PROMO_"+item.id,source:"EPIC",category:"SALE",kind:"Game",
+      title:item.title,url:link,image:epicOfferImage(item),oldPrice,price,discount,
+      checkedAt:new Date().toISOString(),confidence:"HIGH"});
+  }
+  return uniqueOffers(offers);
+}
+
 export async function scanEpicSales() {
   const result=[];
   const seen=new Set();
@@ -49,7 +84,14 @@ export async function scanEpicSales() {
       payload=await response.json();
       if (payload.errors?.length) throw new Error("Epic Games trả về lỗi GraphQL");
     }catch(error){
-      if (page===0)throw error;
+      if(page===0){
+        // An HTTP 403 is the storefront rejecting access; do not retry with
+        // alternate identities or proxy servers. Use only its public promotions.
+        console.warn("Epic sale GraphQL unavailable:",String(error.message||error).slice(0,80));
+        const fallback=await scanEpicSalePromotions();
+        if(fallback.length)return fallback;
+        throw new Error("Epic Sale chưa có ưu đãi được xác minh từ nguồn công khai");
+      }
       console.warn("Epic Games Sale page",page+1,String(error.message||error).slice(0,140));
       break;
     }

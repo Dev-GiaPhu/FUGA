@@ -113,8 +113,28 @@ export async function imageProxy(request, ctx) {
       );
     }
 
+    // Do not trust Content-Length from upstream. Bound the actual streamed
+    // bytes too, so public requests cannot force unlimited bandwidth/memory.
+    if(!response.body)return new Response("Image unavailable",{status:404});
+    const reader=response.body.getReader();
+    const chunks=[];let bytesRead=0;
+    try{
+      while(true){
+        const part=await reader.read();
+        if(part.done)break;
+        bytesRead+=part.value.byteLength;
+        if(bytesRead>6000000){
+          await reader.cancel().catch(()=>{});
+          return new Response("Image too large",{status:413});
+        }
+        chunks.push(part.value);
+      }
+    }finally{try{await reader.cancel()}catch{}}
+    const imageBytes=new Uint8Array(bytesRead);
+    let offset=0;
+    for(const chunk of chunks){imageBytes.set(chunk,offset);offset+=chunk.byteLength;}
     const output = new Response(
-      response.body,
+      imageBytes,
       {
         status: 200,
         headers: {
