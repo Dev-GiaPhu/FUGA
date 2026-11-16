@@ -150,8 +150,8 @@ Cloudflare dùng **UTC**, hệ thống nội dung hiển thị giờ Việt Nam 
 |---|---|
 | `15 * * * *` | Mỗi giờ làm mới **một** cửa hàng; sáu cửa hàng quay vòng, **mỗi cửa hàng 6 giờ/lượt** |
 | `0 * * * *` | Đăng Facebook mỗi giờ, chọn tối đa 1 sản phẩm đã lưu chưa từng đăng |
-| `5 11 * * 0` | Chủ nhật **18:05 VN**: bài tổng hợp Asset Sale |
-| `5 12 * * 0` | Chủ nhật **19:05 VN**: bài tổng hợp Game Sale |
+| `5 11 * * 1` | Chủ nhật **18:05 VN**: bài tổng hợp Asset Sale |
+| `5 12 * * 1` | Chủ nhật **19:05 VN**: bài tổng hợp Game Sale |
 
 Cách này tách chức năng: quét cửa hàng **không chạy trước** bài đăng Facebook. Khi một nguồn lỗi/403, dữ liệu cũ đã xác minh vẫn được giữ trong KV.
 

@@ -106,7 +106,7 @@ Lệnh này cập nhật Worker **đúng tên** `free-games-messenger`, tải l�
 - `5 11 * * 1`: Chủ nhật 11:05 UTC = Chủ nhật 18:05 Việt Nam, tổng hợp Asset Sale.
 - `5 12 * * 1`: Chủ nhật 12:05 UTC = Chủ nhật 19:05 Việt Nam, tổng hợp Game Sale.
 
-**Quan trọng:** Cloudflare dùng Chủ nhật = `1` (hoặc `SUN`); ZIP này đã sửa giá trị sai `0` trong phiên bản trước.
+**Quan trọng:** Cloudflare Cron dùng Chủ nhật = `1` (hoặc `SUN`), không dùng `0`. Đã đồng bộ hai lịch tuần trong `wrangler.jsonc` và `src/index.js`; triển khai qua GitHub Actions phải báo thành công cả `Deployed ... triggers`.
 
 ## 11. Facebook và Messenger
 

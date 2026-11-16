@@ -33,9 +33,9 @@ export default {
       catch(error){console.error('Hourly Facebook error:',tidy(error.message));}
       return;
     }
-    if (cron === '5 11 * * 0' || cron === '5 12 * * 0') {
+    if (cron === '5 11 * * 1' || cron === '5 12 * * 1') {
       try {console.log('Weekly Facebook:',JSON.stringify(await publishWeeklyAutomatic(env,
-        cron === '5 11 * * 0' ? 'asset' : 'games')));}
+        cron === '5 11 * * 1' ? 'asset' : 'games')));}
       catch(error){console.error('Weekly Facebook error:',tidy(error.message));}
     }
   },
