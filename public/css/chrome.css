@@ -42,6 +42,23 @@
   white-space:nowrap;
 }
 
+/* Logo từ public/logo.png; biểu tượng FG. hiện thay thế cho đến khi ảnh tải được. */
+.brand-logo {
+  display:none;
+  width:auto;
+  height:auto;
+  max-height:52px;
+  max-width:170px;
+  object-fit:contain;
+  flex-shrink:0;
+}
+.brand-logo.is-ready {
+  display:block;
+}
+.brand-logo.is-ready + .brand-mark {
+  display:none;
+}
+
 .brand-mark {
   background:var(--orange);
   color:white;

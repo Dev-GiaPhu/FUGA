@@ -95,6 +95,9 @@ test('website has single filter group and pagination, footer version and static 
   assert.match(html,/id="pagination"/);
   assert.match(html,/V18\.\d{2,}/);
   assert.match(html,/banner\/1\.png/);
+  assert.match(html,/class="brand-logo" src="\/logo\.png\?v=/);
+  assert.match(html,/class="brand-mark">FG\.<\/span>/);
+  assert.match(html,/<link rel="icon" type="image\/png" href="\/logo\.png\?v=/);
   assert.match(html,/data-category="SALE100"/);
   assert.doesNotMatch(html,/data-category="COUPON"/);
 });

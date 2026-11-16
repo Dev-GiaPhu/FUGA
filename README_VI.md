@@ -249,3 +249,13 @@ Các entrypoint cũ `src/index.js`, `src/utils.js`, `src/images.js`, `src/facebo
 - Tác vụ `7,22,37,52 * * * *` kiểm tra tối đa 8 bài Facebook cũ mỗi 15 phút và cố gắng đưa mô tả tiếng Việt lên ngay sau tên sản phẩm. Không tạo bài mới, không xóa bài, không thay ảnh.
 - Meta có thể không cho phép chỉnh sửa một số bài có ảnh; chúng được đánh dấu `REVIEW`, không ghi giả là thành công. Bài thiếu thông tin xác thực được đánh dấu `PENDING` và thử lại ở chu kỳ sau.
 - Quản trị viên có thể xem `/api/facebook-status` bằng `BRIDGE_SECRET` hoặc dùng Messenger quản trị `SYNC_OLD_POSTS`; có thể yêu cầu lượt sửa riêng bằng `POST /internal/facebook-repair` (xác thực `BRIDGE_SECRET`, body `{"maxEdits":8}`).
+
+## 16. Thay logo FreeGames bằng ảnh tải lên GitHub
+
+1. Mở repository `Dev-GiaPhu/FUGA`, chọn thư mục **public** → **Add file** → **Upload files**.
+2. Tải lên ảnh đúng tên **`logo.png`** (chữ thường) để GitHub lưu tại `public/logo.png`, rồi commit lên nhánh `main`. Nên dùng PNG nền trong suốt.
+3. Khi commit vào `main`, GitHub Actions triển khai Cloudflare Worker như các lần trước. Không cần chỉnh mã HTML/CSS.
+4. Ảnh `public/logo.png` sẽ thay khối chữ `FG.` trong header; phần tên **FreeGames** vẫn hiện ở bên cạnh. Ảnh cũng làm favicon của website.
+5. Trước khi ảnh tồn tại hoặc nếu ảnh tải lỗi, website giữ khối chữ `FG.`. Ảnh tự co theo tỷ lệ, tối đa 52px cao trên desktop và 44px trên mobile, không cắt ảnh.
+6. Đổi logo trong tương lai: thay lại đúng file `public/logo.png`, commit lên `main`. URL có mã phiên bản khi deploy mới nên tránh cache ảnh cũ.
+7. Kiểm tra file: `https://freegames.fgassets.id.vn/logo.png`. Không dùng URL `raw.githubusercontent.com`, cũng không đặt ảnh vào `src/`.
