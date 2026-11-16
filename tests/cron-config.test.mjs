@@ -8,7 +8,7 @@ const workerSource = readFileSync(new URL("src/index.js", root), "utf8");
 
 test("Cloudflare cron syntax uses valid Sunday weekday 1 (not 0)", () => {
   assert.deepEqual(wrangler.triggers.crons, [
-    "0 5,8,17,23 * * *",
+    "0,2,4,6,8,10 5,8,17,23 * * *",
     "0 * * * *",
     "7,22,37,52 * * * *",
     "5 11 * * 1",
@@ -31,13 +31,18 @@ test("scheduled handler cron strings match Wrangler exactly", () => {
 });
 
 test("four fixed Vietnam-time catalog windows are independent of manual refresh",()=>{
- const cron="0 5,8,17,23 * * *";
+ const cron="0,2,4,6,8,10 5,8,17,23 * * *";
  assert.ok(wrangler.triggers.crons.includes(cron));
  assert.ok(workerSource.includes("cron === '"+cron+"'"));
  assert.ok(workerSource.includes("refreshStore(env,source,{force:true,scheduled:true})"));
  const utcHours=[5,8,17,23];
  const vnHours=utcHours.map(hour=>(hour+7)%24).sort((a,b)=>a-b);
  assert.deepEqual(vnHours,[0,6,12,15]);
+ // Each window uses six fixed per-store slots within its first 10 minutes.
+ assert.ok(workerSource.includes('const minuteOffsets=[0,2,4,6,8,10]'));
+ assert.ok(workerSource.includes('["EPIC","STEAM","GOG","ITCH","UNITY","FAB"]'));
+ assert.ok(workerSource.includes("planned.getUTCMinutes()"));
+
  assert.ok(!workerSource.includes("getUTCHours() % CONFIG.SOURCES.length"));
  assert.ok(!workerSource.includes("Hourly Epic snapshot:"));
  assert.ok(!workerSource.includes("6h catalog refresh:"));
