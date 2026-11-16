@@ -93,7 +93,7 @@ test('website has single filter group and pagination, footer version and static 
   assert.match(html,/CẬP NHẬT NGUỒN/);
   assert.doesNotMatch(html,/id="deal-filters"/);
   assert.match(html,/id="pagination"/);
-  assert.match(html,/V17\.0/);
+  assert.match(html,/V18\.\d{2,}/);
   assert.match(html,/banner\/1\.png/);
   assert.match(html,/data-category="SALE100"/);
   assert.doesNotMatch(html,/data-category="COUPON"/);

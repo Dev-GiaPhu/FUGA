@@ -355,10 +355,15 @@ export async function getCatalogPage(env, options = {}) {
   const discount = product => Math.max(...product.stores.map(item => Number(item.discount) || 0));
   const newest = product => Math.max(...product.stores.map(item =>
     timestamp(item.firstSeen) || timestamp(item.checkedAt) || 0));
-  if (sort === 'discount') matching.sort((a,b) => discount(b)-discount(a) || a.title.localeCompare(b.title,'vi'));
-  else if (sort === 'ending') matching.sort((a,b) => earliest(a)-earliest(b));
-  else if (sort === 'name') matching.sort((a,b) => a.title.localeCompare(b.title,'vi'));
-  else matching.sort((a,b) => newest(b)-newest(a) || a.title.localeCompare(b.title,'vi'));
+  const titleCompare=(a,b)=>a.title.localeCompare(b.title,'vi');
+  if(sort==='discount')matching.sort((a,b)=>discount(b)-discount(a)||titleCompare(a,b));
+  else if(sort==='discount-asc')matching.sort((a,b)=>discount(a)-discount(b)||titleCompare(a,b));
+  else if(sort==='ending')matching.sort((a,b)=>earliest(a)-earliest(b)||titleCompare(a,b));
+  else if(sort==='ending-last')matching.sort((a,b)=>earliest(b)-earliest(a)||titleCompare(a,b));
+  else if(sort==='name')matching.sort(titleCompare);
+  else if(sort==='name-desc')matching.sort((a,b)=>titleCompare(b,a));
+  else if(sort==='oldest')matching.sort((a,b)=>newest(a)-newest(b)||titleCompare(a,b));
+  else matching.sort((a,b)=>newest(b)-newest(a)||titleCompare(a,b));
   const total = matching.length;
   const pages = Math.ceil(total / pageSize);
   const current = Math.min(page, Math.max(1, pages));

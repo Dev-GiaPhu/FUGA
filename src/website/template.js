@@ -11,7 +11,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 
 <title>FG&UA — Games, Assets & Deals</title>
 
-<link rel="stylesheet" href="/app.css?v=18">
+<link rel="stylesheet" href="/app.css?v=__FG_VERSION__">
 </head>
 
 <body>
@@ -218,10 +218,14 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 
 
         <select id="sort">
-          <option value="latest">Mới cập nhật</option>
+          <option value="latest">Mới cập nhật nhất</option>
+          <option value="oldest">Cập nhật cũ nhất</option>
           <option value="discount">Giảm giá cao nhất</option>
+          <option value="discount-asc">Giảm giá thấp nhất</option>
           <option value="ending">Sắp hết hạn</option>
+          <option value="ending-last">Hết hạn xa nhất</option>
           <option value="name">Tên A–Z</option>
+          <option value="name-desc">Tên Z–A</option>
         </select>
 
       </div>
@@ -341,7 +345,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
   </div>
 </footer>
 
-<script type="module" src="/app.js?v=19"></script>
+<script type="module" src="/app.js?v=__FG_VERSION__"></script>
 
 </body>
 </html>`;

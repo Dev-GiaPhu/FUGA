@@ -36,6 +36,10 @@ assert.match(kindScript,/\["DEMO",\s*"Demo"\]/,"Demo must be available in sideba
 console.log("FILTER_LAYOUT_OK",JSON.stringify(tabCategories));
 
 const health=await(await get("/health")).json();
+assert.match(health.version,/^18\.\d{2,}$/,"Version must change on new deployment");
+assert.ok(html.includes("V"+health.version),"Footer version must match deployed Worker");
+assert.ok(html.includes("/app.js?v="+health.version),"JS must use versioned cache key");
+console.log("DEPLOYED_VERSION_OK","V"+health.version);
 assert.equal(health.ok,true);
 console.log("HEALTH_OK",health.version,health.catalogStorage);
 

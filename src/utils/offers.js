@@ -1,5 +1,5 @@
 /** FG&UA V18 — offers.js */
-import { tidy, norm, timestamp } from "./base.js";
+import { tidy, norm, timestamp, normalizedSource } from "./base.js";
 import { decodeEntities } from "./html.js";
 import { httpsURL, validStoreURL } from "./urls.js";
 import { priceNumber, validDiscountPair, verifiedOfferDeal } from "./pricing.js";
@@ -89,9 +89,46 @@ export function uniqueOffers(items) {
     }
   }
 
-  return [...map.values()].sort(
-    (a, b) =>
-      timestamp(b.firstSeen) -
-      timestamp(a.firstSeen)
-  );
+  return resolveConflictingOffers([...map.values()].sort(
+    (a,b)=>timestamp(b.firstSeen)-timestamp(a.firstSeen)
+  ));
+}
+
+
+/**
+ * Prevent one verified storefront product appearing as both "FREE" and "SALE100".
+ * A store + exact normalized title + product family is one listing.
+ * Keep DEMO and ASSET distinct, and never borrow an unverified original price.
+ */
+export function resolveConflictingOffers(items) {
+  const chosen=new Map();
+  for(const offer of items||[]) {
+    if(!offer)continue;
+    const family=offer.asset===true||offer.category==="ASSET"?"ASSET":
+      offer.dealType==="DEMO"||offer.category==="DEMO"?"DEMO":"GAME";
+    const key=normalizedSource(offer.source)+"|"+family+"|"+norm(offer.title);
+    const before=chosen.get(key);
+    if(!before) { chosen.set(key,offer);continue; }
+    const rank=item=>{
+      const deal=item.dealType;
+      if(deal==="SALE100"&&validDiscountPair(item.priceAfterCoupon===0?"Miễn phí":item.price,item.oldPrice,100))return 500;
+      if(deal==="COUPON"&&item.coupon)return 450;
+      if(deal==="SALE"&&validDiscountPair(item.price,item.oldPrice,item.discount))return 400;
+      if(deal==="DEMO")return 300;
+      if(deal==="FREE")return 200;
+      return 0;
+    };
+    const beforeRank=rank(before),nextRank=rank(offer);
+    const beforeQuality=(before.confidence==="HIGH"?30:0)+(before.image?10:0)+(before.description?5:0);
+    const nextQuality=(offer.confidence==="HIGH"?30:0)+(offer.image?10:0)+(offer.description?5:0);
+    const winner=nextRank>beforeRank||(nextRank===beforeRank&&nextQuality>beforeQuality)?offer:before;
+    const loser=winner===offer?before:offer;
+    // Only presentation metadata is shared; never copy prices / discount / expiry.
+    chosen.set(key,{
+      ...winner,
+      image:winner.image||loser.image||"",
+      description:winner.description||loser.description||""
+    });
+  }
+  return [...chosen.values()];
 }
