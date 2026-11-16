@@ -37,8 +37,8 @@ const fabResult=await get("/brands/fab-official.svg");
 const officialFab=await fabResult.text();
 assert.match(officialFab,/<svg[^>]*viewBox="0 0 24 24"/);
 assert.match(officialFab,/fill="#ffffff"/);
-assert.equal((officialFab.match(/<path\\b/g)||[]).length,3);
-assert.doesNotMatch(officialFab,/<ellipse\\b|<rect\\b/);
+assert.equal((officialFab.match(/<path\b/g)||[]).length,3);
+assert.doesNotMatch(officialFab,/<ellipse\b|<rect\b/);
 console.log("BRAND_LOGOS_OK","STEAM EPIC GOG ITCH UNITY FAB-OFFICIAL");
 
 const html=await(await get("/")).text();
