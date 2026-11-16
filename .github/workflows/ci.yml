@@ -23,3 +23,6 @@ jobs:
         run: npm run check
       - name: Verify Wrangler bundle and public assets
         run: npx wrangler deploy --dry-run --outdir .wrangler-check
+      - name: Temporary read-only Epic source diagnostics
+        if: github.head_ref == 'fix/epic-catalog-2026'
+        run: node scripts/epic-probe-temp.mjs
