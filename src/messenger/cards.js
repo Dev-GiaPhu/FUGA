@@ -25,7 +25,7 @@ export function messengerOfferElement(item, image) {
       : parts.join(" | ").slice(0,80),
     buttons: [
       {type: "web_url", title: isSale ? "Xem giá ưu đãi" : isDemo ? "Chơi thử" : "Nhận ưu đãi", url: item.url},
-      {type: "web_url", title: "Khám phá FG Assets", url: (()=>{
+      {type: "web_url", title: "Khám phá FreeGames", url: (()=>{
         const site=new URL(CONFIG.SITE_URL);
         const deal=["SALE","FREE","SALE100","COUPON"].includes(item.dealType)
           ?(item.dealType==="COUPON"?"SALE100":item.dealType):"ALL";
