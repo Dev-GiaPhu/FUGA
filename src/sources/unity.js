@@ -117,7 +117,7 @@ export function unityListingEntries(html) {
 
 export async function scanUnitySales() {
   const listingResults=await Promise.allSettled(
-    UNITY_SALE_LISTINGS.map(link=>readStorefrontPages(link,{pages:3,maxChars:4500000,timeout:10000}))
+    UNITY_SALE_LISTINGS.map(link=>readStorefrontPages(link,{pages:5,maxChars:4500000,timeout:10000}))
   );
   if(listingResults.every(r=>r.status==="rejected"))
     throw new Error("Không tải được danh sách Sale Unity");
@@ -148,7 +148,7 @@ export async function scanUnityFree() {
     "https://assetstore.unity.com/listing?nf-ec_price_filter=0...0&sortCriteria=%40first_published_at+descending"
   ];
   const results=await Promise.allSettled(
-    listingURLs.map(url=>readStorefrontPages(url,{pages:2,maxChars:4500000,timeout:9500}))
+    listingURLs.map(url=>readStorefrontPages(url,{pages:5,maxChars:4500000,timeout:9500}))
   );
   if(results.every(r=>r.status==="rejected"))throw new Error("Unity Free chưa trả được danh mục");
   const offers=new Map();
