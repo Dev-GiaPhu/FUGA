@@ -4,7 +4,7 @@ import { heroBannerResponse, imageProxy, productPoster, detailsEndpoint, coverEn
 import { json, tidy, timestamp } from "./utils.js";
 import { catalogKV, readSnapshot, writeSnapshot, refreshStore, catalogStatus, getCatalog, getCatalogPage } from "./catalog.js";
 import { messengerWebhook } from "./messenger.js";
-import { publishOffer, localCalendarParts, publishNextFreeHourly, publishWeeklyAutomatic, pagePostStatus, weeklyDigest, markExpired, sendNotifications } from "./facebook.js";
+import { publishOffer, localCalendarParts, publishNextFreeHourly, publishWeeklyAutomatic, pagePostStatus, weeklyDigest, markExpired, sendNotifications, migrateLegacyPagePosts } from "./facebook.js";
 import { verifyMessenger, internalAuth } from "./security.js";
 import { siteHTML } from "./website/render.js";
 
@@ -31,6 +31,9 @@ export default {
       }
       try {console.log('Hourly Facebook:',JSON.stringify(await publishNextFreeHourly(env,ctx)));}
       catch(error){console.error('Hourly Facebook error:',tidy(error.message));}
+      // Safe one-time migration of old FG&UA captions, independent of publishing cadence.
+      if(ctx?.waitUntil)ctx.waitUntil(migrateLegacyPagePosts(env).catch(error=>
+        console.warn("Legacy FG&UA post migration:",tidy(error.message))));
       return;
     }
     if (cron === '5 11 * * 1' || cron === '5 12 * * 1') {

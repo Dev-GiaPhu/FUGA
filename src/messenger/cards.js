@@ -14,13 +14,26 @@ export function messengerOfferElement(item, image) {
   else if (isDemo) parts.push("🎮 Bản chơi thử miễn phí");
   else if (item.dealType === "COUPON") parts.push("🎟️ Mã: " + item.coupon);
   else parts.push("🎁 " + (item.price || "Miễn phí"));
+  const description=tidy(item.description,130);
+  if(description)parts.push("📝 "+description);
   if (item.endsAt) parts.push("⏰ " + dateVN(item.endsAt));
   const element = {
     title: item.title.slice(0, 80),
-    subtitle: parts.join(" | ").slice(0, 80),
+    subtitle: description
+      ? (parts.filter(part=>!part.startsWith("📝 ")).join(" | ").slice(0,45)
+        +" · 📝 "+description.slice(0,25)).slice(0,80)
+      : parts.join(" | ").slice(0,80),
     buttons: [
       {type: "web_url", title: isSale ? "Xem giá ưu đãi" : isDemo ? "Chơi thử" : "Nhận ưu đãi", url: item.url},
-      {type: "web_url", title: "Khám phá FG Assets", url: CONFIG.SITE_URL + "?category=" + item.category}
+      {type: "web_url", title: "Khám phá FG Assets", url: (()=>{
+        const site=new URL(CONFIG.SITE_URL);
+        const deal=["SALE","FREE","SALE100","COUPON"].includes(item.dealType)
+          ?(item.dealType==="COUPON"?"SALE100":item.dealType):"ALL";
+        if(deal!=="ALL")site.searchParams.set("category",deal);
+        if(item.asset||item.category==="ASSET")site.searchParams.set("type","ASSET");
+        else if(isDemo)site.searchParams.set("type","DEMO");
+        return site.href;
+      })()}
     ]
   };
   if (image && imageHostAllowed(image, item.source)) element.image_url = image;
@@ -46,7 +59,8 @@ export async function messengerSendOfferCards(psid, offers, env, state, mode = "
     console.warn("Messenger rich cards:", tidy(error.message));
     const lines = items.map(item => [
       "🎮 " + item.title, "🏬 " + sourceName(item.source),
-      "🏷️ " + item.price, item.endsAt ? "⏰ " + dateVN(item.endsAt) : "",
+      "🏷️ " + item.price, item.description?"📝 "+tidy(item.description,160):"",
+      item.endsAt ? "⏰ " + dateVN(item.endsAt) : "",
       "🔗 " + item.url
     ].filter(Boolean).join("\n"));
     return messengerSend(psid, {

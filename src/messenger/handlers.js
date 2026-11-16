@@ -2,6 +2,7 @@
 import { getCatalog } from "../catalog.js";
 import { CONFIG, HERO_IMAGES } from "../config.js";
 import { publishOffer } from "../facebook/publisher.js";
+import { migrateLegacyPagePosts } from "../facebook/legacy.js";
 import { gasOffers, touchSubscriber } from "../gas.js";
 import { findCover, steamCover } from "../images.js";
 import { imageHostAllowed, sourceName, tidy, uniqueOffers } from "../utils.js";
@@ -48,7 +49,12 @@ export async function messengerHome(psid, state, env) {
           ...(HERO_IMAGES[image - 1] ? { image_url: CONFIG.SITE_URL + "banner/" + image } : {}),
           buttons: [
             {type: "postback", title: "Xem danh mục", payload: category},
-            {type: "web_url", title: "Xem trên website", url: CONFIG.SITE_URL + "?category=" + category}
+            {type: "web_url", title: "Xem trên website", url: (()=>{
+              const site=new URL(CONFIG.SITE_URL);
+              if(category==="DEMO"||category==="ASSET")site.searchParams.set("type",category);
+              else site.searchParams.set("category",category);
+              return site.href;
+            })()}
           ]
         }))
       }},
@@ -149,6 +155,7 @@ export async function messengerHandle(
 
   const adminCommands = [
     "INSTALL_MENU",
+    "SYNC_OLD_POSTS",
     "TEST_POST",
     "TEST_POST_PUBLIC",
     "POST_SALE",
@@ -168,6 +175,13 @@ export async function messengerHandle(
     }
 
     try {
+      if(command==="SYNC_OLD_POSTS") {
+        const result=await migrateLegacyPagePosts(env);
+        return messengerText(psid,
+          "Đồng bộ các bài FG&UA cũ: "+result.updated+" bài sửa được, "+
+          result.failed+" bài cần kiểm tra. "+(result.complete?"Đã duyệt hết.":"Còn đang duyệt."),
+          env);
+      }
       if (command === "INSTALL_MENU") {
         await installMessengerMenu(env);
 

@@ -1,10 +1,11 @@
 /** FG&UA V17 — Module extracted from V16.2 with original functionality preserved. */
+import { APP_VERSION } from "./version.js";
 export const CONFIG = {
-  VERSION: "17.0",
+  VERSION: APP_VERSION,
   PAGE_ID: "1432997069901301",
 
   SITE_URL:
-    "https://free-games-messenger.robloxphu113.workers.dev/",
+    "https://freegames.fgassets.id.vn/",
 
   GRAPH:
     "https://graph.facebook.com/v27.0",

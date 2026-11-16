@@ -355,10 +355,23 @@ export async function getCatalogPage(env, options = {}) {
   const discount = product => Math.max(...product.stores.map(item => Number(item.discount) || 0));
   const newest = product => Math.max(...product.stores.map(item =>
     timestamp(item.firstSeen) || timestamp(item.checkedAt) || 0));
-  if (sort === 'discount') matching.sort((a,b) => discount(b)-discount(a) || a.title.localeCompare(b.title,'vi'));
-  else if (sort === 'ending') matching.sort((a,b) => earliest(a)-earliest(b));
-  else if (sort === 'name') matching.sort((a,b) => a.title.localeCompare(b.title,'vi'));
-  else matching.sort((a,b) => newest(b)-newest(a) || a.title.localeCompare(b.title,'vi'));
+  const titleCompare=(a,b)=>a.title.localeCompare(b.title,'vi');
+  if(sort==='discount')matching.sort((a,b)=>discount(b)-discount(a)||titleCompare(a,b));
+  else if(sort==='discount-asc')matching.sort((a,b)=>discount(a)-discount(b)||titleCompare(a,b));
+  else if(sort==='ending'||sort==='ending-last'){
+    const farthestFirst=sort==='ending-last';
+    matching.sort((a,b)=>{
+      const dateA=earliest(a),dateB=earliest(b);
+      if(!Number.isFinite(dateA)&&!Number.isFinite(dateB))return titleCompare(a,b);
+      if(!Number.isFinite(dateA))return 1; // Unknown deadline is not "farthest".
+      if(!Number.isFinite(dateB))return -1;
+      return (farthestFirst?dateB-dateA:dateA-dateB)||titleCompare(a,b);
+    });
+  }
+  else if(sort==='name')matching.sort(titleCompare);
+  else if(sort==='name-desc')matching.sort((a,b)=>titleCompare(b,a));
+  else if(sort==='oldest')matching.sort((a,b)=>newest(a)-newest(b)||titleCompare(a,b));
+  else matching.sort((a,b)=>newest(b)-newest(a)||titleCompare(a,b));
   const total = matching.length;
   const pages = Math.ceil(total / pageSize);
   const current = Math.min(page, Math.max(1, pages));

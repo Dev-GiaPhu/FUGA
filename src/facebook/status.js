@@ -11,6 +11,8 @@ export async function pagePostStatus(env){
   return {ok:true,version:CONFIG.VERSION,postsEnabled:env.ENABLE_PAGE_POSTS==="true",
     thisHour:await kv.get(hour),
     lastPublishAttempt:await kv.get("facebook:last-create-attempt:v1"),
+    legacyMigration:await kv.get("facebook:legacy-v18:status"),
+    legacyCursor:await kv.get("facebook:legacy-v18:cursor"),
     weeklyAsset:await kv.get("weekly:v16:asset:"+weekKey()),
     weeklyGames:await kv.get("weekly:v16:games:"+weekKey()),
     cron:"0 * * * *", weeklySchedule:["Chủ nhật 18:05 VN","Chủ nhật 19:05 VN"],

@@ -36,8 +36,24 @@ assert.match(kindScript,/\["DEMO",\s*"Demo"\]/,"Demo must be available in sideba
 console.log("FILTER_LAYOUT_OK",JSON.stringify(tabCategories));
 
 const health=await(await get("/health")).json();
+assert.match(health.version,/^18\.\d{2,}$/,"Version must change on new deployment");
+assert.ok(html.includes("V"+health.version),"Footer version must match deployed Worker");
+assert.ok(html.includes("/app.js?v="+health.version),"JS must use versioned cache key");
+console.log("DEPLOYED_VERSION_OK","V"+health.version);
 assert.equal(health.ok,true);
 console.log("HEALTH_OK",health.version,health.catalogStorage);
+
+// Regression for the exact duplicate shown in the FG&UA screenshot.
+const knighticaAll=await catalog("category=ALL&q=Knightica&page=1");
+const knighticaFree=await catalog("category=FREE&q=Knightica&page=1");
+const knightica100=await catalog("category=SALE100&q=Knightica&page=1");
+const key=offer=>offer.source+"|"+String(offer.title).toLowerCase().trim();
+const allKeys=knighticaAll.offers.map(key);
+assert.equal(new Set(allKeys).size,allKeys.length,"Knightica is duplicated across offer types");
+const verified100=new Set(knightica100.offers.map(key));
+assert.ok(knighticaFree.offers.every(offer=>!verified100.has(key(offer))),
+ "A verified 100% product must not also be permanent FREE");
+console.log("DUPLICATE_CLASSIFICATION_OK",knighticaAll.total,knightica100.total);
 
 const sale=await catalog("category=SALE&page=1");
 assert.ok(Number.isFinite(sale.total)&&sale.total>=0);

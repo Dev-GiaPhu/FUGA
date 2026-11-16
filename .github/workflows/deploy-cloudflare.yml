@@ -21,6 +21,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Stamp new version in Worker bundle
+        run: node scripts/stamp-version.mjs
       - name: Verify tests and syntax
         run: npm run check
       - name: Verify Cloudflare bundle
