@@ -73,14 +73,16 @@ export function hasOriginalPrice(text){
   return /[1-9]/.test(price)&&!/chưa|không có|xem tại/i.test(price);
 }
 export function offerDeal(item){
-  if(item.dealType==="DEMO"||item.category==="DEMO")return "DEMO";
-  if(item.dealType==="SALE100"&&isZeroPrice(item.price)&&hasOriginalPrice(item.oldPrice))return "SALE100";
-  if(item.dealType==="SALE"&&Number(item.discount)>0&&Number(item.discount)<100)return "SALE";
-  if(item.dealType==="FREE"&&isZeroPrice(item.price))return "FREE";
-  if(item.dealType==="COUPON" && item.coupon && /miễn phí với mã/i.test(item.price))return "COUPON";
-  const free=isZeroPrice(item.price),old=hasOriginalPrice(item.oldPrice);
-  if(free&&old&&!item.freePermanent&&Number(item.discount)>=99)return "SALE100";
-  if(free)return "FREE";
-  if(Number(item.discount)>0&&Number(item.discount)<100)return "SALE";
-  return "OTHER";
+  const deal=String(item?.dealType||"").toUpperCase();
+  if(deal==="DEMO")return "DEMO";
+  if(deal==="COUPON")return "COUPON";
+  if(deal==="SALE100")return hasOriginalPrice(item.oldPrice) &&
+    (isZeroPrice(item.price)||(item.coupon&&item.priceAfterCoupon===0))
+    ? "SALE100" : "UNKNOWN";
+  if(deal==="SALE")return Number(item.discount)>0&&Number(item.discount)<100 &&
+    hasOriginalPrice(item.oldPrice) ? "SALE" : "UNKNOWN";
+  if(deal==="FREE")return isZeroPrice(item.price)&&!hasOriginalPrice(item.oldPrice) &&
+    Number(item.discount||0)===0 ? "FREE" : "UNKNOWN";
+  // The API normalizes deal types. Do not guess a FREE deal from a zero price.
+  return "UNKNOWN";
 }

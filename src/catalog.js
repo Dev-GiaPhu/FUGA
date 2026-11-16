@@ -8,10 +8,13 @@ import { scanItchCatalog, scanItchFreeGames, scanItchAssets } from "./sources/it
 import { scanUnitySales, scanUnityFree, scanUnityPublisherGiveaway } from "./sources/unity.js";
 import { scanFabAssets, scanFabPermanentFree } from "./sources/fab.js";
 import { gasOffers } from "./gas.js";
+import { officialDetails } from "./images/details.js";
+import { priceNumber, validDiscountPair, validStoreURL } from "./utils.js";
 
 export const CATALOG_PREFIX="catalog:v16:";
 
 export const STORE_FEED_TTL_MS=6*60*60*1000;
+export const CATALOG_SCHEMA_VERSION=2; // force one re-scan after parser corrections
 
 export function catalogKV(env){
   for(const binding of [env.FG_CATALOG,env.FG_POSTS]){
@@ -112,16 +115,66 @@ export function storeFeeds(store,env){
   // The user's existing GAS API does not support source=FAB. Never call it that way.
   if(env.GAS_URL && store!=="FAB") add("nguồn tổng hợp", async()=>{
     const response=await gasOffers(env,store,800);
-    return uniqueOffers(response.offers).filter(x=>normalizedSource(x.source)===store);
+    // Preserve raw promotion evidence until the catalog can validate/repair original prices.
+    return response.offers.filter(x=>normalizedSource(x.source)===store);
   });
   return jobs;
+}
+
+/**
+ * A source may state "100% off" but omit its original price.
+ * Reuse a still-valid prior verified price or read the official product detail
+ * during the scheduled six-hour scan (never on page navigation).
+ */
+export async function enrichIncompletePromotions(items, previousOffers = []) {
+  const result=items.map(x=>x&&typeof x==="object"?{...x}:x);
+  const previous=new Map(previousOffers.filter(x=>x && priceNumber(x.oldPrice)>0 &&
+    (!x.endsAt || timestamp(x.endsAt)>Date.now()))
+    .map(x=>[x.source+"|"+x.url.split("?")[0],x]));
+  let repaired=0;
+  const pending=[];
+  for(const item of result){
+    if(!item||item.coupon||!validStoreURL(item.url,item.source))continue;
+    const free=/^(?:free|miễn phí|0(?:[.,]0+)?(?:\s*(?:₫|đ|vnd))?)$/i.test(String(item.price||"").trim());
+    const explicit=item.dealType==="SALE100"||Number(item.discount)>=100;
+    if(!free||!explicit||priceNumber(item.oldPrice)>0)continue;
+    const historical=previous.get(item.source+"|"+item.url.split("?")[0]);
+    if(historical&&validDiscountPair("Miễn phí",historical.oldPrice,100)){
+      item.oldPrice=historical.oldPrice;
+      item.discount=100;
+      item.dealType="SALE100";
+      repaired++;
+    }else pending.push(item);
+  }
+  // Cap detail requests per feed so a failed storefront never causes a scan storm.
+  let offset=0;
+  async function worker(){
+    while(offset<Math.min(12,pending.length)){
+      const item=pending[offset++];
+      try{
+        const detail=await officialDetails(item);
+        if(validDiscountPair("Miễn phí",detail.oldPrice,100)){
+          item.oldPrice=detail.oldPrice;
+          item.discount=100;
+          item.dealType="SALE100";
+          item.verifiedAt=new Date().toISOString();
+          if(detail.image&&!item.image)item.image=detail.image;
+          if(detail.endsAt&&!item.endsAt)item.endsAt=detail.endsAt;
+          repaired++;
+        }
+      }catch(error){console.warn("Original price lookup:",item.source,tidy(error.message,100))}
+    }
+  }
+  await Promise.all(Array.from({length:3},worker));
+  return {items:result,repaired,unverified:pending.filter(x=>!(priceNumber(x.oldPrice)>0)).length};
 }
 
 export async function refreshStore(env,store,{force=false}={}){
   if(!CONFIG.SOURCES.includes(store))throw new Error("Nguồn không hợp lệ");
   const old=await readSnapshot(env,store);
   const age=old?.checkedAt?Date.now()-timestamp(old.checkedAt):Infinity;
-  if(!force&&age<STORE_FEED_TTL_MS)return {...old,skipped:"recent"};
+  if(!force&&old?.schemaVersion===CATALOG_SCHEMA_VERSION&&age<STORE_FEED_TTL_MS)
+    return {...old,skipped:"recent"};
   const jobs=storeFeeds(store,env),results=await Promise.allSettled(jobs.map(j=>j.load()));
   const feeds={...old?.feeds};const errors=[];let changed=false;
   for(let i=0;i<jobs.length;i++){
@@ -132,10 +185,20 @@ export async function refreshStore(env,store,{force=false}={}){
         errors.push({source:store,feed:job.kind,message:"Định dạng dữ liệu không phù hợp"});
         continue;
       }
-      const current=uniqueOffers(items);
       const previous=feeds[job.kind]?.offers||[];
+      const enriched=await enrichIncompletePromotions(items,[...previous,...(old?.offers||[])]);
+      const current=uniqueOffers(enriched.items);
+      const saleFeed=/sale|featured/i.test(job.kind);
+      if(saleFeed && !current.some(x=>x.dealType==="SALE"||x.dealType==="SALE100")){
+        errors.push({source:store,feed:job.kind,
+          message:"Không xác minh được ưu đãi Sale tại nguồn; giữ dữ liệu cũ nếu còn hiệu lực"});
+      }
+      if(enriched.unverified>0){
+        errors.push({source:store,feed:job.kind,
+          message:enriched.unverified+" sản phẩm giảm 100% thiếu giá gốc xác minh; không đưa vào Miễn phí"});
+      }
       if(!current.length && previous.length &&
-        (Date.now()-timestamp(feeds[job.kind]?.checkedAt))<12*3600000){
+        (Date.now()-timestamp(feeds[job.kind]?.checkedAt))<36*3600000){
         errors.push({source:store,feed:job.kind,message:"Lần cập nhật này chưa có kết quả; đang giữ dữ liệu cũ còn hiệu lực"});
       }else{
         feeds[job.kind]={offers:current,checkedAt:new Date().toISOString()};
@@ -145,10 +208,17 @@ export async function refreshStore(env,store,{force=false}={}){
       errors.push({source:store,feed:job.kind,message:tidy(result.reason?.message||result.reason,155)});
     }
   }
-  // Keep last verified feed if upstream is blocked. Never replace a good snapshot with empty errors.
+  // Old Sale data without a verified expiry must not remain published indefinitely.
+  for(const [name,feed] of Object.entries(feeds)){
+    if(!/sale|featured/i.test(name)||!feed?.offers?.length)continue;
+    if(Date.now()-timestamp(feed.checkedAt)>36*3600000){
+      feeds[name]={offers:[],checkedAt:feed.checkedAt,stale:true};
+      errors.push({source:store,feed:name,message:"Đã ẩn ưu đãi Sale quá 36 giờ chưa xác minh lại"});
+    }
+  }
   const collected=Object.values(feeds).flatMap(feed=>feed?.offers||[]);
   const offers=uniqueOffers(collected).filter(x=>normalizedSource(x.source)===store);
-  const record={source:store,offers,feeds,errors,updatedAt:new Date().toISOString(),
+  const record={schemaVersion:CATALOG_SCHEMA_VERSION,source:store,offers,feeds,errors,updatedAt:new Date().toISOString(),
     checkedAt:new Date().toISOString(),lastSuccessAt:changed?new Date().toISOString():old?.lastSuccessAt||"",
     state:errors.length?(changed?"partial":"stale"):"ok"};
   if(!changed&&!old){record.state="unavailable"}
@@ -163,7 +233,10 @@ export async function catalogStatus(env){
     source:store,ready:!!snapshots[i],count:snapshots[i]?.offers?.length||0,
     state:snapshots[i]?.state||"pending",updatedAt:snapshots[i]?.lastSuccessAt||"",
     deals:Object.fromEntries(["FREE","SALE100","SALE","COUPON","DEMO"].map(deal=>[
-      deal,(snapshots[i]?.offers||[]).filter(item=>item.dealType===deal).length])),
+      deal,uniqueOffers(snapshots[i]?.offers||[]).filter(item=>item.dealType===deal).length])),
+    warnings:(snapshots[i]?.errors||[]).map(x=>({feed:x.feed,message:tidy(x.message,150)})),
+    checkedAt:snapshots[i]?.checkedAt||"",
+    schemaVersion:snapshots[i]?.schemaVersion||1,
     feedCounts:Object.fromEntries(Object.entries(snapshots[i]?.feeds||{}).map(([name,feed])=>[
       name,feed?.offers?.length||0]))
   }));

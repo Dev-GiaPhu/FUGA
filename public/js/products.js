@@ -38,7 +38,7 @@ export function products() {
 
   for (const item of state.items) {
     const key =
-      item.category +
+      (item.asset===true||item.category==="ASSET"?"ASSET":"GAME") +
       "|" + offerDeal(item) +
       "|" +
       searchKey(item.title);
@@ -84,12 +84,5 @@ export function visibleOffers(product) {
 }
 
 export function filteredProducts() {
-  const result=products().filter(product=>matchesFilters(product));
-  const discount=product=>Math.max(0,...visibleOffers(product).map(offer=>Number(offer.discount)||0));
-  const earliest=product=>Math.min(...visibleOffers(product).map(offer=>time(offer.endsAt)||Infinity));
-  if(state.sort==="discount") result.sort((a,b)=>discount(b)-discount(a));
-  else if(state.sort==="ending") result.sort((a,b)=>earliest(a)-earliest(b));
-  else if(state.sort==="name") result.sort((a,b)=>a.title.localeCompare(b.title,"vi"));
-  else result.sort((a,b)=>(time(b.firstSeen)||0)-(time(a.firstSeen)||0));
-  return result;
+  return products().filter(product=>matchesFilters(product));
 }
