@@ -8,6 +8,9 @@ import { graphPost } from "./publisher.js";
 
 export function formatWeeklyOffer(offer){
   return ["• "+offer.title+" — "+sourceName(offer.source),
+    "Giới thiệu: "+(tidy(offer.description,150)||
+      (offer.asset||offer.category==="ASSET"?"Tài nguyên phát triển game":
+        offer.dealType==="DEMO"?"Bản chơi thử":"Trò chơi"))+".",
     offer.dealType==="SALE100"?"Giảm 100% · "+offer.oldPrice+" → Miễn phí":
       offer.dealType==="SALE"?"Giảm "+offer.discount+"% · "+offer.oldPrice+" → "+offer.price:
     offer.dealType==="COUPON"?"Miễn phí với mã: "+offer.coupon:
@@ -111,6 +114,7 @@ export async function weeklyDigest(body, env) {
         offer.title +
         " — " +
         sourceName(offer.source),
+      "Giới thiệu: "+(tidy(offer.description,120)||"Game hoặc tài nguyên đang được tặng tại cửa hàng chính thức."),
       offer.url
     );
   }
@@ -130,6 +134,7 @@ export async function weeklyDigest(body, env) {
       offer.oldPrice +
         " → " +
         offer.price,
+      "Giới thiệu: "+(tidy(offer.description,120)||"Sản phẩm đang được giảm giá tại cửa hàng chính thức."),
       offer.url
     );
   }

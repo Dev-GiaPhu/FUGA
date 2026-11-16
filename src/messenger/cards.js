@@ -19,7 +19,10 @@ export function messengerOfferElement(item, image) {
   if (item.endsAt) parts.push("⏰ " + dateVN(item.endsAt));
   const element = {
     title: item.title.slice(0, 80),
-    subtitle: parts.join(" | ").slice(0, 80),
+    subtitle: description
+      ? (parts.filter(part=>!part.startsWith("📝 ")).join(" | ").slice(0,45)
+        +" · 📝 "+description.slice(0,25)).slice(0,80)
+      : parts.join(" | ").slice(0,80),
     buttons: [
       {type: "web_url", title: isSale ? "Xem giá ưu đãi" : isDemo ? "Chơi thử" : "Nhận ưu đãi", url: item.url},
       {type: "web_url", title: "Khám phá FG Assets", url: (()=>{
