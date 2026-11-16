@@ -41,9 +41,9 @@ export function drawCard(product) {
   let badge = "MIỄN PHÍ";
 
   const listedDeal = offerDeal(first);
-  if (listedDeal === "SALE100") badge = "GIẢM 100%";
+  const displaySale100 = listedDeal === "SALE100" || listedDeal === "COUPON";
+  if (displaySale100) badge = "GIẢM 100%";
   else if (listedDeal === "SALE") badge = "-" + product.discount + "%";
-  else if (listedDeal === "COUPON") badge = "ASSET TẶNG CÓ MÃ";
   else if (product.category === "DEMO") badge = "BẢN DEMO";
   else if (product.category === "ASSET") badge = "ASSET MIỄN PHÍ";
 
@@ -72,8 +72,7 @@ export function drawCard(product) {
   kicker.appendChild(
     element(
       "span",
-      listedDeal === "COUPON" ? "PUBLISHER GIVEAWAY"
-        : listedDeal === "SALE100" ? "ƯU ĐÃI 100%"
+      displaySale100 ? "ƯU ĐÃI 100%"
         : listedDeal === "SALE" ? (product.category === "ASSET" ? "ASSET SALE" : "GAME SALE")
         : product.category === "DEMO" ? "CHƠI THỬ"
         : product.category === "ASSET" ? "ASSET"
@@ -148,8 +147,9 @@ export function drawCard(product) {
       product.category === "DEMO"
         ? "Bản chơi thử"
         : first.oldPrice ||
-          ((product.category === "FREE" || product.category === "ASSET") && first.dealType !== "SALE"
-            ? "Không có giá gốc niêm yết" : "Chưa có dữ liệu"),
+          (listedDeal === "COUPON" ? "Chưa xác minh"
+            : ((product.category === "FREE" || product.category === "ASSET") && first.dealType !== "SALE"
+              ? "Không có giá gốc niêm yết" : "Chưa có dữ liệu")),
       first.oldPrice
         ? "old-price"
         : "unknown"
@@ -159,7 +159,8 @@ export function drawCard(product) {
   current.appendChild(
     element(
       "small",
-      listedDeal === "SALE" || listedDeal === "SALE100" ? "GIÁ ƯU ĐÃI" : "GIÁ",
+      listedDeal === "COUPON" ? "GIÁ KHI DÙNG MÃ"
+        : listedDeal === "SALE" || displaySale100 ? "GIÁ ƯU ĐÃI" : "GIÁ",
       "tiny"
     )
   );
@@ -173,7 +174,7 @@ export function drawCard(product) {
           (first.dealType === "SALE" ? "Chưa có dữ liệu" : "Miễn phí"),
       "new-price" +
         (
-          (listedDeal === "SALE" || listedDeal === "SALE100")
+          (listedDeal === "SALE" || displaySale100)
             ? " sale-price"
             : ""
         )
@@ -203,8 +204,10 @@ export function drawCard(product) {
       .join(" · ")
   );
 
-  if (listedDeal === "SALE" || listedDeal === "SALE100") {
-    detail(metadata,"Mức giảm", "-" + (listedDeal === "SALE100" ? "100" : product.discount) + "%");
+  if (listedDeal === "SALE" || displaySale100) {
+    detail(metadata,"Mức giảm",displaySale100
+      ? (first.coupon ? "100% khi áp dụng mã" : "100%")
+      : "-" + product.discount + "%");
   }
 
   if (product.category === "DEMO") {

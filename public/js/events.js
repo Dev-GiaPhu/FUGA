@@ -3,6 +3,7 @@ import { searchKey } from "./helpers.js";
 import { loadPage, schedulePageLoad, load } from "./catalog.js";
 
 export function setCategory(category, updateURL) {
+  if(category==="COUPON") category="SALE100"; // Old bookmarked links.
   if (
     !CATEGORIES.includes(category)
   ) {
@@ -200,19 +201,14 @@ setTheme(document.documentElement.dataset.theme||"light");
 /* INITIAL CATEGORY */
 
 const requestedCategory =
-  new URLSearchParams(
-    location.search
-  ).get("category");
-
-if (
-  CATEGORIES.includes(
-    String(
-      requestedCategory || ""
-    ).toUpperCase()
-  )
-) {
-  state.category =
-    requestedCategory.toUpperCase();
+  new URLSearchParams(location.search).get("category");
+const initialCategory = String(requestedCategory || "").toUpperCase();
+if (CATEGORIES.includes(initialCategory)) state.category=initialCategory;
+else if (initialCategory==="COUPON") {
+  state.category="SALE100";
+  const url=new URL(location.href);
+  url.searchParams.set("category","SALE100");
+  history.replaceState({}, "",url.pathname+url.search+url.hash);
 }
 
 

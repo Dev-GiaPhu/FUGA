@@ -233,7 +233,9 @@ export async function catalogStatus(env){
     source:store,ready:!!snapshots[i],count:snapshots[i]?.offers?.length||0,
     state:snapshots[i]?.state||"pending",updatedAt:snapshots[i]?.lastSuccessAt||"",
     deals:Object.fromEntries(["FREE","SALE100","SALE","COUPON","DEMO"].map(deal=>[
-      deal,uniqueOffers(snapshots[i]?.offers||[]).filter(item=>item.dealType===deal).length])),
+      deal,uniqueOffers(snapshots[i]?.offers||[]).filter(item=>
+        deal==="SALE100" ? ["SALE100","COUPON"].includes(item.dealType) :
+        item.dealType===deal).length])),
     warnings:(snapshots[i]?.errors||[]).map(x=>({feed:x.feed,message:tidy(x.message,150)})),
     checkedAt:snapshots[i]?.checkedAt||"",
     schemaVersion:snapshots[i]?.schemaVersion||1,
@@ -250,6 +252,7 @@ export async function catalogStatus(env){
 
 export async function getCatalog(env,{category="ALL",source="ALL",limit=900,ctx}={}){
   category=String(category).toUpperCase();source=String(source).toUpperCase();
+  if(category==="COUPON")category="SALE100";
   const selectedStores=source==="ALL"?CONFIG.SOURCES:[source];
   const snapshots=await Promise.all(selectedStores.map(store=>readSnapshot(env,store)));
   const entries=[];const errors=[];const status=[];const dates=[];
@@ -266,7 +269,7 @@ export async function getCatalog(env,{category="ALL",source="ALL",limit=900,ctx}
     (category==="ALL" ||
       (category==="ASSET"&&item.category==="ASSET") ||
       (category==="FREE"&&item.dealType==="FREE") ||
-      (category==="SALE100"&&item.dealType==="SALE100") ||
+      (category==="SALE100"&&["SALE100","COUPON"].includes(item.dealType)) ||
       (category==="SALE"&&item.dealType==="SALE") ||
       (category==="COUPON"&&item.dealType==="COUPON") ||
       (category==="DEMO"&&item.dealType==="DEMO")));
@@ -293,7 +296,8 @@ export async function getCatalog(env,{category="ALL",source="ALL",limit=900,ctx}
 export async function getCatalogPage(env, options = {}) {
   const pageSize = Math.max(1, Math.min(20, Number(options.pageSize) || 20));
   const page = Math.max(1, Math.min(100000, Number(options.page) || 1));
-  const category = String(options.category || 'ALL').toUpperCase();
+  const requestedCategory = String(options.category || 'ALL').toUpperCase();
+  const category = requestedCategory === 'COUPON' ? 'SALE100' : requestedCategory;
   const source = String(options.source || 'ALL').toUpperCase();
   const productType = String(options.productType || 'ALL').toUpperCase();
   const search = norm(String(options.search || '').slice(0, 120));
@@ -312,7 +316,7 @@ export async function getCatalogPage(env, options = {}) {
     const deal = item.dealType || '';
     if (category === 'ASSET' && !asset) return false;
     if (category === 'FREE' && deal !== 'FREE') return false;
-    if (category === 'SALE100' && deal !== 'SALE100') return false;
+    if (category === 'SALE100' && !['SALE100','COUPON'].includes(deal)) return false;
     if (category === 'SALE' && deal !== 'SALE') return false;
     if (category === 'COUPON' && deal !== 'COUPON') return false;
     if (category === 'DEMO' && deal !== 'DEMO') return false;
@@ -326,7 +330,7 @@ export async function getCatalogPage(env, options = {}) {
     const map = new Map();
     for (const item of items) {
       const key = (item.asset === true || item.category === 'ASSET' ? 'ASSET' : 'GAME') + '|' +
-        item.dealType + '|' + norm(item.title);
+        (item.dealType === 'COUPON' ? 'SALE100' : item.dealType) + '|' + norm(item.title);
       let product = map.get(key);
       if (!product) {
         product = { ...item, stores: [] };
@@ -360,7 +364,7 @@ export async function getCatalogPage(env, options = {}) {
   const summaryGroups = group(records);
   const summary = {
     free: summaryGroups.filter(p => p.dealType === 'FREE' && p.category !== 'ASSET').length,
-    sale: summaryGroups.filter(p => ['SALE', 'SALE100'].includes(p.dealType)).length,
+    sale: summaryGroups.filter(p => ['SALE', 'SALE100', 'COUPON'].includes(p.dealType)).length,
     demo: summaryGroups.filter(p => p.dealType === 'DEMO').length,
     asset: summaryGroups.filter(p => p.asset === true || p.category === 'ASSET').length
   };

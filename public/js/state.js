@@ -27,8 +27,7 @@ export const CATEGORIES = [
   "SALE100",
   "SALE",
   "DEMO",
-  "ASSET",
-  "COUPON"
+  "ASSET"
 ];
 
 export const TYPES = [["ALL","Tất cả"],["GAME","Game"],["ASSET","Assets"]];
@@ -37,7 +36,6 @@ export const DEALS = [
   ["FREE","Miễn phí (không giảm)"],
   ["SALE100","Giảm 100%"],
   ["SALE","Giảm từ 1–99%"],
-  ["COUPON","Ưu đãi có mã"],
   ["DEMO","Bản chơi thử"]
 ];
 

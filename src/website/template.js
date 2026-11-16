@@ -159,7 +159,6 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
     <button class="tab" data-category="SALE">Sale 1–99%</button>
     <button class="tab" data-category="DEMO">Game Demos</button>
     <button class="tab" data-category="ASSET">Assets</button>
-    <button class="tab" data-category="COUPON">Ưu đãi có mã</button>
   </div>
 
   <div class="catalog">
