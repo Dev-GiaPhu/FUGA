@@ -93,7 +93,12 @@ export async function migrateLegacyPagePosts(env,{maxEdits=5}={}) {
     await kv.put(cursorKey,cursor);
   }
   if(completed)await kv.put(cursorKey,"COMPLETE");
+  const oldStatusRaw=await kv.get(MARK+"status");
+  let oldStatus={};
+  try{oldStatus=JSON.parse(oldStatusRaw||"{}")}catch{}
   await kv.put(MARK+"status",JSON.stringify({updated,failed,scanned,complete:completed,
+    totalUpdated:Number(oldStatus.totalUpdated||0)+updated,
+    totalFailed:Number(oldStatus.totalFailed||0)+failed,
     lastAt:new Date().toISOString()}));
   return {ok:true,updated,failed,scanned,complete:completed};
 }
