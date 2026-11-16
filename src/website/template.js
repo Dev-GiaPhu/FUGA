@@ -1,0 +1,350 @@
+/* Nội dung HTML website — chỉnh sửa bố cục tại đây. */
+export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#191919">
+<script>try{var __t=localStorage.getItem("fgua-theme");document.documentElement.dataset.theme=__t==="dark"||(__t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+<meta name="description" content="Game miễn phí, game giảm giá, bản chơi thử và Assets từ Unity, itch.io, Fab.">
+
+<title>FG&UA — Games, Assets & Deals</title>
+
+<link rel="stylesheet" href="/app.css?v=17">
+</head>
+
+<body>
+
+<div class="utility">
+  <div class="wrap">
+    <span>FGASSETS • GAME DEALS & ASSETS</span>
+    <span>
+      <b>NGUỒN CHÍNH THỨC</b> /
+      <span id="updated">ĐANG TẢI</span>
+    </span>
+    <button id="refresh-sources" class="refresh-sources utility-refresh" type="button" title="Cập nhật danh mục (quản trị)">
+      <span aria-hidden="true">↻</span> CẬP NHẬT NGUỒN
+    </button>
+  </div>
+</div>
+
+<header class="header">
+  <div class="wrap header-inner">
+
+    <a class="brand" href="/">
+      <span class="brand-mark">FG.</span>
+      <span class="brand-name">
+        FREE GAMES<br>
+        &amp; ASSETS
+        <small>FREE • SALES • DEMOS</small>
+      </span>
+    </a>
+
+    <nav class="navigation">
+      <a href="#catalog" data-category="FREE">Miễn phí</a>
+      <a href="#catalog" data-category="SALE">Sales</a>
+      <a href="#catalog" data-category="DEMO">Game Demos</a>
+      <a href="#catalog" data-category="ASSET">Assets</a>
+    </nav>
+
+    <div class="header-actions">
+      <button type="button" id="theme-toggle" class="theme-toggle"
+        aria-label="Chuyển chế độ tối sáng" title="Đổi giao diện tối / sáng">
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 15.2A8.7 8.7 0 0 1 8.8 3.4 8.8 8.8 0 1 0 20.6 15.2Z"/></svg>
+        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <span class="theme-caption">Giao diện</span>
+      </button>
+      <a
+        class="messenger-link"
+        href="https://m.me/__FG_PAGE_ID__"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Messenger ↗
+      </a>
+    </div>
+
+  </div>
+</header>
+
+<section class="hero">
+
+  <div class="hero-bg" aria-hidden="true">
+    <div class="slide active" style="background-image:url('/banner/1.png')"></div>
+    <div class="slide" style="background-image:url('/banner/2.png')"></div>
+    <div class="slide" style="background-image:url('/banner/3.png')"></div>
+  </div>
+
+  <div class="wrap hero-inner">
+    <div class="hero-copy">
+      <span class="eyebrow">
+        FREE GAMES / SALES / DEMOS / ASSETS
+      </span>
+
+      <h1>
+        KHÁM PHÁ GAME.<br>
+        <em>NHẬN ƯU ĐÃI.</em>
+      </h1>
+
+      <p>
+        Game miễn phí, game giảm giá, bản chơi thử
+        và Assets — một nơi để tìm kiếm
+        từ các cửa hàng chính thức.
+      </p>
+    </div>
+  </div>
+
+  <div class="hero-nav">
+    <button class="active" type="button" aria-label="Banner 1"></button>
+    <button type="button" aria-label="Banner 2"></button>
+    <button type="button" aria-label="Banner 3"></button>
+  </div>
+
+</section>
+
+<section class="metrics">
+  <div class="wrap metrics-inner">
+
+    <div class="metric">
+      <div>
+        <small>Game &amp; Asset miễn phí</small>
+        <strong id="stat-free">—</strong>
+      </div>
+      <i>01</i>
+    </div>
+
+    <div class="metric">
+      <div>
+        <small>Game &amp; Asset Sale</small>
+        <strong id="stat-sale">—</strong>
+      </div>
+      <i>02</i>
+    </div>
+
+    <div class="metric">
+      <div>
+        <small>Game demo</small>
+        <strong id="stat-demo">—</strong>
+      </div>
+      <i>03</i>
+    </div>
+
+    <div class="metric">
+      <div>
+        <small>Assets</small>
+        <strong id="stat-asset">—</strong>
+      </div>
+      <i>04</i>
+    </div>
+
+  </div>
+</section>
+
+<main class="wrap" id="catalog">
+
+  <div class="section-head">
+    <div>
+      <span>01 / DANH MỤC SẢN PHẨM</span>
+      <h2>Khám phá ưu đãi</h2>
+    </div>
+
+
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab" data-category="ALL">Tất cả</button>
+    <button class="tab" data-category="FREE">Miễn phí</button>
+    <button class="tab" data-category="SALE100">Giảm 100%</button>
+    <button class="tab" data-category="SALE">Sale 1–99%</button>
+    <button class="tab" data-category="DEMO">Game Demos</button>
+    <button class="tab" data-category="ASSET">Assets</button>
+    <button class="tab" data-category="COUPON">Ưu đãi có mã</button>
+  </div>
+
+  <div class="catalog">
+
+    <aside class="aside">
+      <div class="aside-inner">
+
+        <div class="side-title">
+          BỘ LỌC SẢN PHẨM
+        </div>
+
+        <div class="filter-group">
+          <h3>01 / NỀN TẢNG</h3>
+          <div id="source-filters" class="filter-options"></div>
+        </div>
+
+        <div class="filter-group">
+          <h3>02 / LOẠI SẢN PHẨM</h3>
+          <div id="kind-filters" class="filter-options"></div>
+        </div>
+
+
+        <div class="filter-group filter-options-check">
+          <h3>03 / ĐIỀU KIỆN BỔ SUNG</h3>
+          <label class="check">
+            <input id="high-only" type="checkbox">
+            Ưu đãi đã xác minh
+          </label>
+          <label class="check">
+            <input id="ending-only" type="checkbox">
+            Hết hạn trong 48 giờ
+          </label>
+        </div>
+
+        <button id="clear-filters" class="reset">
+          XÓA TẤT CẢ BỘ LỌC
+        </button>
+
+
+
+      </div>
+    </aside>
+
+    <div class="results">
+
+      <div class="toolbar">
+        <b>DANH SÁCH SẢN PHẨM</b>
+        <span id="result-count">Đang tải...</span>
+      </div>
+
+      <div class="controls">
+
+        <input
+          id="search"
+          type="search"
+          maxlength="100"
+          placeholder="Tìm tên game, asset hoặc cửa hàng..."
+        >
+
+
+        <select id="sort">
+          <option value="latest">Mới cập nhật</option>
+          <option value="discount">Giảm giá cao nhất</option>
+          <option value="ending">Sắp hết hạn</option>
+          <option value="name">Tên A–Z</option>
+        </select>
+
+      </div>
+
+      <div id="active-filters" class="active-filters" aria-live="polite"></div>
+
+      <div class="status">
+        <span id="status" role="status">Đang tải danh mục...</span>
+        <span>GMT+7</span>
+      </div>
+      <details id="source-health" class="source-health" hidden>
+        <summary>Tình trạng cập nhật từng nguồn (các sản phẩm đã lưu vẫn có thể xem)</summary>
+        <ul id="source-health-list"></ul>
+      </details>
+
+      <section id="scan-loading" class="scan-loading" role="status" aria-live="polite">
+        <div class="scan-hero-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square">
+            <circle cx="27" cy="27" r="15"/><path d="M39 39L54 54M21 26l5 5 10-11"/>
+          </svg>
+        </div>
+        <p class="scan-overline">FG&amp;UA · TÌM KIẾM ƯU ĐÃI</p>
+        <h3>Đang tìm game &amp; assets mới nhất</h3>
+        <p id="scan-message" class="scan-message">Đang kiểm tra giá và tình trạng ưu đãi ở các cửa hàng.</p>
+        <div class="scan-stat-line"><b id="scan-count">0/6 cửa hàng</b><span id="scan-percent">0%</span></div>
+        <div class="scan-track" aria-hidden="true"><span id="scan-progress" style="width:0%"></span></div>
+        <div id="scan-stores" class="scan-stores" aria-label="Tiến độ từng cửa hàng"></div>
+      </section>
+
+      <div id="grid" class="grid" aria-live="polite"></div>
+      <div id="page-loading" class="page-loading" hidden role="status" aria-live="polite">
+        <span class="page-loading-spinner" aria-hidden="true"></span>
+        <span>Đang tải trang sản phẩm từ danh sách đã lưu…</span>
+      </div>
+      <nav id="pagination" class="pagination" aria-label="Phân trang sản phẩm"></nav>
+
+    </div>
+
+  </div>
+
+</main>
+
+<section class="wrap info">
+
+  <article>
+    <b>01 / TÌM KIẾM</b>
+    <h3>Lọc theo nhu cầu</h3>
+    <p>
+      Chọn game miễn phí, game và Assets
+      đang giảm giá hoặc bản chơi thử.
+    </p>
+  </article>
+
+  <article>
+    <b>02 / ĐỐI CHIẾU</b>
+    <h3>Xem giá và loại sản phẩm</h3>
+    <p>
+      Game Demo không phải bản đầy đủ;
+      game giảm giá không phải game tặng miễn phí.
+    </p>
+  </article>
+
+  <article>
+    <b>03 / TRUY CẬP</b>
+    <h3>Mở trang chính thức</h3>
+    <p>
+      Kiểm tra điều kiện và giá tại cửa hàng
+      trước khi nhận hoặc mua.
+    </p>
+  </article>
+
+</section>
+
+<footer class="footer">
+  <div class="wrap">
+
+    <div class="footer-inner">
+      <div>
+        <h2>Free Games &amp; Assets</h2>
+        <p>
+          Tổng hợp game miễn phí, game giảm giá,
+          game demo và Assets phát triển game.
+        </p>
+      </div>
+
+      <nav class="footer-links">
+        <a href="#catalog">Khám phá</a>
+        <a href="#mien-tru-trach-nhiem">Miễn trừ trách nhiệm</a>
+        <a href="https://www.facebook.com/__FG_PAGE_ID__" target="_blank" rel="noopener noreferrer">Facebook</a>
+        <a href="https://m.me/__FG_PAGE_ID__" target="_blank" rel="noopener noreferrer">Messenger</a>
+      </nav>
+    </div>
+
+    <details class="legal" id="mien-tru-trach-nhiem">
+      <summary class="legal-summary" id="legal-heading">
+        <span>MIỄN TRỪ TRÁCH NHIỆM &amp; THÔNG TIN PHÁP LÝ</span>
+        <span class="legal-more" aria-hidden="true">+</span>
+      </summary>
+      <div class="legal-content">
+      <p><strong>1. Bản chất dịch vụ và tính độc lập.</strong> FG&amp;UA là trang tổng hợp, giới thiệu và dẫn liên kết đến game, bản chơi thử, ưu đãi và tài nguyên phát triển game của bên thứ ba. FG&amp;UA không trực tiếp bán, cấp giấy phép, phân phối hoặc quản lý giao dịch của các sản phẩm được giới thiệu, trừ khi có thông báo riêng nêu rõ. Việc xuất hiện tên cửa hàng hoặc nhãn hiệu không đồng nghĩa với quan hệ hợp tác, tài trợ hay chứng thực chính thức.</p>
+      <p><strong>2. Độ chính xác và thời điểm thông tin.</strong> Tên sản phẩm, ảnh, giá gốc, giá giảm, mức giảm, mã khuyến mại, điều kiện, khu vực áp dụng và thời hạn ưu đãi được tổng hợp từ nguồn công khai và có thể thay đổi mà không báo trước. Thông tin có thể được cập nhật chậm, không đầy đủ hoặc khác theo tài khoản, khu vực, tiền tệ, thuế và thời điểm. Giá, điều kiện và khả năng nhận hoặc mua được xác định theo thông tin tại cửa hàng cung cấp ở thời điểm thực hiện giao dịch. FG&amp;UA không cam kết mọi ưu đãi đều còn hiệu lực hay áp dụng cho mọi người dùng.</p>
+      <p><strong>3. Liên kết và giao dịch với bên thứ ba.</strong> Khi mở liên kết ngoài, người dùng rời FG&amp;UA và sử dụng dịch vụ theo điều khoản, chính sách quyền riêng tư, thanh toán, hoàn tiền và hỗ trợ của bên thứ ba. FG&amp;UA không kiểm soát, bảo đảm tính liên tục, chất lượng, tính hợp pháp của mọi nội dung bên ngoài hoặc kết quả của từng giao dịch. Mọi khoản thanh toán và yêu cầu hoàn tiền cần được trao đổi trực tiếp với đơn vị bán hoặc nền tảng giao dịch tương ứng.</p>
+      <p><strong>4. Bản quyền, nhãn hiệu và giấy phép sử dụng.</strong> Tên thương mại, logo, ảnh bìa, hình ảnh minh họa và nội dung liên quan đến sản phẩm thuộc quyền của chủ sở hữu tương ứng. Việc dẫn nguồn, hiển thị thông tin hoặc liên kết không chuyển giao quyền sở hữu trí tuệ và không đồng nghĩa với việc cấp quyền sử dụng hay phân phối lại sản phẩm. Người dùng cần tuân thủ giấy phép của từng trò chơi, asset và nền tảng, đặc biệt đối với điều kiện sử dụng thương mại, phân phối lại và giới hạn số lượng chỗ ngồi/thiết bị.</p>
+      <p><strong>5. Trách nhiệm và giới hạn trách nhiệm.</strong> FG&amp;UA nỗ lực cung cấp thông tin hữu ích, nhưng không đưa ra bảo đảm tuyệt đối về tính chính xác, đầy đủ hoặc sẵn có của thông tin hay dịch vụ bên thứ ba. Trong phạm vi pháp luật cho phép, FG&amp;UA không chịu trách nhiệm đối với thiệt hại phát sinh chỉ từ việc người dùng dựa vào thông tin đã cũ hoặc tự nguyện thực hiện giao dịch trên nền tảng khác. Điều khoản này không nhằm loại trừ hoặc hạn chế những trách nhiệm mà pháp luật bắt buộc phải thực hiện hay các quyền hợp pháp của người tiêu dùng.</p>
+      <p><strong>6. Thông báo Messenger, dữ liệu và quyền riêng tư.</strong> Khi người dùng chủ động nhắn tin, yêu cầu theo dõi hoặc chọn cửa hàng, hệ thống có thể xử lý mã định danh cuộc trò chuyện, lựa chọn theo dõi, thời điểm tương tác và lịch sử gửi thông báo để thực hiện tính năng được yêu cầu. Người dùng có thể chọn dừng thông báo trong Messenger. FG&amp;UA không yêu cầu người dùng cung cấp mật khẩu đăng nhập cửa hàng hoặc thông tin thẻ thanh toán qua tin nhắn.</p>
+      <p><strong>7. Phản hồi, khiếu nại và yêu cầu chỉnh sửa.</strong> Để báo lỗi giá, thời hạn, liên kết, yêu cầu điều chỉnh thông tin hoặc phản ánh vấn đề về nội dung và quyền sở hữu trí tuệ, vui lòng liên hệ qua <a href="https://m.me/__FG_PAGE_ID__" target="_blank" rel="noopener noreferrer">Messenger của FG&amp;UA</a>. Đối với vấn đề mua hàng, hoàn tiền, tài khoản hoặc giấy phép sản phẩm, người dùng cần đồng thời liên hệ cửa hàng có liên quan.</p>
+      <p><strong>8. Minh bạch và tuân thủ pháp luật.</strong> Trang giới thiệu liên kết đến dịch vụ do các bên thứ ba vận hành; nghĩa vụ công bố thông tin, đăng ký hoặc thông báo website, bảo vệ dữ liệu cá nhân và quyền người tiêu dùng sẽ được thực hiện theo quy định áp dụng tương ứng với mô hình hoạt động thực tế. Nội dung miễn trừ không thay thế chính sách bảo mật, điều khoản sử dụng hoặc các thông tin bắt buộc phải công khai nếu pháp luật yêu cầu. Mọi khoản hoa hồng liên kết hoặc hợp tác thương mại, nếu có, cần được công bố minh bạch tại vị trí phù hợp.</p>
+      <p><strong>9. Phạm vi áp dụng.</strong> Nội dung này áp dụng cho thông tin giới thiệu và liên kết trên FG&amp;UA cùng các bài đăng hoặc tin nhắn liên quan. Trường hợp quy định pháp luật bắt buộc có nội dung khác, quy định pháp luật được ưu tiên áp dụng. FG&amp;UA có thể cập nhật nội dung miễn trừ này khi có thay đổi thực tế về dịch vụ hoặc quy định liên quan.</p>
+      </div>
+    </details>
+
+    <div class="foot-bottom">
+      <span>© FG&amp;UA</span>
+      <span class="footer-version">FG&amp;UA <strong>V__FG_VERSION__</strong></span>
+    </div>
+
+  </div>
+</footer>
+
+<script defer src="/app.js?v=17"></script>
+
+</body>
+</html>`;

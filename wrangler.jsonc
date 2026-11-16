@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "free-games-messenger",
+  "main": "src/index.js",
+  "keep_vars": true,
+  "compatibility_date": "2026-11-15",
+  "assets": {"directory": "./public/", "binding": "ASSETS", "run_worker_first": true},
+  "kv_namespaces": [
+    {"binding": "FG_CATALOG", "id": "REPLACE_WITH_EXISTING_FG_CATALOG_NAMESPACE_ID"},
+    {"binding": "FG_POSTS", "id": "REPLACE_WITH_EXISTING_FG_POSTS_NAMESPACE_ID"}
+  ],
+  "triggers": {"crons": [
+    "15 * * * *",
+    "0 * * * *",
+    "5 11 * * 1",
+    "5 12 * * 1"
+  ]},
+  "observability": {"enabled": true}
+}

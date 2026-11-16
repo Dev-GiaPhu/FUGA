@@ -1,0 +1,14 @@
+{
+  "name": "fgua-workers",
+  "private": true,
+  "version": "17.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "node --test tests/catalog.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.68.0"
+  }
+}

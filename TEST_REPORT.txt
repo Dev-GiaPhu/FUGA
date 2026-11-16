@@ -1,0 +1,6 @@
+FG&UA V17.0 - KIỂM THỬ CỤC BỘ
+
+6/6 bài kiểm thử Node.js đạt.
+Các bài thử: phân loại coupon/sale; 53 sản phẩm phân trang 20-20-13; không quét khi chuyển trang; lưu 6h; HTML chỉ có một bộ lọc ưu đãi; mô phỏng Facebook bài mỗi giờ và bản tin tuần.
+Kiểm tra cú pháp tất cả module JS và app.js: đạt.
+Chưa chạy thực tế với Cloudflare, API các cửa hàng, Facebook và Messenger của bạn; chưa thể xác nhận mọi chương trình sale được quét đầy đủ.

@@ -1,0 +1,306 @@
+/** FG&UA V17 — Module extracted from V16.2 with original functionality preserved. */
+import { CONFIG } from "./config.js";
+import { json, tidy, norm, sourceName, normalizedSource, timestamp, uniqueOffers } from "./utils.js";
+import { scanSteam, scanSteamFeaturedDeals, scanSteamPermanentFree, scanSteamFree } from "./sources/steam.js";
+import { scanGogSales, scanGogFree } from "./sources/gog.js";
+import { scanEpicSales, scanEpicFree } from "./sources/epic.js";
+import { scanItchCatalog, scanItchFreeGames, scanItchAssets } from "./sources/itch.js";
+import { scanUnitySales, scanUnityFree, scanUnityPublisherGiveaway } from "./sources/unity.js";
+import { scanFabAssets, scanFabPermanentFree } from "./sources/fab.js";
+import { gasOffers } from "./gas.js";
+
+export const CATALOG_PREFIX="catalog:v16:";
+
+export const STORE_FEED_TTL_MS=6*60*60*1000;
+
+export function catalogKV(env){
+  for(const binding of [env.FG_CATALOG,env.FG_POSTS]){
+    if(binding && typeof binding.get==="function" && typeof binding.put==="function") return binding;
+  }
+  return null;
+}
+
+export function snapshotKey(store){return CATALOG_PREFIX+store}
+
+export const recentSnapshots=new Map();
+
+export function snapshotCacheRequest(store){
+  const url=new URL("/api/_stored-catalog",CONFIG.SITE_URL);
+  url.searchParams.set("store",store);
+  return new Request(url.toString());
+}
+
+export async function readSnapshot(env,store){
+  const kv=catalogKV(env);
+  if(kv){
+    try{
+      const record=await kv.get(snapshotKey(store),"json");
+      if(record && Array.isArray(record.offers)){
+        recentSnapshots.set(store,record);
+        return record;
+      }
+    }catch(error){console.error("Catalog KV read:",store,tidy(error.message))}
+  }
+  const local=recentSnapshots.get(store);
+  if(local && Array.isArray(local.offers)) return local;
+  try{
+    const response=await caches.default.match(snapshotCacheRequest(store));
+    if(response?.ok){
+      const record=await response.json();
+      if(record && Array.isArray(record.offers)){
+        recentSnapshots.set(store,record);
+        return record;
+      }
+    }
+  }catch(error){console.warn("Catalog cache read:",store,tidy(error.message))}
+  return null;
+}
+
+export async function writeSnapshot(env,store,value){
+  recentSnapshots.set(store,value);
+  const kv=catalogKV(env);
+  if(kv){
+    try{
+      await kv.put(snapshotKey(store),JSON.stringify(value));
+      return "KV";
+    }catch(error){
+      console.error("Catalog KV write:",store,tidy(error.message));
+      // Keep the current scan on temporary cache if the KV is inaccessible.
+    }
+  }
+  try{
+    const response=new Response(JSON.stringify(value),{
+      headers:{"Content-Type":"application/json; charset=utf-8",
+        "Cache-Control":"public, max-age=21600"}
+    });
+    await caches.default.put(snapshotCacheRequest(store),response);
+    return "TEMPORARY_CACHE";
+  }catch(error){
+    console.error("Catalog temporary cache:",store,tidy(error.message));
+    return "MEMORY_ONLY";
+  }
+}
+
+export function storeFeeds(store,env){
+  const jobs=[];
+  const add=(kind,load)=>jobs.push({kind,load});
+  switch(store){
+    case "STEAM":
+      add("free-permanent",scanSteamPermanentFree);
+      add("free-giveaway",scanSteamFree);
+      add("sale",()=>scanSteam("SALE"));
+      add("sale-featured",scanSteamFeaturedDeals);
+      add("demo",()=>scanSteam("DEMO"));break;
+    case "EPIC":
+      add("free",scanEpicFree);add("sale",scanEpicSales);break;
+    case "GOG":
+      add("free",scanGogFree);add("sale",scanGogSales);break;
+    case "ITCH":
+      add("game-free",scanItchFreeGames);
+      add("game-sale",()=>scanItchCatalog("SALE"));
+      add("demo",()=>scanItchCatalog("DEMO"));
+      add("asset-free",()=>scanItchAssets("FREE"));
+      add("asset-sale",()=>scanItchAssets("SALE"));break;
+    case "UNITY":
+      add("asset-free",scanUnityFree);add("asset-sale",scanUnitySales);
+      add("publisher-giveaway",scanUnityPublisherGiveaway);break;
+    case "FAB":
+      add("asset-free",()=>scanFabAssets("FREE"));
+      add("asset-permanent-free",scanFabPermanentFree);
+      add("asset-sale",()=>scanFabAssets("SALE"));break;
+  }
+  // The user's existing GAS API does not support source=FAB. Never call it that way.
+  if(env.GAS_URL && store!=="FAB") add("nguồn tổng hợp", async()=>{
+    const response=await gasOffers(env,store,800);
+    return uniqueOffers(response.offers).filter(x=>normalizedSource(x.source)===store);
+  });
+  return jobs;
+}
+
+export async function refreshStore(env,store,{force=false}={}){
+  if(!CONFIG.SOURCES.includes(store))throw new Error("Nguồn không hợp lệ");
+  const old=await readSnapshot(env,store);
+  const age=old?.checkedAt?Date.now()-timestamp(old.checkedAt):Infinity;
+  if(!force&&age<STORE_FEED_TTL_MS)return {...old,skipped:"recent"};
+  const jobs=storeFeeds(store,env),results=await Promise.allSettled(jobs.map(j=>j.load()));
+  const feeds={...old?.feeds};const errors=[];let changed=false;
+  for(let i=0;i<jobs.length;i++){
+    const job=jobs[i],result=results[i];
+    if(result.status==="fulfilled"){
+      const items=Array.isArray(result.value)?result.value:(result.value?.offers||[]);
+      if(!Array.isArray(items)){
+        errors.push({source:store,feed:job.kind,message:"Định dạng dữ liệu không phù hợp"});
+        continue;
+      }
+      const current=uniqueOffers(items);
+      const previous=feeds[job.kind]?.offers||[];
+      if(!current.length && previous.length &&
+        (Date.now()-timestamp(feeds[job.kind]?.checkedAt))<12*3600000){
+        errors.push({source:store,feed:job.kind,message:"Lần cập nhật này chưa có kết quả; đang giữ dữ liệu cũ còn hiệu lực"});
+      }else{
+        feeds[job.kind]={offers:current,checkedAt:new Date().toISOString()};
+        changed=true;
+      }
+    }else{
+      errors.push({source:store,feed:job.kind,message:tidy(result.reason?.message||result.reason,155)});
+    }
+  }
+  // Keep last verified feed if upstream is blocked. Never replace a good snapshot with empty errors.
+  const collected=Object.values(feeds).flatMap(feed=>feed?.offers||[]);
+  const offers=uniqueOffers(collected).filter(x=>normalizedSource(x.source)===store);
+  const record={source:store,offers,feeds,errors,updatedAt:new Date().toISOString(),
+    checkedAt:new Date().toISOString(),lastSuccessAt:changed?new Date().toISOString():old?.lastSuccessAt||"",
+    state:errors.length?(changed?"partial":"stale"):"ok"};
+  if(!changed&&!old){record.state="unavailable"}
+  const storage=await writeSnapshot(env,store,record);
+  record.storage=storage;
+  return record;
+}
+
+export async function catalogStatus(env){
+  const snapshots=await Promise.all(CONFIG.SOURCES.map(store=>readSnapshot(env,store)));
+  const sources=CONFIG.SOURCES.map((store,i)=>({
+    source:store,ready:!!snapshots[i],count:snapshots[i]?.offers?.length||0,
+    state:snapshots[i]?.state||"pending",updatedAt:snapshots[i]?.lastSuccessAt||"",
+    deals:Object.fromEntries(["FREE","SALE100","SALE","COUPON","DEMO"].map(deal=>[
+      deal,(snapshots[i]?.offers||[]).filter(item=>item.dealType===deal).length])),
+    feedCounts:Object.fromEntries(Object.entries(snapshots[i]?.feeds||{}).map(([name,feed])=>[
+      name,feed?.offers?.length||0]))
+  }));
+  return {ok:true,version:CONFIG.VERSION,sources,readyStores:sources.filter(x=>x.ready).length,
+    storage:{catalog:catalogKV(env)?"KV":"TEMPORARY_CACHE",
+      persistent:!!catalogKV(env),
+      facebookHistory:env.FG_POSTS&&typeof env.FG_POSTS.put==="function"?"KV":"MISSING",
+      requiredBindings:["FG_CATALOG","FG_POSTS"],
+      help:"Workers & Pages > free-games-messenger > Settings > Bindings: kết nối KV FG_CATALOG và FG_POSTS."}};
+}
+
+export async function getCatalog(env,{category="ALL",source="ALL",limit=900,ctx}={}){
+  category=String(category).toUpperCase();source=String(source).toUpperCase();
+  const selectedStores=source==="ALL"?CONFIG.SOURCES:[source];
+  const snapshots=await Promise.all(selectedStores.map(store=>readSnapshot(env,store)));
+  const entries=[];const errors=[];const status=[];const dates=[];
+  for(let i=0;i<selectedStores.length;i++){
+    const store=selectedStores[i],snapshot=snapshots[i];
+    if(!snapshot){status.push({source:store,feed:"danh mục",ok:false,count:0,state:"pending"});continue;}
+    entries.push(...snapshot.offers);
+    errors.push(...(snapshot.errors||[]));
+    dates.push(timestamp(snapshot.lastSuccessAt));
+    status.push({source:store,feed:"danh mục",ok:snapshot.state==="ok",count:snapshot.offers.length,state:snapshot.state});
+  }
+  let offers=uniqueOffers(entries).filter(item=>
+    (source==="ALL"||normalizedSource(item.source)===source) &&
+    (category==="ALL" ||
+      (category==="ASSET"&&item.category==="ASSET") ||
+      (category==="FREE"&&item.dealType==="FREE") ||
+      (category==="SALE100"&&item.dealType==="SALE100") ||
+      (category==="SALE"&&item.dealType==="SALE") ||
+      (category==="COUPON"&&item.dealType==="COUPON") ||
+      (category==="DEMO"&&item.dealType==="DEMO")));
+  if(source==="ALL"){
+    const buckets=new Map(CONFIG.SOURCES.map(x=>[x,[]]));
+    for(const item of offers)buckets.get(normalizedSource(item.source))?.push(item);
+    const balanced=[];let more=true;
+    while(more){more=false;for(const store of CONFIG.SOURCES){
+      const item=buckets.get(store)?.shift();if(item){balanced.push(item);more=true}
+    }}offers=balanced;
+  }
+  return {offers:offers.slice(0,Math.max(1,Math.min(1500,limit))),
+    updatedAt:dates.filter(Boolean).length?new Date(Math.max(...dates.filter(Boolean))).toISOString():"",
+    errors,status,cached:true,readyStores:snapshots.filter(Boolean).length,
+    pendingSources:selectedStores.filter((_,i)=>!snapshots[i])};
+}
+
+
+/**
+ * Read-only catalog endpoint. One page = at most 20 product cards, not 20 raw offers.
+ * Filtering and sorting happen across all saved records before pagination.
+ * No storefront HTTP requests are made here.
+ */
+export async function getCatalogPage(env, options = {}) {
+  const pageSize = Math.max(1, Math.min(20, Number(options.pageSize) || 20));
+  const page = Math.max(1, Math.min(100000, Number(options.page) || 1));
+  const category = String(options.category || 'ALL').toUpperCase();
+  const source = String(options.source || 'ALL').toUpperCase();
+  const productType = String(options.productType || 'ALL').toUpperCase();
+  const search = norm(String(options.search || '').slice(0, 120));
+  const sort = String(options.sort || 'latest');
+  const highOnly = options.highOnly === true;
+  const endingOnly = options.endingOnly === true;
+  const snapshots = await Promise.all(CONFIG.SOURCES.map(store => readSnapshot(env, store)));
+  const records = uniqueOffers(snapshots.flatMap(snapshot => snapshot?.offers || []));
+  const today = Date.now();
+  function qualifies(item, ignoreSource = false) {
+    if (!ignoreSource && source !== 'ALL' && normalizedSource(item.source) !== source) return false;
+    const asset = item.asset === true || item.category === 'ASSET' ||
+      item.source === 'UNITY' || item.source === 'FAB';
+    if (productType === 'ASSET' && !asset) return false;
+    if (productType === 'GAME' && asset) return false;
+    const deal = item.dealType || '';
+    if (category === 'ASSET' && !asset) return false;
+    if (category === 'FREE' && deal !== 'FREE') return false;
+    if (category === 'SALE100' && deal !== 'SALE100') return false;
+    if (category === 'SALE' && deal !== 'SALE') return false;
+    if (category === 'COUPON' && deal !== 'COUPON') return false;
+    if (category === 'DEMO' && deal !== 'DEMO') return false;
+    if (highOnly && item.confidence !== 'HIGH') return false;
+    if (endingOnly && (!timestamp(item.endsAt) || timestamp(item.endsAt) <= today ||
+      timestamp(item.endsAt) - today > 48 * 3600000)) return false;
+    if (search && !norm(item.title + ' ' + sourceName(item.source)).includes(search)) return false;
+    return true;
+  }
+  function group(items) {
+    const map = new Map();
+    for (const item of items) {
+      const key = (item.asset === true || item.category === 'ASSET' ? 'ASSET' : 'GAME') + '|' +
+        item.dealType + '|' + norm(item.title);
+      let product = map.get(key);
+      if (!product) {
+        product = { ...item, stores: [] };
+        map.set(key, product);
+      }
+      if (!product.stores.some(other => normalizedSource(other.source) === normalizedSource(item.source))) {
+        product.stores.push(item);
+      }
+      if (!product.image && item.image) product.image = item.image;
+    }
+    return [...map.values()];
+  }
+  const faceted = group(records.filter(item => qualifies(item, true)));
+  const sourceCounts = Object.fromEntries(
+    [['ALL', faceted.length], ...CONFIG.SOURCES.map(shop => [shop,
+      faceted.filter(product => product.stores.some(item => normalizedSource(item.source) === shop)).length])]
+  );
+  const matching = group(records.filter(item => qualifies(item)));
+  const earliest = product => Math.min(...product.stores.map(item => timestamp(item.endsAt) || Infinity));
+  const discount = product => Math.max(...product.stores.map(item => Number(item.discount) || 0));
+  const newest = product => Math.max(...product.stores.map(item =>
+    timestamp(item.firstSeen) || timestamp(item.checkedAt) || 0));
+  if (sort === 'discount') matching.sort((a,b) => discount(b)-discount(a) || a.title.localeCompare(b.title,'vi'));
+  else if (sort === 'ending') matching.sort((a,b) => earliest(a)-earliest(b));
+  else if (sort === 'name') matching.sort((a,b) => a.title.localeCompare(b.title,'vi'));
+  else matching.sort((a,b) => newest(b)-newest(a) || a.title.localeCompare(b.title,'vi'));
+  const total = matching.length;
+  const pages = Math.ceil(total / pageSize);
+  const current = Math.min(page, Math.max(1, pages));
+  const selected = matching.slice((current-1) * pageSize, current * pageSize);
+  const summaryGroups = group(records);
+  const summary = {
+    free: summaryGroups.filter(p => p.dealType === 'FREE' && p.category !== 'ASSET').length,
+    sale: summaryGroups.filter(p => ['SALE', 'SALE100'].includes(p.dealType)).length,
+    demo: summaryGroups.filter(p => p.dealType === 'DEMO').length,
+    asset: summaryGroups.filter(p => p.asset === true || p.category === 'ASSET').length
+  };
+  const validUpdated = snapshots.map(s => timestamp(s?.lastSuccessAt)).filter(Boolean);
+  return {
+    ok: true, page: current, pageSize, total, pages,
+    offers: selected.flatMap(p => p.stores),
+    sourceCounts, summary,
+    cached: true,
+    readyStores: snapshots.filter(Boolean).length,
+    updatedAt: validUpdated.length ? new Date(Math.max(...validUpdated)).toISOString() : '',
+    warnings: snapshots.flatMap((s,i) => (s?.errors || []).map(x => ({...x,source:x.source||CONFIG.SOURCES[i]}))),
+    sourcesStatus: CONFIG.SOURCES.map((shop,i) => ({source:shop, state:snapshots[i]?.state||'pending',
+      count:snapshots[i]?.offers?.length||0, checkedAt:snapshots[i]?.checkedAt||''}))
+  };
+}

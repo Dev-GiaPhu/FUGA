@@ -1,0 +1,220 @@
+# FG&UA V17.0 — Hướng dẫn cài đặt và nâng cấp
+
+> Dựa trên Worker V16.2 do người dùng cung cấp. Đây là bản **đa file dùng Wrangler**. Không dán từng file vào ô chỉnh sửa một file của Cloudflare Dashboard: phải triển khai cả thư mục qua Wrangler.
+>
+> **Trước khi triển khai:** mã đã qua `node --check` và bài kiểm thử mô phỏng; **chưa xác minh trực tiếp** việc quét từng cửa hàng, Facebook Page hoặc Messenger trên tài khoản của bạn. Không thay đổi KV hiện có, không xóa lịch sử bài Facebook.
+
+## 1. Có gì trong bản này
+
+- Mỗi nguồn Steam, Epic, GOG, itch.io, Unity Asset Store, Fab có file quét riêng; giữ nguyên các chức năng được tách từ V16.2, bao gồm Publisher Giveaway và coupon Unity.
+- Danh mục được lưu bằng namespace KV `FG_CATALOG` **giữ tiền tố `catalog:v16:`** để đọc được các bản lưu đã có.
+- Trang `/api/catalog-page` tìm kiếm/lọc/sắp xếp trên **toàn bộ danh mục lưu**, chỉ trả **20 nhóm sản phẩm**/trang. Trang 2/3 không quét nguồn.
+- Nút cập nhật chuyển lên thanh trạng thái đầu trang. Quét thủ công cần secret mới `ADMIN_REFRESH_KEY`; khi quét mới hiển thị màn hình loading. Chuyển trang chỉ hiển thị trạng thái tải ngay trong danh mục.
+- Không có bộ lọc Loại ưu đãi lặp lại ở sidebar; các mục Free, Sale 100%, Sale 1–99%, Demos, Assets và Coupon nằm trong thanh ngang. Sidebar giữ Nền tảng, Loại sản phẩm, Điều kiện bổ sung.
+- Ba banner Base64 từ file đã tải lên đã được giải mã thành ảnh PNG riêng trong `public/banner/` và sử dụng như ảnh tĩnh, nên không cần dán lại Base64.
+- Cron Facebook mỗi giờ chạy **riêng** với Cron cập nhật mỗi cửa hàng một lần sau 6 giờ. Hai bài tuần vào Chủ nhật lúc 18:05 (Assets) và 19:05 (Games), múi giờ Việt Nam.
+- Giữ Messenger và các endpoint cũ; thêm tương thích `/internal/page-weekly` cho Google Apps Script cũ.
+- Các file gốc được lưu trong `backup/` để đối chiếu; `Google Apps Script` gốc **không phải thay** nếu đang chạy ổn định.
+
+## 2. Cấu trúc file
+
+```text
+FGUA-V17/
+├─ src/
+│  ├─ index.js              ← Router, các endpoint và 4 Cron
+│  ├─ config.js             ← Cấu hình, tên nguồn, danh mục
+│  ├─ utils.js              ← Chuẩn hóa sản phẩm, giá, nguồn
+│  ├─ images.js             ← Ảnh/metadata/chi tiết
+│  ├─ catalog.js            ← FG_CATALOG, cập nhật 6 giờ, phân trang
+│  ├─ gas.js                ← Kết nối Apps Script và đăng ký Messenger
+│  ├─ facebook.js           ← Đăng mỗi giờ, bài tổng hợp tuần, chống trùng
+│  ├─ messenger.js          ← Menu, webhook, tin nhắn sản phẩm
+│  ├─ security.js           ← Chữ ký Messenger và bảo vệ nội bộ
+│  ├─ sources/
+│  │  ├─ steam.js
+│  │  ├─ epic.js
+│  │  ├─ gog.js
+│  │  ├─ itch.js
+│  │  ├─ unity.js
+│  │  └─ fab.js
+│  └─ website/
+│     ├─ render.js          ← Kết hợp HTML với cấu hình
+│     └─ template.js        ← HTML website, chỉnh bố cục tại đây
+├─ public/
+│  ├─ app.css               ← Giao diện sáng/tối, loading, phân trang
+│  ├─ app.js                ← Bộ lọc, tìm kiếm, pagination, nút cập nhật
+│  └─ banner/
+│     ├─ 1.png
+│     ├─ 2.png
+│     └─ 3.png
+├─ tests/
+│  └─ catalog.test.mjs      ← Test 20 card, lọc, cache, Facebook giả lập
+├─ backup/
+│  ├─ worker_v16_2_original.js
+│  └─ Google_Apps_Script_unchanged.gs
+├─ wrangler.jsonc           ← Cấu hình Worker, KV, assets và Cron
+├─ package.json
+├─ dev.vars.example
+├─ .gitignore
+└─ README_VI.md
+```
+
+## 3. Sao lưu trước khi triển khai
+
+1. Trong **Cloudflare Dashboard → Workers & Pages → free-games-messenger**, lưu lại bản Worker đang hoạt động và lịch sử deployments.
+2. Trong **Storage & databases → KV**, ghi lại ID của **hai namespace đang sử dụng**: `FG_CATALOG`, `FG_POSTS`. **KHÔNG tạo `FG_POSTS` mới** nếu đã có dữ liệu đăng Facebook, nếu không chương trình sẽ không còn nhìn thấy lịch sử cũ.
+3. Ghi lại tên các Secrets hiện có. **Không gửi mã bí mật của bạn vào tin nhắn công khai.**
+4. Giữ bản sao của Google Sheet và Google Apps Script; bản nâng cấp này không yêu cầu đổi Apps Script.
+
+## 4. Chuẩn bị máy tính
+
+1. Cài **Node.js (bản LTS)** từ https://nodejs.org/. Trên macOS có thể dùng Terminal; Windows dùng PowerShell.
+2. Giải nén file ZIP thành thư mục `FGUA-V17`.
+3. Mở terminal ngay tại thư mục chứa `package.json`. Ví dụ:
+
+```bash
+cd /duong/dan/toi/FGUA-V17
+node --version
+npm --version
+npm install
+```
+
+4. Chạy kiểm tra mã:
+
+```bash
+npm run check
+```
+
+## 5. Liên kết KV **đã có** vào Wrangler
+
+Trong Cloudflare Dashboard, vào **Storage & databases → KV**. Mở namespace FG_CATALOG, sao chép **Namespace ID**; làm tương tự với FG_POSTS. Sau đó mở `wrangler.jsonc` và sửa đúng hai giá trị `id`:
+
+```jsonc
+"kv_namespaces": [
+  {"binding":"FG_CATALOG","id":"ID_THAT_CUA_NAMESPACE_CATALOG"},
+  {"binding":"FG_POSTS","id":"ID_THAT_CUA_NAMESPACE_POSTS"}
+]
+```
+
+- `binding` là tên biến code sử dụng; phải viết **đúng hoa/thường**.
+- `id` là ID namespace do Cloudflare cấp; **không dùng chữ `FG_CATALOG` làm ID**.
+- Giữ nguyên tên Worker: `free-games-messenger`. Nếu đổi tên, bạn có thể tạo một Worker khác và Messenger sẽ vẫn trỏ về tên cũ.
+- Mã giữ tiền tố dữ liệu `catalog:v16:` và `posted:v16:` để **không đổi tên bản ghi cũ**.
+
+## 6. Đăng nhập Cloudflare và triển khai thử
+
+```bash
+npx wrangler login
+npx wrangler whoami
+npx wrangler dev
+```
+
+Địa chỉ thử trên máy thường là `http://127.0.0.1:8787/`. Lưu ý KV ở chế độ dev thường là dữ liệu **cục bộ**, chưa phải danh mục KV thật. Muốn kiểm tra bản lưu hiện tại, dùng bản Worker sau triển khai và endpoint `/health`.
+
+## 7. Cấu hình Secrets
+
+Nếu triển khai **cùng Worker hiện tại**, Secrets có thể vẫn còn. Kiểm tra chúng trong Dashboard trước khi nhập lại. Khi thiếu hoặc cần thay, dùng:
+
+```bash
+npx wrangler secret put VERIFY_TOKEN
+npx wrangler secret put APP_SECRET
+npx wrangler secret put PAGE_ACCESS_TOKEN
+npx wrangler secret put GAS_URL
+npx wrangler secret put BRIDGE_SECRET
+npx wrangler secret put ADMIN_PSID
+npx wrangler secret put ENABLE_PAGE_POSTS
+npx wrangler secret put ADMIN_REFRESH_KEY
+```
+
+Lệnh sẽ yêu cầu nhập giá trị. Đặt `ENABLE_PAGE_POSTS` bằng chữ thường `true`. `ADMIN_REFRESH_KEY` là **mật khẩu mới, riêng biệt** để sử dụng nút Cập nhật nguồn (không dùng `BRIDGE_SECRET` hoặc token Facebook làm mã cập nhật).
+
+Nếu dùng Dashboard: **Worker → Settings → Variables and Secrets → Add**, nhập đúng tên biến; giữ bí mật như **Secret**. Bạn không phải công khai các giá trị trong code.
+
+## 8. Triển khai vào Worker hiện tại
+
+Từ thư mục dự án:
+
+```bash
+npm run deploy
+```
+
+Wrangler sẽ đóng gói các module JS, tải `app.js`, `app.css`, **ba banner PNG**, liên kết KV và cài đặt bốn lịch Cron trong `wrangler.jsonc`. Bạn không cần tự tạo thêm Worker.
+
+**Cảnh báo:** Triển khai cùng tên có thể cập nhật toàn bộ cấu hình Cron của Worker. Vì thế phải kiểm tra các Cron sau deploy; lịch cũ `*/10 * * * *` được thay bằng bốn lịch mới.
+
+## 9. Bốn lịch chạy tự động
+
+Cloudflare dùng **UTC**, hệ thống nội dung hiển thị giờ Việt Nam UTC+7.
+
+| Cron | Công dụng |
+|---|---|
+| `15 * * * *` | Mỗi giờ làm mới **một** cửa hàng; sáu cửa hàng quay vòng, **mỗi cửa hàng 6 giờ/lượt** |
+| `0 * * * *` | Đăng Facebook mỗi giờ, chọn tối đa 1 sản phẩm đã lưu chưa từng đăng |
+| `5 11 * * 1` | Chủ nhật **18:05 VN**: bài tổng hợp Asset Sale |
+| `5 12 * * 1` | Chủ nhật **19:05 VN**: bài tổng hợp Game Sale |
+
+Cách này tách chức năng: quét cửa hàng **không chạy trước** bài đăng Facebook. Khi một nguồn lỗi/403, dữ liệu cũ đã xác minh vẫn được giữ trong KV.
+
+## 10. Các bước kiểm tra sau triển khai
+
+1. Mở `https://free-games-messenger.robloxphu113.workers.dev/health`.
+2. Kết quả cần có `catalogStorage: "KV"`, `facebookStorage: "KV"`. Đồng thời `facebookPostsEnabled: true` và `facebookTokenConfigured: true` nếu bạn muốn tự động đăng bài.
+3. Mở `https://free-games-messenger.robloxphu113.workers.dev/api/catalog-status`. Mỗi nguồn có `state`, `count`, `feedCounts` (nếu đã có bản ghi).
+4. Mở `https://free-games-messenger.robloxphu113.workers.dev/api/catalog-page?page=1`. Đối tượng JSON có `offers`, `page`, `total`, `pages` và `sourceCounts`.
+5. Mở trang web; kiểm tra nút **CẬP NHẬT NGUỒN** ở phía trên, bộ lọc bên trái không lặp Loại ưu đãi, phân trang tối đa 20 card.
+6. Bấm nút **CẬP NHẬT NGUỒN**, nhập **ADMIN_REFRESH_KEY** đã đặt. Lượt cập nhật chủ động hiển thị màn hình loading, tình trạng từng cửa hàng.
+7. Kiểm tra chuyển trang 2–3: chỉ tải từ endpoint `/api/catalog-page`, **không gọi API cửa hàng**; trong lúc tải chỉ hiện loading nhỏ trong danh mục.
+8. Kiểm tra `https://free-games-messenger.robloxphu113.workers.dev/banner/1.png`, `.../app.css`, `.../app.js` trả về 200.
+9. Kiểm tra Messenger bằng cách gửi `MENU`, `FREE`, `SALE100`, `COUPON`, `ASSET`; quản trị viên có thể gửi `CÀI MENU` để cài menu cố định.
+10. Kiểm tra Facebook trong Cloudflare → Worker → Logs: `Hourly Facebook` mỗi giờ và `Weekly Facebook` vào Chủ nhật. Nếu không có sản phẩm hợp lệ hoặc Facebook trả lỗi, Worker **không tự tạo bài giả**.
+
+### Kiểm tra riêng lịch Facebook (quản trị)
+
+Endpoint `/api/facebook-status` **không công khai**. Dùng `BRIDGE_SECRET` ở terminal:
+
+```bash
+curl -H "Authorization: Bearer GIA_TRI_BRIDGE_SECRET_CUA_BAN" \
+  "https://free-games-messenger.robloxphu113.workers.dev/api/facebook-status"
+```
+
+Không đăng hoặc chụp hình lệnh có chứa secret của bạn.
+
+## 11. Tìm file để chỉnh sửa
+
+- **Màu sắc, Dark Mode, loading, card, responsive:** `public/app.css`.
+- **Thanh tab, bộ lọc, phân trang, cách gọi API:** `public/app.js`.
+- **Nội dung và thứ tự các khu vực HTML:** `src/website/template.js` (HTML nằm giữa cặp dấu backtick và dễ sửa).
+- **Cấu trúc sản phẩm, loại Free/Sale, giá gốc:** `src/utils.js`.
+- **Trang sản phẩm, giới hạn API của mỗi nền tảng:** `src/sources/[tên nền tảng].js`.
+- **Chu kỳ lưu và lấy 20 sản phẩm:** `src/catalog.js`.
+- **Nội dung, ưu tiên, lịch sử bài Facebook:** `src/facebook.js`.
+- **Thẻ và menu Messenger:** `src/messenger.js`.
+- **Lịch Cron, URL API, Secrets quyền hạn:** `src/index.js`, `wrangler.jsonc`.
+
+Mỗi lần sửa code, chạy `npm run check`, sau đó `npm run deploy`. Không phải copy tất cả các file thủ công vào một editor Worker.
+
+## 12. Lỗi thường gặp
+
+**KV trả `MISSING`:** kiểm tra Namespace ID và tên binding trong `wrangler.jsonc`, xác nhận triển khai đúng tài khoản/Worker.
+
+**Cập nhật nguồn báo `403` kèm `Cần mã quản trị`:** tạo/đặt secret `ADMIN_REFRESH_KEY` và nhập đúng khi bấm nút.
+
+**Steam/Epic HTTP 403:** cửa hàng từ chối yêu cầu tại thời điểm quét. Mã không thể cam kết vượt qua hạn chế của nhà cung cấp; sẽ giữ danh sách đã lưu, hiển thị lỗi nguồn. Không tự bịa giá hay ưu đãi.
+
+**Cửa hàng có ít Sale:** mã quét cũ còn giới hạn nguồn/endpoint và quy tắc chỉ giữ khuyến mãi có giá được xác minh. Bản refactor giữ các hàm đó; **chưa có kiểm chứng mọi sản phẩm đang sale từ cả sáu cửa hàng**.
+
+**Facebook không đăng đúng một bài mỗi giờ:** kiểm tra Secret `ENABLE_PAGE_POSTS=true`, `PAGE_ACCESS_TOKEN`, binding `FG_POSTS`, Cron, quyền Page và `/api/facebook-status`. Không có bài nếu không có ứng viên Sale/Free hợp lệ, tất cả đã đăng hoặc Facebook từ chối.
+
+**Chống trùng:** lịch sử KV và kiểm tra bài cũ giúp hạn chế trùng. KV không có giao dịch khóa nguyên tử, nên **không bảo đảm tuyệt đối** không trùng trong trường hợp hai tiến trình chạy cạnh tranh. Để bảo đảm chính xác một lần ở mọi trường hợp cần cơ chế giao dịch/khóa đồng thời (ví dụ Durable Objects hoặc D1), phải thiết lập thêm.
+
+**Danh mục trắng:** mở `/api/catalog-status` xem `readyStores` và từng nguồn. KV có nhưng chưa từng quét dữ liệu không có nghĩa KV chứa sản phẩm.
+
+## 13. Khôi phục bản trước nếu có vấn đề
+
+Sử dụng bản code V16.2 ở thư mục `backup/`, hoặc chọn deployment đã lưu trước trong Cloudflare Dashboard. Không xóa namespace `FG_CATALOG`/`FG_POSTS` khi quay lại bản cũ; như vậy lịch sử bài đăng vẫn được giữ.
+
+---
+
+**Giới hạn kiểm thử đã thực hiện:** kiểm tra cú pháp Node.js, kiểm thử tự động 20 card, tìm kiếm theo loại, KV dùng lại, giữ chu kỳ 6h trên bản lưu, đăng ưu tiên Sale 100% và không tạo bài thứ hai trong cùng một giờ qua dữ liệu giả lập. Chưa thử trực tiếp các API cửa hàng, giao diện trên nhiều trình duyệt, Messenger Page hoặc Facebook Page thật trên tài khoản của bạn.
+
+> **Bổ sung sau khi đối chiếu tài liệu Cloudflare 2026:** Cron Cloudflare dùng Chủ nhật = `1`, không dùng `0`. Bản hướng dẫn này đã sửa đồng bộ `wrangler.jsonc` và `src/index.js`; `keep_vars: true` giữ biến thường do Dashboard thiết lập khi triển khai. Xem thêm `CAI_DAT_TUNG_BUOC.md`.

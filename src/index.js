@@ -1,0 +1,506 @@
+/** FG&UA V17 — Module extracted from V16.2 with original functionality preserved. */
+import { CONFIG } from "./config.js";
+import { heroBannerResponse, imageProxy, productPoster, detailsEndpoint, coverEndpoint } from "./images.js";
+import { json, tidy, timestamp } from "./utils.js";
+import { catalogKV, readSnapshot, writeSnapshot, refreshStore, catalogStatus, getCatalog, getCatalogPage } from "./catalog.js";
+import { messengerWebhook } from "./messenger.js";
+import { publishOffer, localCalendarParts, publishNextFreeHourly, publishWeeklyAutomatic, pagePostStatus, weeklyDigest, markExpired, sendNotifications } from "./facebook.js";
+import { verifyMessenger, internalAuth } from "./security.js";
+import { siteHTML } from "./website/render.js";
+
+export default {
+  async scheduled(controller, env, ctx) {
+    const cron = controller.cron;
+    const planned = new Date(controller.scheduledTime || Date.now());
+    if (cron === '15 * * * *') {
+      // A DIFFERENT store each hour. Every single store is refreshed at most once per 6 hours.
+      const store = CONFIG.SOURCES[planned.getUTCHours() % CONFIG.SOURCES.length];
+      try {
+        const result = await refreshStore(env, store, {force:false});
+        console.log('6h catalog refresh:', store, result.state, result.offers?.length || 0);
+      } catch (error) { console.error('6h catalog error:',store,tidy(error.message)); }
+      return;
+    }
+    if (cron === '0 * * * *') {
+      // No store scan on the hourly Facebook publication path.
+      try {console.log('Hourly Facebook:',JSON.stringify(await publishNextFreeHourly(env,ctx)));}
+      catch(error){console.error('Hourly Facebook error:',tidy(error.message));}
+      return;
+    }
+    if (cron === '5 11 * * 1' || cron === '5 12 * * 1') {
+      try {console.log('Weekly Facebook:',JSON.stringify(await publishWeeklyAutomatic(env,
+        cron === '5 11 * * 1' ? 'asset' : 'games')));}
+      catch(error){console.error('Weekly Facebook error:',tidy(error.message));}
+    }
+  },
+
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    const path = url.pathname;
+
+    if (request.method === "GET" && /^\/banner\/[123]$/.test(path)) {
+      // Compatibility with old Messenger banner URLs.
+      return env.ASSETS.fetch(new URL(path + ".png", url.origin).href);
+    }
+
+    if (request.method === "GET" && (path === "/app.css" || path === "/app.js" ||
+        /^\/banner\/[123]\.png$/.test(path))) {
+      return env.ASSETS.fetch(request);
+    }
+
+    if (
+      path === "/health" &&
+      request.method === "GET"
+    ) {
+      return json({
+        ok: true,
+        version: CONFIG.VERSION,
+        catalogStorage: catalogKV(env)?"KV":"TEMPORARY_CACHE",
+        facebookStorage:env.FG_POSTS&&typeof env.FG_POSTS.put==="function"?"KV":"MISSING",
+        facebookPostsEnabled:env.ENABLE_PAGE_POSTS==="true",
+        facebookTokenConfigured:!!env.PAGE_ACCESS_TOKEN,
+        refreshKeyConfigured:!!env.ADMIN_REFRESH_KEY
+      });
+    }
+
+    if(path==="/api/catalog-status"&&request.method==="GET"){
+      return json(await catalogStatus(env));
+    }
+    if(path==="/api/facebook-status"&&request.method==="GET"){
+      if(!internalAuth(request,env.BRIDGE_SECRET))return json({ok:false,error:"Unauthorized"},401);
+      return json(await pagePostStatus(env));
+    }
+    if(path==="/api/refresh"&&request.method==="POST"){
+      const origin=request.headers.get("Origin");
+      if(!origin||origin!==url.origin)return json({ok:false,error:"Yêu cầu không hợp lệ"},403);
+      const refreshKey=request.headers.get('X-FG-Refresh-Key') || '';
+      if (!env.ADMIN_REFRESH_KEY || refreshKey !== env.ADMIN_REFRESH_KEY)
+        return json({ok:false,error:'Cần mã quản trị cập nhật nguồn'},403);
+      const source=String(url.searchParams.get("source")||"").toUpperCase();
+      if(!CONFIG.SOURCES.includes(source))return json({ok:false,error:"Nguồn không hợp lệ"},400);
+      try{
+        const last=await readSnapshot(env,source);
+        const cooldown=last?.manualRefreshAt && Date.now()-timestamp(last.manualRefreshAt)<2*60*1000;
+        const data=cooldown?{...last,skipped:"cooldown"}:await refreshStore(env,source,{force:true});
+        if(!cooldown){
+          const updated={...data,manualRefreshAt:new Date().toISOString()};
+          await writeSnapshot(env,source,updated);
+        }
+        return json({ok:true,source,skipped:data.skipped||"",state:data.state,
+          count:data.offers.length,updatedAt:data.lastSuccessAt,warnings:data.errors});
+      }catch(error){return json({ok:false,error:tidy(error.message)},503)}
+    }
+
+    if (path === "/api/catalog-page" && request.method === "GET") {
+      const category = (url.searchParams.get('category') || 'ALL').toUpperCase();
+      const source = (url.searchParams.get('source') || 'ALL').toUpperCase();
+      const productType = (url.searchParams.get('productType') || 'ALL').toUpperCase();
+      if (!CONFIG.CATEGORIES.includes(category) || !['ALL',...CONFIG.SOURCES].includes(source) ||
+          !['ALL','GAME','ASSET'].includes(productType)) return json({ok:false,error:'Bộ lọc không hợp lệ'},400);
+      try {
+        return json(await getCatalogPage(env, {
+          category, source, productType,
+          search:url.searchParams.get('q') || '',
+          sort:url.searchParams.get('sort') || 'latest',
+          page:Number(url.searchParams.get('page') || 1),
+          pageSize:20,
+          highOnly:url.searchParams.get('verified') === '1',
+          endingOnly:url.searchParams.get('ending') === '1'
+        }));
+      } catch (error) {
+        console.error('Page catalog:',error);
+        return json({ok:false,error:'Không thể đọc danh mục đã lưu'},503);
+      }
+    }
+
+    if (
+      path === "/api/offers" &&
+      request.method === "GET"
+    ) {
+      let category = String(
+        url.searchParams.get("category") ||
+        "ALL"
+      ).toUpperCase();
+
+      let source = String(
+        url.searchParams.get("source") ||
+        "ALL"
+      ).toUpperCase();
+
+      if (source === "GAMES") {
+        source = "ALL";
+
+        if (category === "ALL") {
+          category = "FREE";
+        }
+      }
+
+      if (
+        !CONFIG.CATEGORIES.includes(category) ||
+        ![
+          "ALL",
+          ...CONFIG.SOURCES
+        ].includes(source)
+      ) {
+        return json(
+          {
+            ok: false,
+            error: "Invalid filter"
+          },
+          400
+        );
+      }
+
+      const limit = Math.min(
+        900,
+        Math.max(
+          1,
+          Number(
+            url.searchParams.get("limit")
+          ) || 600
+        )
+      );
+
+      try {
+        const data = await getCatalog(
+          env,
+          {
+            category,
+            source,
+            limit,
+            ctx
+          }
+        );
+
+        return json({
+          ok: true,
+          offers: data.offers,
+          updatedAt: data.updatedAt,
+          readAt:
+            new Date().toISOString(),
+          warnings: data.errors,
+          sourcesStatus: data.status,
+          cached: data.cached,
+          pendingSources: data.pendingSources
+        });
+      } catch (error) {
+        console.error(
+          "Catalog:",
+          error
+        );
+
+        return json(
+          {
+            ok: false,
+            error:
+              "Catalog temporarily unavailable"
+          },
+          503
+        );
+      }
+    }
+
+    if (
+      path === "/api/image" &&
+      request.method === "GET"
+    ) {
+      return imageProxy(
+        request,
+        ctx
+      );
+    }
+
+    if (
+      path === "/api/poster" &&
+      request.method === "GET"
+    ) {
+      return productPoster(
+        request,
+        ctx
+      );
+    }
+
+    if (
+      path === "/api/details" &&
+      request.method === "GET"
+    ) {
+      return detailsEndpoint(
+        request,
+        ctx
+      );
+    }
+
+    if (
+      path === "/api/cover" &&
+      request.method === "GET"
+    ) {
+      return coverEndpoint(
+        request,
+        ctx
+      );
+    }
+
+    if (
+      path === "/" &&
+      request.method === "GET" &&
+      url.searchParams.has("hub.mode")
+    ) {
+      const valid =
+        env.VERIFY_TOKEN &&
+        url.searchParams.get("hub.mode") ===
+          "subscribe" &&
+        url.searchParams.get(
+          "hub.verify_token"
+        ) === env.VERIFY_TOKEN;
+
+      return valid
+        ? new Response(
+            url.searchParams.get(
+              "hub.challenge"
+            ) || ""
+          )
+        : new Response(
+            "Forbidden",
+            { status: 403 }
+          );
+    }
+
+    if (
+      path === "/" &&
+      request.method === "GET"
+    ) {
+      return new Response(
+        siteHTML(),
+        {
+          headers: {
+            "Content-Type":
+              "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options":
+              "nosniff",
+            "Content-Security-Policy":
+              "default-src 'none'; " +
+              "style-src 'self' 'unsafe-inline'; " +
+              "script-src 'self' 'unsafe-inline'; " +
+              "connect-src 'self'; " +
+              "img-src 'self' https: data:; " +
+              "base-uri 'none'; " +
+              "form-action 'none'; " +
+              "frame-ancestors 'none'"
+          }
+        }
+      );
+    }
+
+    if (path.startsWith("/internal/")) {
+      if (
+        request.method !== "POST" ||
+        !internalAuth(
+          request,
+          env.BRIDGE_SECRET
+        )
+      ) {
+        return json(
+          {
+            ok: false,
+            error: "Unauthorized"
+          },
+          401
+        );
+      }
+
+      let body;
+
+      try {
+        body = await request.json();
+      } catch {
+        return json(
+          {
+            ok: false,
+            error: "Invalid JSON"
+          },
+          400
+        );
+      }
+
+      if(path==="/internal/catalog-refresh"){
+        const source=String(body.source||"").toUpperCase();
+        if(!CONFIG.SOURCES.includes(source))return json({ok:false,error:"Invalid source"},400);
+        try{
+          const data=await refreshStore(env,source,{force:body.force===true});
+          return json({ok:true,source,state:data.state,count:data.offers.length,errors:data.errors});
+        }catch(error){return json({ok:false,error:tidy(error.message)},503)}
+      }
+
+      if (path === "/internal/notify") {
+        return sendNotifications(
+          body,
+          env
+        );
+      }
+
+      if (path === "/internal/page-post") {
+        if (body.manual !== true) {
+          return json({ok: true, posted: false, skipped: true, reason: "hourly-queue"});
+        }
+        return json(
+          await publishOffer(
+            body.offer,
+            env,
+            {
+              published: true
+            }
+          )
+        );
+      }
+
+      if (
+        path ===
+        "/internal/page-post-category"
+      ) {
+        if (body.manual !== true) {
+          return json({ok: true, posted: false, skipped: true, reason: "hourly-queue"});
+        }
+        const category = String(
+          body.category || ""
+        ).toUpperCase();
+
+        if (
+          !["SALE", "DEMO"].includes(category)
+        ) {
+          return json(
+            {
+              ok: false,
+              error: "Invalid category"
+            },
+            400
+          );
+        }
+
+        const data = await getCatalog(
+          env,
+          {
+            category,
+            source: "STEAM",
+            limit: 15
+          }
+        );
+
+        if (!data.offers.length) {
+          return json({
+            ok: true,
+            posted: false,
+            error: "No verified products"
+          });
+        }
+
+        return json(
+          await publishOffer(
+            data.offers[0],
+            env,
+            {
+              published: true
+            }
+          )
+        );
+      }
+
+      if (
+        path ===
+        "/internal/page-expired"
+      ) {
+        return markExpired(
+          body,
+          env
+        );
+      }
+
+      if (path === "/internal/page-weekly") {
+        // Old Google Apps Script compatibility. Automatic weekly jobs use Cron only;
+        // explicit admin requests can still use the historical weeklyDigest().
+        if (body.manual === true) return json(await weeklyDigest(body,env));
+        return json({ok:true,posted:false,skipped:true,reason:"scheduled-weekly-cron"});
+      }
+      if (path === "/internal/digest") {
+        return json(await publishWeeklyAutomatic(env,"games"));
+      }
+
+      return json(
+        {
+          ok: false,
+          error: "Not found"
+        },
+        404
+      );
+    }
+
+    if (
+      path !== "/" ||
+      request.method !== "POST"
+    ) {
+      return new Response(
+        "Not found",
+        {
+          status: 404
+        }
+      );
+    }
+
+    const raw =
+      await request.arrayBuffer();
+
+    const valid =
+      await verifyMessenger(
+        raw,
+        request.headers.get(
+          "X-Hub-Signature-256"
+        ),
+        env.APP_SECRET
+      );
+
+    if (!valid) {
+      return new Response(
+        "Invalid signature",
+        {
+          status: 403
+        }
+      );
+    }
+
+    let data;
+
+    try {
+      data = JSON.parse(
+        new TextDecoder().decode(raw)
+      );
+    } catch {
+      return new Response(
+        "Invalid JSON",
+        {
+          status: 400
+        }
+      );
+    }
+
+    if (data.object !== "page") {
+      return new Response(
+        "Unsupported",
+        {
+          status: 404
+        }
+      );
+    }
+
+    ctx.waitUntil(
+      messengerWebhook(
+        data,
+        env
+      )
+    );
+
+    return new Response(
+      "EVENT_RECEIVED"
+    );
+  }
+};
