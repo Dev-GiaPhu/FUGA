@@ -134,7 +134,7 @@ export async function enrichIncompletePromotions(items, previousOffers = []) {
   const pending=[];
   for(const item of result){
     if(!item||item.coupon||!validStoreURL(item.url,item.source))continue;
-    const free=/^(?:free|miễn phí|0(?:[.,]0+)?(?:\\s*(?:₫|đ|vnd))?)$/i.test(String(item.price||"").trim());
+    const free=/^(?:free|miễn phí|0(?:[.,]0+)?(?:\s*(?:₫|đ|vnd))?)$/i.test(String(item.price||"").trim());
     const explicit=item.dealType==="SALE100"||Number(item.discount)>=100;
     if(!free||!explicit||priceNumber(item.oldPrice)>0)continue;
     const historical=previous.get(item.source+"|"+item.url.split("?")[0]);
@@ -165,7 +165,7 @@ export async function enrichIncompletePromotions(items, previousOffers = []) {
     }
   }
   await Promise.all(Array.from({length:3},worker));
-  return {items:result,repaired,unverified:pending.length-repaired};
+  return {items:result,repaired,unverified:pending.filter(x=>!(priceNumber(x.oldPrice)>0)).length};
 }
 
 export async function refreshStore(env,store,{force=false}={}){
