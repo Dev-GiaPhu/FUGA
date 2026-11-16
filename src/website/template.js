@@ -41,11 +41,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
            alt="Logo FreeGames" decoding="async"
            loading="eager">
       <span class="brand-mark">FG.</span>
-      <span class="brand-name">
-        FREE<br>
-        GAMES
-        <small>GAME • ASSET • ƯU ĐÃI</small>
-      </span>
+      <span class="brand-name">Free<strong>Games</strong><small>GAME • ASSET • ƯU ĐÃI</small></span>
     </a>
 
     <nav class="navigation" aria-label="Danh mục ưu đãi">
