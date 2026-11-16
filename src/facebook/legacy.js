@@ -1,124 +1,175 @@
-/** One-time, conservative migration of this Page's existing FG&UA posts.
- * Only messages explicitly tagged with FG&UA/FG ASSETS or the previous domain.
- * Never creates Facebook posts, alters other Pages, or edits Messenger messages.
+/** Conservative repair of existing posts on our own FreeGames Facebook Page.
+ * No new posts, no deletions, no edits to other Pages or Messenger history.
+ * A photo post that Meta refuses to edit is logged for manual review.
  */
 import { CONFIG } from "../config.js";
 import { readSnapshot } from "../catalog.js";
-import { norm, tidy } from "../utils.js";
+import { norm, tidy, validStoreURL } from "../utils.js";
 import { graphPost } from "./publisher.js";
+import { meaningfulDescription, vietnameseProductDescription, vietnameseText } from "./descriptions.js";
 
-const MARK="facebook:legacy-v18-summary-order-v1:";
+export const LEGACY_PREFIX="facebook:legacy-vi-v19:";
+const OLD_DOMAIN=/https:\/\/free-games-messenger\.robloxphu113\.workers\.dev\/?/gi;
+const OWN_BRAND=/(?:#FGUA\b|FG\s*&\s*UA|FG\s*ASSETS|free-games-messenger\.robloxphu113\.workers\.dev|#FreeGames\b|FreeGames\s*[|—])/i;
+const NEXT_SECTION=/^(?:🏬|💰|🏷️|📉|🎟️|🎁|⏰|🔗|🌐|✨|🎮|🧩|#|https?:\/\/|━|Bản chơi thử miễn phí)/i;
 
-/**
- * Put the introduction immediately below the product title.
- * Reorder existing introductions (including ones appended after hashtags) instead of
- * duplicating them. Preserve prices, promotion codes, source and original links.
- */
-export function rewriteLegacyPost(message, offers=[]) {
-  const source=String(message||"");
-  const isOurs=/(?:#FGUA\b|FG\s*&\s*UA|FG\s*ASSETS|free-games-messenger\.robloxphu113\.workers\.dev)/i.test(source);
-  if(!isOurs)return null;
-  const canonical=source.replace(/https:\/\/free-games-messenger\.robloxphu113\.workers\.dev\/?/gi,CONFIG.SITE_URL);
+export function postTitle(message){
+  return String(message||"").match(/^\s*✨\s*([^\r\n]+)/m)?.[1]?.trim()||"";
+}
+export function postDescription(message){
+  const lines=String(message||"").split(/\r?\n/);
+  const at=lines.findIndex(s=>/^\s*📝\s*(?:GIỚI THIỆU|MÔ TẢ)(?:\s+SẢN PHẨM)?\s*$/i.test(s));
+  if(at<0)return "";
+  let i=at+1;
+  while(i<lines.length&&!lines[i].trim())i++;
+  const parts=[];
+  for(;i<lines.length&&lines[i].trim()&&!NEXT_SECTION.test(lines[i].trim());i++)parts.push(lines[i]);
+  return parts.join(" ").trim();
+}
+export function rewriteLegacyPost(message, offers=[], localized=""){
+  const original=String(message||"");
+  if(!OWN_BRAND.test(original))return null;
+  const canonical=original.replace(OLD_DOMAIN,CONFIG.SITE_URL)
+    .replace(/^✦ FG&UA \|/gm,"✦ FreeGames |")
+    .replace(/^FG ASSETS —/gm,"FREEGAMES —");
+  const title=postTitle(canonical);
+  if(!title)return canonical===original?null:canonical; // e.g. weekly roundup
+  const current=postDescription(canonical);
+  const match=offers.find(item=>norm(item.title)===norm(title));
+  const preferred=[localized,match?.description,current].find(value=>vietnameseText(value))||"";
+  // Do not replace an inaccurate synopsis with an invented storefront template.
+  if(!preferred)return canonical===original?null:canonical;
   const lines=canonical.split(/\r?\n/);
-  const titleAt=lines.findIndex(line=>/^\s*✨\s*\S/.test(line));
-  // Weekly round-ups or other posts without a named single product are left intact.
-  if(titleAt<0)return canonical===source?null:canonical;
-  const title=lines[titleAt].replace(/^\s*✨\s*/,"").trim();
   const summaryAt=lines.findIndex(line=>/^\s*📝\s*(?:GIỚI THIỆU|MÔ TẢ)(?:\s+SẢN PHẨM)?\s*$/i.test(line));
-  let description="";
-  let remaining=lines;
   if(summaryAt>=0){
     let end=summaryAt+1;
     while(end<lines.length&&!lines[end].trim())end++;
-    const bodyAt=end;
-    const nextSection=/^(?:🏬|💰|🏷️|📉|🎟️|🎁|⏰|🔗|🌐|✨|🎮|🧩|#|https?:\/\/|━|Bản chơi thử miễn phí)/i;
-    while(end<lines.length&&lines[end].trim()&&!nextSection.test(lines[end].trim()))end++;
-    description=lines.slice(bodyAt,end).join(" ").trim();
-    remaining=[...lines.slice(0,summaryAt),...lines.slice(end)];
+    while(end<lines.length&&lines[end].trim()&&!NEXT_SECTION.test(lines[end].trim()))end++;
+    lines.splice(summaryAt,end-summaryAt);
   }
-  if(!description){
-    const match=offers.find(item=>norm(item.title)===norm(title));
-    const shop=match?.source||canonical.match(/🏬\s*Nền tảng:\s*([^\n]+)/i)?.[1]?.trim()||"cửa hàng chính thức";
-    const asset=match?.asset||match?.category==="ASSET"||/🧩 ASSET/.test(canonical);
-    const type=asset?"tài nguyên phát triển game":/BẢN CHƠI THỬ/i.test(canonical)?"bản chơi thử":"trò chơi";
-    description=tidy(match?.description,390)||
-      title+" là "+type+" được giới thiệu trên "+shop+
-      ". Thông tin chi tiết về nội dung và điều kiện sử dụng có tại cửa hàng chính thức.";
-  }
-  const insertAt=remaining.findIndex(line=>/^\s*✨\s*\S/.test(line))+1;
-  while(insertAt<remaining.length&&!remaining[insertAt].trim())remaining.splice(insertAt,1);
-  remaining.splice(insertAt,0,"","📝 GIỚI THIỆU SẢN PHẨM",description,"");
-  const next=remaining.join("\n").replace(/\n{3,}/g,"\n\n").trimEnd();
-  return next===source?null:next;
+  const titleAt=lines.findIndex(line=>/^\s*✨\s*\S/.test(line));
+  let insertAt=titleAt+1;
+  while(insertAt<lines.length&&!lines[insertAt].trim())lines.splice(insertAt,1);
+  lines.splice(insertAt,0,"","📝 GIỚI THIỆU SẢN PHẨM",tidy(preferred,440),"");
+  const result=lines.join("\n").replace(/\n{3,}/g,"\n\n").trimEnd();
+  return result===original?null:result;
 }
-
-export async function migrateLegacyPagePosts(env,{maxEdits=5}={}) {
+function validProductLink(post){
+  const links=String(post||"").match(/https:\/\/[^\s<>]+/g)||[];
+  for(const raw of links){
+    const url=raw.replace(/[),.;]+$/,"");
+    for(const source of CONFIG.SOURCES)if(validStoreURL(url,source))return {source,url};
+  }
+  return null;
+}
+function relevantOffer(post,offers){
+  const title=postTitle(post);
+  if(!title)return null;
+  const link=validProductLink(post);
+  const matched=offers.find(item=>norm(item.title)===norm(title)&&
+    (!link||item.url.split("?")[0].replace(/\/$/,"")===link.url.split("?")[0].replace(/\/$/,"")))||
+    offers.find(item=>norm(item.title)===norm(title));
+  if(matched)return matched;
+  if(!link)return null;
+  return {source:link.source,url:link.url,title,
+    category:["UNITY","FAB"].includes(link.source)?"ASSET":"FREE",description:""};
+}
+function readRecord(value){
+  try{return JSON.parse(value||"{}")}catch{return {}}
+}
+export async function migrateLegacyPagePosts(env,{maxEdits=8,force=false}={}){
   if(env.ENABLE_PAGE_POSTS!=="true"||!env.PAGE_ACCESS_TOKEN||!env.FG_POSTS)
     return {ok:false,reason:"not-configured"};
   const kv=env.FG_POSTS;
-  const cursorKey=MARK+"cursor";
+  const cursorKey=LEGACY_PREFIX+"cursor",statusKey=LEGACY_PREFIX+"status";
   const oldCursor=await kv.get(cursorKey);
-  if(oldCursor==="COMPLETE")return {ok:true,complete:true,updated:0};
-  let cursor=oldCursor||"";
+  if(oldCursor==="COMPLETE"&&!force)return {ok:true,complete:true,updated:0};
+  let cursor=oldCursor==="COMPLETE"?"":oldCursor||"";
+  let status=readRecord(await kv.get(statusKey));
+  const max=Math.max(1,Math.min(15,Number(maxEdits)||8));
   const offers=[];
-  try {
-    const records=await Promise.all(CONFIG.SOURCES.map(source=>readSnapshot(env,source)));
-    for(const record of records)offers.push(...(record?.offers||[]));
-  }catch(error){console.warn("Legacy post details unavailable:",error.message)}
-  let scanned=0,updated=0,failed=0,completed=false;
-  for(let page=0;page<2;page++){
+  try{
+    const snapshots=await Promise.all(CONFIG.SOURCES.map(source=>readSnapshot(env,source)));
+    for(const snapshot of snapshots)offers.push(...(snapshot?.offers||[]));
+  }catch(error){console.warn("Legacy snapshot read:",tidy(error.message,120))}
+  let scanned=0,updated=0,failed=0,pending=0,complete=false;
+  let examined=0;
+  for(let page=0;page<4;page++){
     const target=new URL(CONFIG.GRAPH+"/"+CONFIG.PAGE_ID+"/published_posts");
     target.searchParams.set("fields","id,message,created_time");
     target.searchParams.set("limit","40");
     if(cursor)target.searchParams.set("after",cursor);
     const response=await fetch(target,{
       headers:{"Authorization":"Bearer "+env.PAGE_ACCESS_TOKEN},
-      signal:AbortSignal.timeout(10000)
+      signal:AbortSignal.timeout(12000)
     });
     if(!response.ok)throw new Error("Meta published_posts HTTP "+response.status);
     const payload=await response.json();
     if(payload.error)throw new Error(tidy(payload.error.message,140));
     const posts=Array.isArray(payload.data)?payload.data:[];
-    let pageFullyProcessed=true;
+    let pageDone=true;
     for(const post of posts){
       scanned++;
       if(!new RegExp("^"+CONFIG.PAGE_ID+"_\\d+$").test(String(post.id||"")))continue;
-      const candidate=rewriteLegacyPost(post.message,offers);
-      if(!candidate)continue;
-      const key=MARK+"post:"+post.id;
-      if(await kv.get(key))continue;
-      if(updated>=Math.max(1,Math.min(5,maxEdits))){
-        pageFullyProcessed=false;
-        break;
+      if(!OWN_BRAND.test(String(post.message||"")))continue;
+      const key=LEGACY_PREFIX+"post:"+post.id;
+      const prior=readRecord(await kv.get(key));
+      if(prior.status==="UPDATED"||prior.status==="REVIEW")continue;
+      if(prior.status==="PENDING"&&Date.now()-Date.parse(prior.at||"")<6*3600000)continue;
+      if(examined>=max){pageDone=false;break;}
+      examined++;
+      const title=postTitle(post.message);
+      let summary="";
+      if(title){
+        const existing=postDescription(post.message);
+        if(vietnameseText(existing))summary=existing;
+        else{
+          const offer=relevantOffer(post.message,offers);
+          if(offer)summary=await vietnameseProductDescription(offer,env);
+        }
+        if(!summary){
+          pending++;
+          await kv.put(key,JSON.stringify({status:"PENDING",reason:"missing-verified-vietnamese-description",at:new Date().toISOString()}));
+          continue;
+        }
+      }
+      const candidate=rewriteLegacyPost(post.message,[],summary);
+      if(!candidate){
+        await kv.put(key,JSON.stringify({status:"UPDATED",unchanged:true,at:new Date().toISOString()}));
+        continue;
       }
       try{
-        const result=await graphPost("/"+post.id,{message:candidate},env);
-        if(result.success!==true && !result.id)throw Error("Meta did not confirm update");
+        const edited=await graphPost("/"+post.id,{message:candidate},env);
+        if(edited.success!==true&&!edited.id)throw Error("Meta did not confirm update");
         await kv.put(key,JSON.stringify({status:"UPDATED",at:new Date().toISOString()}));
         updated++;
       }catch(error){
-        // Photo-linked posts can be restricted by Meta. Record for admin review, do not retry forever.
-        await kv.put(key,JSON.stringify({status:"REVIEW",message:tidy(error.message,140),at:new Date().toISOString()}));
         failed++;
+        await kv.put(key,JSON.stringify({status:"REVIEW",message:tidy(error.message,140),at:new Date().toISOString()}));
       }
     }
-    if(!pageFullyProcessed)break;
+    if(!pageDone)break;
     const after=payload.paging?.cursors?.after;
     if(!after||!posts.length||after===cursor){
-      completed=true;
-      cursor="COMPLETE";
-      break;
+      complete=true;cursor="COMPLETE";break;
     }
     cursor=after;
     await kv.put(cursorKey,cursor);
   }
-  if(completed)await kv.put(cursorKey,"COMPLETE");
-  const oldStatusRaw=await kv.get(MARK+"status");
-  let oldStatus={};
-  try{oldStatus=JSON.parse(oldStatusRaw||"{}")}catch{}
-  await kv.put(MARK+"status",JSON.stringify({updated,failed,scanned,complete:completed,
-    totalUpdated:Number(oldStatus.totalUpdated||0)+updated,
-    totalFailed:Number(oldStatus.totalFailed||0)+failed,
-    lastAt:new Date().toISOString()}));
-  return {ok:true,updated,failed,scanned,complete:completed};
+  // Periodically retry missing descriptions; a Page may contain expired offers
+  // that are no longer present in the saved catalog.
+  const everPending=Number(status.totalPending||0)+pending;
+  const done=complete&&everPending===0;
+  if(complete)cursor=done?"COMPLETE":"";
+  await kv.put(cursorKey,cursor);
+  status={updated,failed,scanned,pending,complete:done,
+    totalUpdated:Number(status.totalUpdated||0)+updated,
+    totalFailed:Number(status.totalFailed||0)+failed,
+    totalPending:everPending,
+    cursor:cursor==="COMPLETE"?"COMPLETE":cursor?"IN_PROGRESS":"RETRY_PENDING",
+    lastAt:new Date().toISOString()};
+  // A completed retry pass may have resolved previously pending posts.
+  // Review progress via the authenticated Facebook status endpoint.
+  await kv.put(statusKey,JSON.stringify(status));
+  return {ok:true,...status};
 }
