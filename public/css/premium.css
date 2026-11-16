@@ -254,15 +254,14 @@ html[data-theme="dark"] .header{background:rgba(18,18,22,.95)!important;border-c
 .scan-store-badge[data-source="ITCH"]{background:#d95161}
 .scan-store-badge[data-source="UNITY"]{background:#33363c}
 .scan-store-badge[data-source="FAB"]{
-  /* The original Fab asset has a black base and white wordmark. Keep both
-     colors visible on a mid-tone tile rather than inverting the whole SVG. */
-  background:linear-gradient(145deg,#486a86,#34516b);
-  border-color:rgba(173,207,231,.37);
+  /* Fab.com official dark-theme favicon: native white paths, transparent gaps. */
+  background:linear-gradient(145deg,#255a80,#173c59);
+  border-color:rgba(149,206,237,.40);
 }
 .scan-store-badge[data-source="EPIC"] .scan-store-logo{width:26px;height:30px}
 .scan-store-badge[data-source="GOG"] .scan-store-logo{width:32px;height:32px}
 .scan-store-badge[data-source="UNITY"] .scan-store-logo{width:31px;height:31px}
-.scan-store-badge[data-source="FAB"] .scan-store-logo{width:39px;height:34px}
+.scan-store-badge[data-source="FAB"] .scan-store-logo{width:31px;height:31px}
 .scan-store-badge.logo-unavailable{
   border:1px dashed rgba(255,255,255,.25);
   background:#2a292d;
@@ -363,7 +362,7 @@ html[data-theme="dark"] .header{background:rgba(18,18,22,.95)!important;border-c
  .scan-store-logo{width:25px;height:25px}
  .scan-store-badge[data-source="EPIC"] .scan-store-logo{width:22px;height:27px}
  .scan-store-badge[data-source="GOG"] .scan-store-logo{width:26px;height:26px}
- .scan-store-badge[data-source="FAB"] .scan-store-logo{width:32px;height:29px}
+ .scan-store-badge[data-source="FAB"] .scan-store-logo{width:26px;height:26px}
  .scan-store-copy strong{font-size:10.5px}
  .scan-store-state{font-size:10px}
  .scan-note{padding:8px;margin-top:12px;font-size:10px}
