@@ -1,0 +1,16 @@
+name: Verify live platform Sale after KV backfill
+on:
+  push:
+    branches:
+      - ops/verify-live-sources-20261116
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify real public catalog data and filters
+        run: node scripts/verify-live-sources.mjs
