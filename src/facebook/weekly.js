@@ -4,13 +4,12 @@ import { CONFIG } from "../config.js";
 import { findCover } from "../images.js";
 import { dateVN, sourceName, tidy, uniqueOffers } from "../utils.js";
 import { allPagePostCandidates, postLog, weekKey } from "./hourly.js";
-import { graphPost } from "./publisher.js";
+import { graphPost, prepareFacebookOffer } from "./publisher.js";
+import { vietnameseText } from "./descriptions.js";
 
 export function formatWeeklyOffer(offer){
   return ["• "+offer.title+" — "+sourceName(offer.source),
-    "Giới thiệu: "+(tidy(offer.description,150)||
-      (offer.asset||offer.category==="ASSET"?"Tài nguyên phát triển game":
-        offer.dealType==="DEMO"?"Bản chơi thử":"Trò chơi"))+".",
+    "Giới thiệu: "+tidy(offer.description,300),
     offer.dealType==="SALE100"?"Giảm 100% · "+offer.oldPrice+" → Miễn phí":
       offer.dealType==="SALE"?"Giảm "+offer.discount+"% · "+offer.oldPrice+" → "+offer.price:
     offer.dealType==="COUPON"?"Miễn phí với mã: "+offer.coupon:
@@ -29,10 +28,16 @@ export async function publishWeeklyAutomatic(env,type="asset"){
     return {posted:false,skipped:true,reason:"weekly-already-posted"};
   const raw=await allPagePostCandidates(env);
   const asset=type==="asset";
-  const items=raw.filter(x=>asset?(x.category==="ASSET"&&["SALE100","COUPON","SALE"].includes(x.dealType)):x.category!=="ASSET").slice(0,8);
-  if(!items.length)return {posted:false,skipped:true,reason:"weekly-no-verified-offers"};
+  const candidates=raw.filter(x=>asset?(x.category==="ASSET"&&["SALE100","COUPON","SALE"].includes(x.dealType)):x.category!=="ASSET").slice(0,12);
+  const items=[];
+  for(const item of candidates){
+    if(items.length>=8)break;
+    const prepared=await prepareFacebookOffer(item,env);
+    if(prepared&&vietnameseText(prepared.description))items.push(prepared);
+  }
+  if(!items.length)return {posted:false,skipped:true,reason:"weekly-no-verified-vietnamese-descriptions"};
   const title=asset?"ASSET SALE — TỔNG HỢP HẰNG TUẦN":"GAME & ƯU ĐÃI — TỔNG HỢP TUẦN";
-  const caption=["✦ FG&UA | "+title,"━━━━━━━━━━━━━━━━━━","",
+  const caption=["✦ FreeGames | "+title,"━━━━━━━━━━━━━━━━━━","",
     "Ưu đãi nổi bật từ các cửa hàng chính thức:","",
     ...items.map(formatWeeklyOffer),"","Khám phá toàn bộ:",CONFIG.SITE_URL,
     "","#FGUA "+(asset?"#AssetSale #FreeAssets":"#GameSale #FreeGames")].join("\n\n");
@@ -87,11 +92,11 @@ export async function weeklyDigest(body, env) {
       ? feeds[1].value.offers.slice(0, 3)
       : [];
 
-  const items = [
-    ...free,
-    ...sales,
-    ...demos
-  ];
+  const items=[];
+  for(const item of [...free,...sales,...demos]){
+    const prepared=await prepareFacebookOffer(item,env);
+    if(prepared)items.push(prepared);
+  }
 
   if (!items.length) {
     return {
@@ -102,19 +107,16 @@ export async function weeklyDigest(body, env) {
   }
 
   const lines = [
-    "FG ASSETS — TỔNG HỢP TRONG TUẦN",
+    "FREEGAMES — TỔNG HỢP TRONG TUẦN",
     "━━━━━━━━━━━━━━━━",
     "",
     "GAME & ASSET MIỄN PHÍ"
   ];
 
-  for (const offer of free) {
+  for(const offer of items.filter(item=>free.some(old=>old.url===item.url))){
     lines.push(
-      "• " +
-        offer.title +
-        " — " +
-        sourceName(offer.source),
-      "Giới thiệu: "+(tidy(offer.description,120)||"Game hoặc tài nguyên đang được tặng tại cửa hàng chính thức."),
+      "• "+offer.title+" — "+sourceName(offer.source),
+      "Giới thiệu: "+tidy(offer.description,300),
       offer.url
     );
   }
@@ -124,12 +126,10 @@ export async function weeklyDigest(body, env) {
     "GAME & ASSET ĐANG GIẢM GIÁ"
   );
 
-  for (const offer of sales) {
+  for(const offer of items.filter(item=>sales.some(old=>old.url===item.url))){
     lines.push(
-      "• " +
-        offer.title +
-        " — " + sourceName(offer.source),
-      "Giới thiệu: "+(tidy(offer.description,120)||"Sản phẩm đang được giảm giá tại cửa hàng chính thức."),
+      "• "+offer.title+" — "+sourceName(offer.source),
+      "Giới thiệu: "+tidy(offer.description,300),
       "Giảm "+offer.discount+"% · "+offer.oldPrice+" → "+offer.price,
       offer.url
     );
@@ -140,11 +140,10 @@ export async function weeklyDigest(body, env) {
     "GAME DEMO CHƠI THỬ"
   );
 
-  for (const offer of demos) {
-    lines.push(
-      "• " + offer.title,
-      offer.url
-    );
+  for(const offer of items.filter(item=>demos.some(old=>old.url===item.url))) {
+    lines.push("• "+offer.title,
+      "Giới thiệu: "+tidy(offer.description,300),
+      offer.url);
   }
 
   lines.push(

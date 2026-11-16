@@ -79,7 +79,7 @@ export async function installMessengerMenu(env) {
       {
         locale: "default",
         text:
-          "Khám phá game miễn phí, game giảm giá, bản chơi thử và Assets cùng FG&UA."
+          "Khám phá game miễn phí, ưu đãi game, bản chơi thử và tài nguyên phát triển cùng FreeGames."
       }
     ],
 

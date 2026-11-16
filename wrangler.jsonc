@@ -5,6 +5,7 @@
   "keep_vars": true,
   "compatibility_date": "2026-11-15",
   "assets": {"directory": "./public/", "binding": "ASSETS", "run_worker_first": true},
+  "ai": {"binding": "AI"},
   "kv_namespaces": [
     {"binding": "FG_CATALOG", "id": "244d0d072b01418284ceccf35aaaa0a0"},
     {"binding": "FG_POSTS", "id": "5b62085f9700420fa8b14f220bd65639"}
@@ -12,6 +13,7 @@
   "triggers": {"crons": [
     "15 * * * *",
     "0 * * * *",
+    "7,22,37,52 * * * *",
     "5 11 * * 1",
     "5 12 * * 1"
   ]},

@@ -8,7 +8,7 @@ import { scanGogFree } from "../sources/gog.js";
 import { scanItchAssets } from "../sources/itch.js";
 import { scanSteamFree } from "../sources/steam.js";
 import { cachedSecondary, isFreeText, json, timestamp, uniqueOffers, validDiscountPair, validStoreURL } from "../utils.js";
-import { publishOffer } from "./publisher.js";
+import { publishOffer, prepareFacebookOffer } from "./publisher.js";
 
 export function freeForHourlyPage(offer) {
   if (!offer || !["FREE", "ASSET"].includes(offer.category)) return false;
@@ -161,10 +161,17 @@ export async function publishNextFreeHourly(env,ctx){
       await env.FG_POSTS.put(newKey,JSON.stringify({status:"POSTED_EXISTING",at:new Date().toISOString()}));
       continue;
     }
+    // Never reserve an hourly post or invent a summary for a product without
+    // verified product-specific Vietnamese information.
+    const prepared=await prepareFacebookOffer(offer,env);
+    if(!prepared){
+      await postLog(env,"description-pending",{title:offer.title,source:offer.source});
+      continue;
+    }
     // Facebook status is uncertain on network failure. Do not retry blindly.
     await env.FG_POSTS.put(hour,"SENDING",{expirationTtl:90*86400});
     await env.FG_POSTS.put(newKey,JSON.stringify({status:"SENDING",at:new Date().toISOString(),title:offer.title}));
-    const result=await publishOffer(offer,env,{published:true});
+    const result=await publishOffer(prepared,env,{published:true,prepared:true});
     if(!result.posted){
       await env.FG_POSTS.put(newKey,JSON.stringify({status:"REVIEW",error:result.error||"Unknown",at:new Date().toISOString(),title:offer.title}));
       await postLog(env,"error",{title:offer.title,result});

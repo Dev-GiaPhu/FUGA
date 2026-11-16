@@ -239,3 +239,13 @@ Các entrypoint cũ `src/index.js`, `src/utils.js`, `src/images.js`, `src/facebo
 - Tất cả thao tác tạo bài mới dùng KV `facebook:last-create-attempt:v1`, chặn lần tạo bài tiếp theo dưới 60 phút kể cả lệnh quản trị và tác vụ nội bộ.
 - Nếu Graph API lỗi sau khi đã bắt đầu gửi, không tự gửi lại trong 60 phút nhằm tránh bài trùng. Theo dõi `/api/facebook-status` bằng khóa quản trị.
 - KV không có compare-and-swap, nên không thể bảo đảm chống trùng tuyệt đối khi nhiều tiến trình cùng thực hiện trong đúng một mili-giây. Không thêm lệnh đăng bài tự động khi deploy.
+
+## 15. FreeGames và bản sửa mô tả Facebook tiếng Việt
+
+- **FreeGames** là tên trang web tại `https://freegames.fgassets.id.vn/`. **FGAssets** là tên miền/hệ sinh thái chung, không phải tên website này. `FG&UA Vxx.xx` chỉ hiển thị như mã phiên bản kỹ thuật ở cuối trang.
+- Đăng bài Facebook mới yêu cầu **mô tả cụ thể về sản phẩm**, lấy từ thông tin mô tả của cửa hàng. Nếu mô tả chưa phải tiếng Việt, Worker dùng binding AI của Cloudflare Workers AI (`@cf/meta/m2m100-1.2b`) để dịch và lưu cache trong `FG_CATALOG` trong tối đa 60 ngày. Không tự tạo câu giới thiệu chung từ tên game.
+- Thêm binding trong Wrangler: `"ai":{"binding":"AI"}`. Kiểm tra `/health` trả `descriptionTranslationConfigured:true`; tài khoản Cloudflare phải hỗ trợ Workers AI. Dịch AI có hạn mức miễn phí và có thể phát sinh chi phí nếu vượt định mức ở tài khoản trả phí. Xem Dashboard Workers AI để giám sát.
+- Khi cửa hàng không cung cấp mô tả đáng tin cậy hoặc AI không dịch được, hệ thống **bỏ qua sản phẩm** trong lượt đăng thay vì tạo mô tả giả. Điều này có thể làm giảm số bài đăng tự động.
+- Tác vụ `7,22,37,52 * * * *` kiểm tra tối đa 8 bài Facebook cũ mỗi 15 phút và cố gắng đưa mô tả tiếng Việt lên ngay sau tên sản phẩm. Không tạo bài mới, không xóa bài, không thay ảnh.
+- Meta có thể không cho phép chỉnh sửa một số bài có ảnh; chúng được đánh dấu `REVIEW`, không ghi giả là thành công. Bài thiếu thông tin xác thực được đánh dấu `PENDING` và thử lại ở chu kỳ sau.
+- Quản trị viên có thể xem `/api/facebook-status` bằng `BRIDGE_SECRET` hoặc dùng Messenger quản trị `SYNC_OLD_POSTS`; có thể yêu cầu lượt sửa riêng bằng `POST /internal/facebook-repair` (xác thực `BRIDGE_SECRET`, body `{"maxEdits":8}`).

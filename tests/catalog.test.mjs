@@ -113,7 +113,7 @@ test('hourly Facebook prioritizes SALE100 and never posts twice in the same hour
       posted.push(form.get('message')||form.get('caption'));
       return new Response(JSON.stringify({id:'1432997069901301_999'}),{headers:{'content-type':'application/json'}});
     }
-    return new Response('<html><head></head><body>Asset</body></html>',{status:200,headers:{'content-type':'text/html'}});
+    return new Response('<html><head><meta property="og:description" content="Một bộ tài nguyên phát triển game cung cấp môi trường 3D, vật liệu đa dạng và các đối tượng trang trí cho cảnh trong trò chơi."></head><body>Asset</body></html>',{status:200,headers:{'content-type':'text/html'}});
   };
   try{
     const first=await publishNextFreeHourly(e,{});
@@ -136,7 +136,7 @@ test('weekly Asset Sale digest is separate from hourly post slot and not repeate
       return new Response(JSON.stringify({id:'1432997069901301_'+graphCount}),{headers:{'content-type':'application/json'}});
     }
     if(String(url).includes('graph.facebook.com'))return new Response(JSON.stringify({data:[]}),{headers:{'content-type':'application/json'}});
-    return new Response('<html><head></head><body>Product</body></html>',{headers:{'content-type':'text/html'}});
+    return new Response('<html><head><meta property="og:description" content="Bộ mẫu mô hình và vật liệu đồ họa hỗ trợ xây dựng cảnh quan, thiết kế cấp độ và trang trí không gian ba chiều trong dự án game."></head><body>Product</body></html>',{headers:{'content-type':'text/html'}});
   };
   try {
     const one=await publishWeeklyAutomatic(e,'asset');

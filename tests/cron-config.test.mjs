@@ -10,6 +10,7 @@ test("Cloudflare cron syntax uses valid Sunday weekday 1 (not 0)", () => {
   assert.deepEqual(wrangler.triggers.crons, [
     "15 * * * *",
     "0 * * * *",
+    "7,22,37,52 * * * *",
     "5 11 * * 1",
     "5 12 * * 1"
   ]);
