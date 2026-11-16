@@ -383,3 +383,10 @@ html[data-theme="dark"] .header{background:rgba(18,18,22,.95)!important;border-c
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Infinite-scroll catalog: only 20 grouped cards per API request. */
+#pagination[hidden]{display:none}
+#pagination{display:flex;justify-content:center;margin:24px auto 8px;gap:12px}
+#pagination .load-more-button{min-width:180px;min-height:44px;padding:10px 24px;background:var(--fg-elevated);color:var(--ink);border:1px solid var(--fg-elevated-border);border-radius:9px;font-size:12px;font-weight:800}
+#pagination .load-more-button:hover{color:var(--orange);border-color:var(--orange);background:var(--fg-soft)}
+.scroll-sentinel{height:2px;width:100%;pointer-events:none}

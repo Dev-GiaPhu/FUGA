@@ -20,21 +20,37 @@ export function amountValue(value) {
 }
 
 export async function scanGogCatalog(kind = "SALE") {
-  const pages=kind === "SALE" ? [1,2,3,4] : [1,2];
-  const all=await Promise.allSettled(pages.map(async page=>{
-    const url=new URL("https://catalog.gog.com/v1/catalog");
-    const query={limit:"48",page:String(page),countryCode:"US",locale:"en-US",
-      currencyCode:"USD",productType:"in:game,pack",order:kind==="SALE"?"desc:discountPercentage":"asc:price"};
-    if (kind==="SALE") query.discounted="eq:true";
-    else query.price="between:0,0"; // Không dùng discounted=true vì bỏ mất game vốn miễn phí.
-    Object.entries(query).forEach(([k,v])=>url.searchParams.set(k,v));
-    const response=await fetch(url.href,{signal:AbortSignal.timeout(9500),headers:{Accept:"application/json"}});
-    if (!response.ok) throw new Error("GOG HTTP "+response.status);
-    const data=await response.json();
-    if (!Array.isArray(data.products)) throw new Error("GOG catalog chưa có danh sách products");
-    return data.products;
-  }));
-  if (!all.some(x=>x.status==="fulfilled")) throw new Error("GOG không phản hồi danh mục "+kind);
+  // Retrieve more than the original four Sale pages; stop on empty or partial
+  // pages and limit concurrent calls to four to avoid API bursts.
+  const maxPages=kind==="SALE"?12:6;
+  const all=[];
+  for(let startPage=1;startPage<=maxPages;startPage+=4){
+    const batch=await Promise.allSettled(
+      Array.from({length:Math.min(4,maxPages-startPage+1)},(_,i)=>startPage+i)
+        .map(async page=>{
+          const url=new URL("https://catalog.gog.com/v1/catalog");
+          const query={limit:"48",page:String(page),countryCode:"US",locale:"en-US",
+            currencyCode:"USD",productType:"in:game,pack",
+            order:kind==="SALE"?"desc:discountPercentage":"asc:price"};
+          if(kind==="SALE")query.discounted="eq:true";
+          else query.price="between:0,0";
+          Object.entries(query).forEach(([k,v])=>url.searchParams.set(k,v));
+          const response=await fetch(url.href,{
+            signal:AbortSignal.timeout(9500),headers:{Accept:"application/json"}
+          });
+          if(!response.ok)throw new Error("GOG HTTP "+response.status);
+          const data=await response.json();
+          if(!Array.isArray(data.products))throw new Error("GOG catalog chưa có danh sách products");
+          return data.products;
+        })
+    );
+    all.push(...batch);
+    // A short or empty page indicates that the public listing has ended.
+    if(batch.some(item=>item.status==="fulfilled"&&item.value.length<48))break;
+    // Do not retry denied pages aggressively; preserve other valid pages.
+    if(batch.every(item=>item.status==="rejected"))break;
+  }
+  if(!all.some(x=>x.status==="fulfilled"))throw new Error("GOG không phản hồi danh mục "+kind);
   const offers=[];
   for (const page of all) {
     if (page.status!=="fulfilled") continue;

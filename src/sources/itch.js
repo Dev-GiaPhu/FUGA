@@ -23,7 +23,7 @@ export function itchPageSalePrices(html) {
 }
 
 export async function verifyItchSaleCandidates(candidates,{asset=false}={}) {
-  const unique=[...new Map(candidates.map(x=>[x.url,x])).values()].slice(0,36);
+  const unique=[...new Map(candidates.map(x=>[x.url,x])).values()].slice(0,7);
   const offers=[];
   let cursor=0;
   async function worker(){
@@ -54,7 +54,7 @@ export async function verifyItchSaleCandidates(candidates,{asset=false}={}) {
 
 export async function scanItchCatalog(category) {
   const url=category==="SALE"?"https://itch.io/games/on-sale":"https://itch.io/games/free/tag-demo";
-  const pages=await readStorefrontPages(url,{pages:3,maxChars:900000});
+  const pages=await readStorefrontPages(url,{pages:5,maxChars:900000});
   const result=[];
   const pending=[];
   for (const {html} of pages) {
@@ -100,12 +100,10 @@ export async function scanItchCatalog(category) {
 }
 
 export async function scanItchFreeGames() {
-  const response=await fetch("https://itch.io/games/free",{
-    signal:AbortSignal.timeout(8500),headers:{Accept:"text/html"}
+  const pages=await readStorefrontPages("https://itch.io/games/free",{
+    pages:5,maxChars:750000,timeout:8500
   });
-  if (!response.ok) throw new Error("itch.io chưa cung cấp danh sách game miễn phí");
-  const html=(await response.text()).slice(0,750000);
-  const rows=html.match(/<div\b[^>]*class=["'][^"']*\bgame_cell\b[^"']*["'][\s\S]*?(?=<div\b[^>]*class=["'][^"']*\bgame_cell\b|$)/gi)||[];
+  const rows=pages.flatMap(page=>itchAssetCells(page.html));
   const offers=[];
   for (const row of rows) {
     const links=row.match(/<a\b[^>]*>/gi)||[];
@@ -118,7 +116,7 @@ export async function scanItchFreeGames() {
       title,url,image,price:"Miễn phí",oldPrice:"",discount:0,freePermanent:true,
       checkedAt:new Date().toISOString(),confidence:"HIGH"});
   }
-  return uniqueOffers(offers).slice(0,48);
+  return uniqueOffers(offers);
 }
 
 export function itchAssetCells(html) {
@@ -163,7 +161,7 @@ export function itchAssetItem(row, dealType) {
 
 export async function scanItchAssets(dealType) {
   const link=dealType==="SALE"?"https://itch.io/game-assets/on-sale":"https://itch.io/game-assets/free";
-  const pages=await readStorefrontPages(link,{pages:3,maxChars:900000});
+  const pages=await readStorefrontPages(link,{pages:5,maxChars:900000});
   const rows=pages.flatMap(page=>itchAssetCells(page.html));
   const offers=rows.map(row=>itchAssetItem(row,dealType)).filter(Boolean);
   if(dealType==="SALE") {

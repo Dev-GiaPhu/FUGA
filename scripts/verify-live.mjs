@@ -48,6 +48,19 @@ assert.ok(html.includes('class="brand-mark">FG.</span>'),"Text logo fallback is 
 assert.ok(html.includes("FREEGAMES • ƯU ĐÃI GAME"),"Top utility bar must use FreeGames");
 assert.ok(!html.includes("FGASSETS • GAME DEALS & ASSETS"),"Old ecosystem label must be removed");
 assert.ok(!html.includes("id=\"source-health\""),"Crawler diagnostics must not be rendered publicly");
+assert.ok(html.includes('id="scroll-sentinel"'),"Infinite-scroll observer sentinel missing");
+assert.ok(html.includes('id="pagination"'),"Accessible load-more fallback missing");
+const liveCatalogJS=await get("/js/catalog.js");
+const liveCatalogSource=await liveCatalogJS.text();
+assert.match(liveCatalogSource,/IntersectionObserver/,"Automatic load-more observer not deployed");
+assert.match(liveCatalogSource,/state\.items\.concat\(data\.offers\)/,"Next-page append not deployed");
+const liveRenderer=await(await get("/js/render.js")).text();
+assert.match(liveRenderer,/\+"\+"/,"Stat counters must show indexed N+");
+assert.match(liveRenderer,/items\.slice\(previousVisible\)/,"Card appending not deployed");
+assert.match(liveCatalogJS.headers.get("cache-control")||"",/no-cache/,
+  "Imported JavaScript may remain stale in the browser");
+console.log("INFINITE_SCROLL_OK","observer + append + counters + asset revalidation");
+
 assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>[^<]+<\/script>/i.test(html),"All executable scripts must be external");
 const secureHome=await get("/");
 assert.match(secureHome.headers.get("content-security-policy")||"",/script-src 'self';/);

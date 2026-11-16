@@ -139,7 +139,7 @@ export function storeFeeds(store,env){
  * Reuse a still-valid prior verified price or read the official product detail
  * during the scheduled six-hour scan (never on page navigation).
  */
-export async function enrichIncompletePromotions(items, previousOffers = []) {
+export async function enrichIncompletePromotions(items, previousOffers = [], maxDetails=12) {
   const result=items.map(x=>x&&typeof x==="object"?{...x}:x);
   const previous=new Map(previousOffers.filter(x=>x && priceNumber(x.oldPrice)>0 &&
     (!x.endsAt || timestamp(x.endsAt)>Date.now()))
@@ -162,7 +162,7 @@ export async function enrichIncompletePromotions(items, previousOffers = []) {
   // Cap detail requests per feed so a failed storefront never causes a scan storm.
   let offset=0;
   async function worker(){
-    while(offset<Math.min(12,pending.length)){
+    while(offset<Math.min(maxDetails,pending.length)){
       const item=pending[offset++];
       try{
         const detail=await officialDetails(item);
@@ -207,7 +207,8 @@ export async function refreshStore(env,store,{force=false,scheduled=false}={}){
         continue;
       }
       const previous=feeds[job.kind]?.offers||[];
-      const enriched=await enrichIncompletePromotions(items,[...previous,...(old?.offers||[])]);
+      const enriched=await enrichIncompletePromotions(items,
+        [...previous,...(old?.offers||[])],store==="ITCH"?3:store==="FAB"?3:12);
       const current=uniqueOffers(enriched.items);
       const saleFeed=/sale|featured/i.test(job.kind);
       if(saleFeed && !(store==="EPIC" && (job.kind==="sale"||job.kind==="sale-market")) &&
@@ -418,8 +419,17 @@ export async function getCatalogPage(env, options = {}) {
     asset: summaryGroups.filter(p => p.asset === true || p.category === 'ASSET').length
   };
   const validUpdated = snapshots.map(s => timestamp(s?.lastSuccessAt)).filter(Boolean);
+  // Changes on any source invalidate a scrolling sequence, even if the
+  // visible total or most recent overall timestamp stays the same.
+  const revisions=snapshots.map(s=>s?.checkedAt||s?.updatedAt||"").join("|");
+  // Opaque, non-secret revision identifier: do not expose six internal scan
+  // timestamps directly to the browser's Network panel.
+  let revisionHash=2166136261;
+  for(let i=0;i<revisions.length;i++)
+    revisionHash=Math.imul(revisionHash^revisions.charCodeAt(i),16777619);
+  const catalogRevision=(revisionHash>>>0).toString(36);
   return {
-    ok: true, page: current, pageSize, total, pages,
+    ok: true, page: current, pageSize, total, pages, catalogRevision,
     offers: selected.flatMap(p => p.stores),
     sourceCounts, summary,
     cached: true,

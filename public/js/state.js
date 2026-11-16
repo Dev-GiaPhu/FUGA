@@ -59,6 +59,7 @@ export const state = {
   page: 1,
   pages: 0,
   total: 0,
+  catalogRevision: "",
   sourceCounts: {},
   summary: {}
 };

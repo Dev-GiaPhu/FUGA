@@ -80,7 +80,7 @@ export async function scanFabAssets(dealType) {
     }
   }
   const links=[...new Map(allLinks.map(link=>[link.url,link])).values()]
-    .slice(0,dealType==="FREE"?25:48);
+    .slice(0,dealType==="FREE"?12:14);
   if(!links.length)throw new Error("Fab chưa trả về liên kết ưu đãi");
   const freeDeadline=dealType==="FREE"?fabOfferDeadline(pages[0].html):"";
   if(freeDeadline&&timestamp(freeDeadline)<=Date.now())return [];
@@ -132,7 +132,7 @@ export async function scanFabPermanentFree() {
   });
   if(!response.ok)throw new Error("Fab Free HTTP "+response.status);
   const html=(await response.text()).slice(0,1300000);
-  const links=fabListingLinks(html).slice(0,14);
+  const links=fabListingLinks(html).slice(0,9);
   const offers=[];
   let cursor=0;
   async function worker(){while(cursor<links.length){

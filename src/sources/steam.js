@@ -96,7 +96,8 @@ export function parseSteamResults(html, category) {
         discount >= 100 ||
         !original ||
         !current ||
-        /^free$/i.test(current)
+        /^free$/i.test(current) ||
+        !validDiscountPair(current,original,discount)
       ) {
         continue;
       }
@@ -150,83 +151,70 @@ export function parseSteamResults(html, category) {
     unique.set(offer.id, offer);
   }
 
-  return [...unique.values()].slice(0, 50);
+  return [...unique.values()];
 }
 
+/** Paginate official Steam search results while keeping every offer verified
+ * by the real price/discount shown in the storefront row. The finite per-scan
+ * budget is deliberate: Cloudflare Worker subrequests must remain bounded. */
+export const STEAM_SEARCH_PAGE_SIZE=50;
+export const STEAM_SEARCH_MAX_PAGES=6;
 export async function scanSteam(category) {
-  const url = new URL(
-    "https://store.steampowered.com/search/results/"
-  );
-
-  url.searchParams.set("start", "0");
-  url.searchParams.set("count", "50");
-  url.searchParams.set("cc", "vn");
-  url.searchParams.set("l", "english");
-  url.searchParams.set("infinite", "1");
-  url.searchParams.set("ignore_preferences", "1");
-
-  if (category === "SALE") {
-    url.searchParams.set("specials", "1");
-    url.searchParams.set("category1", "998");
-    url.searchParams.set(
-      "sort_by",
-      "Reviews_DESC"
-    );
-  } else {
-    url.searchParams.set("category1", "10");
-    url.searchParams.set(
-      "sort_by",
-      "Released_DESC"
-    );
-  }
-
-  const response = await fetch(url.href, {
-    signal: AbortSignal.timeout(8500),
-    headers: {
-      Accept:
-        "application/json,text/html,*/*",
-      "User-Agent": "Mozilla/5.0"
+  const collected=[];
+  const seen=new Set();
+  let priorHTML="";
+  for(let page=0;page<STEAM_SEARCH_MAX_PAGES;page++){
+    const url=new URL("https://store.steampowered.com/search/results/");
+    url.searchParams.set("start",String(page*STEAM_SEARCH_PAGE_SIZE));
+    url.searchParams.set("count",String(STEAM_SEARCH_PAGE_SIZE));
+    url.searchParams.set("cc","vn");
+    url.searchParams.set("l","english");
+    url.searchParams.set("infinite","1");
+    url.searchParams.set("ignore_preferences","1");
+    if(category==="SALE"){
+      url.searchParams.set("specials","1");
+      url.searchParams.set("category1","998");
+      url.searchParams.set("sort_by","Reviews_DESC");
+    }else{
+      url.searchParams.set("category1","10");
+      url.searchParams.set("sort_by","Released_DESC");
     }
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      "Steam HTTP " + response.status
-    );
-  }
-
-  const text = await response.text();
-
-  let html = text;
-
-  if (
-    text.trim().startsWith("{") ||
-    (
-      response.headers.get("content-type") ||
-      ""
-    ).includes("json")
-  ) {
-    try {
-      const data = JSON.parse(text);
-      html =
-        data.results_html ||
-        data.html ||
-        "";
-    } catch {
-      html = "";
+    try{
+      const response=await fetch(url.href,{
+        signal:AbortSignal.timeout(8500),
+        headers:{Accept:"application/json,text/html,*/*"}
+      });
+      if(!response.ok)throw new Error("Steam HTTP "+response.status);
+      const text=await response.text();
+      let html=text;
+      let totalCount=Infinity;
+      if(text.trim().startsWith("{")||(response.headers.get("content-type")||"").includes("json")){
+        const data=JSON.parse(text);
+        html=data.results_html||data.html||"";
+        const count=Number(data.total_count??data.total);
+        if(Number.isFinite(count)&&count>=0)totalCount=count;
+      }
+      if(!html && page===0)throw new Error("Steam không trả kết quả");
+      if(!html||html===priorHTML)break;
+      priorHTML=html;
+      const parsed=parseSteamResults(html,category);
+      let added=0;
+      for(const offer of parsed){
+        if(seen.has(offer.id))continue;
+        seen.add(offer.id);
+        collected.push(offer);
+        added++;
+      }
+      // A partial page or a reached total signals the end of the listing.
+      const listingRows=(html.match(/search_result_row/g)||[]).length;
+      if(listingRows<STEAM_SEARCH_PAGE_SIZE || (page+1)*STEAM_SEARCH_PAGE_SIZE>=totalCount || !added)break;
+    }catch(error){
+      if(page===0)throw error;
+      console.warn("Steam subsequent search page unavailable:",page+1,String(error.message||error).slice(0,100));
+      break;
     }
   }
-
-  if (!html) {
-    throw new Error(
-      "Steam không trả kết quả"
-    );
-  }
-
-  return parseSteamResults(
-    html,
-    category
-  );
+  return uniqueOffers(collected);
 }
 
 export async function cachedSteam(category, ctx) {
@@ -315,27 +303,44 @@ export async function scanSteamFeaturedDeals(){
 }
 
 export async function scanSteamPermanentFree() {
-  const url=new URL("https://store.steampowered.com/search/results/");
-  Object.entries({start:"0",count:"80",cc:"vn",l:"english",infinite:"1",
-    ignore_preferences:"1",maxprice:"free",category1:"998",sort_by:"Reviews_DESC"})
-    .forEach(([key,value])=>url.searchParams.set(key,value));
-  const response=await fetch(url.href,{signal:AbortSignal.timeout(9000),headers:{Accept:"application/json,text/html"}});
-  if (!response.ok) throw new Error("Steam Free-to-Play HTTP "+response.status);
-  const raw=await response.text();let html=raw;
-  if (raw.trim().startsWith("{")) {try{html=JSON.parse(raw).results_html||""}catch{html=""}}
-  const rows=html.match(/<a\b[^>]*class=["'][^"']*search_result_row[^"']*["'][\s\S]*?<\/a>/gi)||[];
   const items=[];
-  for (const row of rows) {
-    const id=attr(row.match(/<a\b[^>]*>/i)?.[0]||"","href").match(/\/app\/(\d+)/)?.[1];
-    const title=steamClassText(row,"title");
-    const price=steamClassText(row,"discount_final_price")||steamClassText(row,"search_price");
-    if (!id||!title||!isFreeText(price)) continue;
-    if (steamClassText(row,"discount_original_price")) continue; // đang tặng có thời hạn → sale 100%
-    items.push({id:"STEAM_PERMANENT_FREE_"+id,source:"STEAM",category:"FREE",kind:"Game",
-      title,url:"https://store.steampowered.com/app/"+id+"/",
-      image:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/"+id+"/header.jpg",
-      price:"Miễn phí",discount:0,freePermanent:true,
-      checkedAt:new Date().toISOString(),confidence:"HIGH"});
+  let previousHTML="";
+  for(let page=0;page<4;page++){
+    const url=new URL("https://store.steampowered.com/search/results/");
+    Object.entries({start:String(page*80),count:"80",cc:"vn",l:"english",infinite:"1",
+      ignore_preferences:"1",maxprice:"free",category1:"998",sort_by:"Reviews_DESC"})
+      .forEach(([key,value])=>url.searchParams.set(key,value));
+    try{
+      const response=await fetch(url.href,{
+        signal:AbortSignal.timeout(9000),headers:{Accept:"application/json,text/html"}
+      });
+      if(!response.ok)throw new Error("Steam Free-to-Play HTTP "+response.status);
+      const raw=await response.text();
+      let html=raw;
+      if(raw.trim().startsWith("{")){
+        html=JSON.parse(raw).results_html||"";
+      }
+      if(!html||html===previousHTML)break;
+      previousHTML=html;
+      const rows=html.match(/<a\b[^>]*class=["'][^"']*search_result_row[^"']*["'][\s\S]*?<\/a>/gi)||[];
+      for(const row of rows){
+        const id=attr(row.match(/<a\b[^>]*>/i)?.[0]||"","href").match(/\/app\/(\d+)/)?.[1];
+        const title=steamClassText(row,"title");
+        const price=steamClassText(row,"discount_final_price")||steamClassText(row,"search_price");
+        if(!id||!title||!isFreeText(price))continue;
+        if(steamClassText(row,"discount_original_price"))continue;
+        items.push({id:"STEAM_PERMANENT_FREE_"+id,source:"STEAM",category:"FREE",kind:"Game",
+          title,url:"https://store.steampowered.com/app/"+id+"/",
+          image:"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/"+id+"/header.jpg",
+          price:"Miễn phí",discount:0,freePermanent:true,
+          checkedAt:new Date().toISOString(),confidence:"HIGH"});
+      }
+      if(rows.length<80)break;
+    }catch(error){
+      if(page===0)throw error;
+      console.warn("Steam free subsequent page:",String(error.message||error).slice(0,100));
+      break;
+    }
   }
   return uniqueOffers(items);
 }

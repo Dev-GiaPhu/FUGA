@@ -6,7 +6,7 @@ import { drawCard } from "./cards.js";
 
 /* RENDER */
 
-export function render(loadPage) {
+export function render(loadPage,{append=false,previousVisible=0}={}) {
   document.querySelectorAll(
     ".tab"
   ).forEach(
@@ -36,14 +36,14 @@ export function render(loadPage) {
   const items = filteredProducts();
 
   $("result-count").textContent =
-    state.total + " kết quả · Trang " + state.page + "/" + Math.max(1,state.pages);
+    items.length + " / " + state.total + " kết quả";
 
   $("status").textContent =
-    "Hiển thị " + items.length + " / " + state.total + " sản phẩm" +
+    "Đã tải " + items.length + " / " + state.total + " sản phẩm" +
     " · Đã có dữ liệu từ " + state.completedStores + "/6 nguồn";
 
   const grid = $("grid");
-  grid.replaceChildren();
+  if(!append||previousVisible>items.length)grid.replaceChildren();
 
   if (!items.length) {
     const empty = element(
@@ -73,20 +73,19 @@ export function render(loadPage) {
   const fragment =
     document.createDocumentFragment();
 
-  for (const item of items) {
-    fragment.appendChild(
-      drawCard(item)
-    );
+  for (const item of (append&&previousVisible<=items.length?items.slice(previousVisible):items)) {
+    fragment.appendChild(drawCard(item));
   }
 
   grid.appendChild(fragment);
 }
 
 export function updateMetrics() {
-  const all=products();
   const m=state.summary||{};
-  $("stat-free").textContent=String(m.free||0);
-  $("stat-sale").textContent=String(m.sale||0);
-  $("stat-demo").textContent=String(m.demo||0);
-  $("stat-asset").textContent=String(m.asset||0);
+  // The indexed totals can grow as new deals are discovered.
+  const count=value=>new Intl.NumberFormat("vi-VN").format(Math.max(0,Number(value)||0))+"+";
+  $("stat-free").textContent=count(m.free);
+  $("stat-sale").textContent=count(m.sale);
+  $("stat-demo").textContent=count(m.demo);
+  $("stat-asset").textContent=count(m.asset);
 }
