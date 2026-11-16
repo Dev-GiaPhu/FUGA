@@ -41,16 +41,6 @@ export function updateScan(done,total,store){
      "Đang đối chiếu giá, thời hạn và liên kết sản phẩm tại các cửa hàng.");
   $("status").textContent="Đang cập nhật danh mục";
 }
-export function showSourceHealth(){
-  const panel=$("source-health"), list=$("source-health-list");
-  panel.hidden=!state.errors.length;list.replaceChildren();
-  if(!state.errors.length)return;
-  for(const issue of state.errors){
-    const label=(NAMES[issue.source]||issue.source||"Nguồn tổng hợp")+
-      (issue.feed?" / "+issue.feed:"");
-    list.appendChild(element("li",label+": "+issue.message));
-  }
-}
 export function schedulePageLoad(){
   clearTimeout(debounceSearch);
   debounceSearch=setTimeout(()=>loadPage(1),300);
@@ -100,9 +90,9 @@ export async function loadPage(requestedPage=1,{quiet=false}={}){
     state.page=data.page||1;
     state.pages=data.pages||0;
     state.completedStores=data.readyStores||0;
-    state.errors=data.warnings||[];
+
     state.loading=false;
-    updateMetrics();render(loadPage);drawPagination();showSourceHealth();
+    updateMetrics();render(loadPage);drawPagination();
     const update=data.updatedAt;
     $("updated").textContent=update?"CẬP NHẬT: "+formatDate(update):"CHƯA CÓ BẢN LƯU";
   }catch(error){
