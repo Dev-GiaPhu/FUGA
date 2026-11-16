@@ -25,12 +25,15 @@ export const CATEGORIES = [
   "ALL",
   "FREE",
   "SALE100",
-  "SALE",
-  "DEMO",
-  "ASSET"
+  "SALE"
 ];
 
-export const TYPES = [["ALL","Tất cả"],["GAME","Game"],["ASSET","Assets"]];
+export const TYPES = [
+  ["ALL","Tất cả"],
+  ["GAME","Game"],
+  ["DEMO","Demo"],
+  ["ASSET","Assets"]
+];
 export const DEALS = [
   ["ALL","Mọi mức giá"],
   ["FREE","Miễn phí (không giảm)"],

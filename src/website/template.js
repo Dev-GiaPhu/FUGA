@@ -42,10 +42,10 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
     </a>
 
     <nav class="navigation">
+      <a href="#catalog" data-category="ALL">Tất cả</a>
       <a href="#catalog" data-category="FREE">Miễn phí</a>
-      <a href="#catalog" data-category="SALE">Sales</a>
-      <a href="#catalog" data-category="DEMO">Game Demos</a>
-      <a href="#catalog" data-category="ASSET">Assets</a>
+      <a href="#catalog" data-category="SALE100">Giảm 100%</a>
+      <a href="#catalog" data-category="SALE">Sale 1–99%</a>
     </nav>
 
     <div class="header-actions">
@@ -157,8 +157,6 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
     <button class="tab" data-category="FREE">Miễn phí</button>
     <button class="tab" data-category="SALE100">Giảm 100%</button>
     <button class="tab" data-category="SALE">Sale 1–99%</button>
-    <button class="tab" data-category="DEMO">Game Demos</button>
-    <button class="tab" data-category="ASSET">Assets</button>
   </div>
 
   <div class="catalog">
@@ -343,7 +341,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
   </div>
 </footer>
 
-<script type="module" src="/app.js?v=18"></script>
+<script type="module" src="/app.js?v=19"></script>
 
 </body>
 </html>`;

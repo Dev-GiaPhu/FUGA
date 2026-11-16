@@ -104,7 +104,7 @@ export default {
       const source = (url.searchParams.get('source') || 'ALL').toUpperCase();
       const productType = (url.searchParams.get('productType') || 'ALL').toUpperCase();
       if (!CONFIG.CATEGORIES.includes(category) || !['ALL',...CONFIG.SOURCES].includes(source) ||
-          !['ALL','GAME','ASSET'].includes(productType)) return json({ok:false,error:'Bộ lọc không hợp lệ'},400);
+          !['ALL','GAME','DEMO','ASSET'].includes(productType)) return json({ok:false,error:'Bộ lọc không hợp lệ'},400);
       try {
         return json(await getCatalogPage(env, {
           category, source, productType,

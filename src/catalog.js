@@ -311,8 +311,10 @@ export async function getCatalogPage(env, options = {}) {
     if (!ignoreSource && source !== 'ALL' && normalizedSource(item.source) !== source) return false;
     const asset = item.asset === true || item.category === 'ASSET' ||
       item.source === 'UNITY' || item.source === 'FAB';
+    const demo = item.category === 'DEMO' || item.dealType === 'DEMO';
     if (productType === 'ASSET' && !asset) return false;
-    if (productType === 'GAME' && asset) return false;
+    if (productType === 'GAME' && (asset || demo)) return false;
+    if (productType === 'DEMO' && !demo) return false;
     const deal = item.dealType || '';
     if (category === 'ASSET' && !asset) return false;
     if (category === 'FREE' && deal !== 'FREE') return false;
