@@ -7,6 +7,9 @@ export function priceNumber(value) {
   const match = text.match(/-?\d[\d.,]*/);
   if (!match) return NaN;
   let number = match[0];
+  // VND amounts such as 170.000₫ use dots as thousands separators.
+  if (/(?:₫|VND|đ)/i.test(text) && /^-?\d{1,3}(?:\.\d{3})+$/.test(number))
+    return Number(number.replace(/\./g,""));
   const lastComma = number.lastIndexOf(",");
   const lastDot = number.lastIndexOf(".");
   if (lastComma > lastDot) {
@@ -36,10 +39,23 @@ export function hasRealPrice(text) {
   return Number.isFinite(priceNumber(text));
 }
 
+export function priceCurrency(value) {
+  const text=String(value||"").trim();
+  if(/(?:₫|\bVND\b|(?:\d)\s*đ\b)/i.test(text))return "VND";
+  if(/(?:US\$|\bUSD\b|\$)/i.test(text))return "USD";
+  if(/(?:€|\bEUR\b)/i.test(text))return "EUR";
+  if(/(?:£|\bGBP\b)/i.test(text))return "GBP";
+  if(/\bCHF\b/i.test(text))return "CHF";
+  if(/(?:¥|\bJPY\b)/i.test(text))return "JPY";
+  return "";
+}
+
 export function validDiscountPair(current, original, discount) {
-  const p=priceNumber(current), o=priceNumber(original), d=Number(discount);
-  return Number.isFinite(p)&&Number.isFinite(o)&&o>p&&p>=0 && d>0 && d<=100 &&
-    Math.abs((1-p/o)*100-d) <= 3;
+  const p=priceNumber(current),o=priceNumber(original),d=Number(discount);
+  const c=priceCurrency(current),base=priceCurrency(original);
+  if(c&&base&&c!==base)return false; // Never match a price from a different locale/currency.
+  return Number.isFinite(p)&&Number.isFinite(o)&&o>p&&p>=0&&d>0&&d<=100&&
+    Math.abs((1-p/o)*100-d)<=3;
 }
 
 export function isFreeText(value) {
