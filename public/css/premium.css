@@ -193,13 +193,28 @@ html[data-theme="dark"] .header{background:rgba(18,18,22,.95)!important;border-c
 .scan-dismiss:hover{background:rgba(255,121,65,.19);border-color:#f67b45;color:white}
 .scan-dismiss svg{height:16px;width:16px}
 .scan-content{width:min(1000px,100%);margin:0 auto;padding:clamp(18px,3.2vh,40px) 0 38px;display:flex;flex-direction:column;align-items:center}
-.scan-loading .scan-hero-icon{position:relative;width:104px;height:104px;flex:none;margin:14px auto 21px;color:#ff874c;display:grid;place-items:center;
-  border:1.5px solid #ef743b;border-radius:50%;background:radial-gradient(circle at 50% 45%,rgba(212,72,20,.27),rgba(18,17,19,.92) 70%);
-  box-shadow:0 0 0 11px rgba(255,110,50,.045),0 0 0 27px rgba(255,110,50,.022),0 0 58px rgba(252,99,34,.17),inset 0 0 34px rgba(255,108,45,.10);animation:scan-glow 3.2s ease-in-out infinite}
-.scan-hero-icon::before{content:"";position:absolute;inset:-15px;border-radius:50%;border:1px dashed rgba(255,119,56,.28);animation:scan-rotate 20s linear infinite}
-.scan-hero-icon::after{content:"";position:absolute;inset:-24px;border-radius:50%;border:1px solid transparent;border-top-color:rgba(252,99,33,.38);border-bottom-color:rgba(252,99,33,.16);transform:rotate(28deg)}
-.scan-hero-icon svg{width:66px;height:66px;filter:drop-shadow(0 0 10px rgba(255,112,43,.32))}
-.scan-orbit{position:absolute;inset:-8px;border:2px solid transparent;border-right-color:#ff7b3e;border-radius:50%;animation:scan-rotate 4s linear infinite}
+.scan-loading .scan-hero-icon{
+  position:relative;width:112px;height:112px;flex:none;margin:15px auto 23px;
+  display:grid;place-items:center;isolation:isolate;color:#ff9559;
+  border:1.5px solid rgba(255,139,78,.8);border-radius:50%;
+  background:radial-gradient(circle at 43% 37%,rgba(111,53,32,.42),rgba(28,20,21,.97) 75%);
+  box-shadow:0 0 0 9px rgba(255,112,49,.045),0 0 48px rgba(255,113,45,.16),
+             inset 0 1px 16px rgba(255,170,122,.10);
+  animation:scan-icon-breathe 4.5s ease-in-out infinite;
+}
+.scan-loading .scan-hero-icon::before{
+  content:"";position:absolute;inset:-12px;z-index:-1;
+  border-radius:50%;border:1px solid rgba(255,128,69,.20);
+}
+.scan-loading .scan-hero-icon::after{content:none}
+.scan-loading .scan-hero-icon svg{
+  display:block;width:78px;height:78px;
+  filter:drop-shadow(0 3px 10px rgba(255,111,45,.32));
+}
+@keyframes scan-icon-breathe{
+  50%{box-shadow:0 0 0 10px rgba(255,112,49,.07),0 0 63px rgba(255,113,45,.24),
+                  inset 0 1px 22px rgba(255,170,122,.15)}
+}
 .scan-loading .scan-overline{display:flex;align-items:center;justify-content:center;gap:13px;margin:7px 0 8px;color:#ff9a62;font-size:10px;font-weight:850;letter-spacing:.28em}
 .scan-overline span{height:1px;width:30px;background:linear-gradient(90deg,transparent,#ed7740)}
 .scan-overline span:last-child{transform:rotate(180deg)}
@@ -222,17 +237,29 @@ html[data-theme="dark"] .header{background:rgba(18,18,22,.95)!important;border-c
 .scan-store-row{position:relative;display:flex;flex-direction:row;align-items:center;gap:12px;min-height:78px;padding:13px 13px;border:1px solid rgba(255,255,255,.14);border-radius:11px;
  background:rgba(28,28,32,.73);transition:border-color .2s,background .2s,transform .2s}
 .scan-store-row:hover{transform:translateY(-2px);border-color:rgba(255,150,90,.44)}
-.scan-store-badge{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:11px;background:#242730;border:1px solid rgba(255,255,255,.11);color:#f0f0f4;box-shadow:0 3px 12px rgba(0,0,0,.18)}
-.scan-store-badge svg{width:28px;height:28px}
-.scan-store-badge[data-source="STEAM"]{background:linear-gradient(150deg,#17354a,#196ca4);color:white}
-.scan-store-badge[data-source="EPIC"]{background:#242427;color:#fff}
-.scan-store-badge[data-source="GOG"]{background:linear-gradient(140deg,#632e94,#3c1e65);color:#fff}
-.scan-store-badge[data-source="ITCH"]{background:#e65b66;color:#fff}
-.scan-store-badge[data-source="UNITY"]{background:#292b32;color:white}
-.scan-store-badge[data-source="FAB"]{background:#24347e;color:white}
-.scan-logo-letter{font-size:10px;font-weight:1000;line-height:.92;letter-spacing:-.06em;text-align:center}
-.scan-store-badge[data-source="GOG"] .scan-logo-letter{font-size:14px;letter-spacing:-.08em}
-.scan-store-badge[data-source="FAB"] .scan-logo-letter{font-size:15px;font-style:italic}
+.scan-store-badge{
+  display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;
+  border-radius:12px;background:#242730;border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 3px 12px rgba(0,0,0,.17);
+}
+.scan-store-logo{
+  display:block;width:29px;height:29px;object-fit:contain;
+  filter:brightness(0) invert(1);opacity:.98;
+}
+.scan-store-badge[data-source="STEAM"]{background:linear-gradient(145deg,#164366,#126492)}
+.scan-store-badge[data-source="EPIC"]{background:#27272b}
+.scan-store-badge[data-source="GOG"]{background:linear-gradient(145deg,#633795,#47206c)}
+.scan-store-badge[data-source="ITCH"]{background:#d95161}
+.scan-store-badge[data-source="UNITY"]{background:#33363c}
+.scan-store-badge[data-source="FAB"]{background:linear-gradient(145deg,#264b69,#20374f)}
+.scan-store-badge[data-source="EPIC"] .scan-store-logo{width:26px;height:30px}
+.scan-store-badge[data-source="GOG"] .scan-store-logo{width:32px;height:32px}
+.scan-store-badge[data-source="UNITY"] .scan-store-logo{width:31px;height:31px}
+.scan-store-badge[data-source="FAB"] .scan-store-logo{width:35px;height:32px}
+.scan-store-badge.logo-unavailable{
+  border:1px dashed rgba(255,255,255,.25);
+  background:#2a292d;
+}
 .scan-store-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
 .scan-store-copy strong{font-size:12px;color:#f6f2ef;font-weight:800;line-height:1.25}
 .scan-store-state{display:inline-flex;gap:7px;align-items:center;font-size:11px;color:#a5a2a5;line-height:1.3}
@@ -311,9 +338,8 @@ html[data-theme="dark"] .header{background:rgba(18,18,22,.95)!important;border-c
  .scan-dismiss{font-size:11px;padding:8px 10px;gap:5px}
  .scan-content{padding:18px 0 26px}
  .scan-loading .scan-hero-icon{width:74px;height:74px;margin:14px auto 18px}
- .scan-hero-icon svg{width:47px;height:47px}
- .scan-hero-icon::before{inset:-10px}
- .scan-hero-icon::after{inset:-18px}
+ .scan-loading .scan-hero-icon svg{width:55px;height:55px}
+ .scan-loading .scan-hero-icon::before{inset:-9px}
  .scan-overline span{width:14px}
  .scan-loading .scan-overline{font-size:8px;letter-spacing:.15em;gap:7px}
  .scan-loading h3{font-size:clamp(26px,7.5vw,36px)}
@@ -326,8 +352,11 @@ html[data-theme="dark"] .header{background:rgba(18,18,22,.95)!important;border-c
  .scan-loading .scan-track{height:9px;margin-bottom:14px}
  .scan-stores{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .scan-store-row{min-height:70px;padding:9px 7px;gap:8px}
- .scan-store-badge{flex-basis:34px;width:34px;height:34px;border-radius:9px}
- .scan-store-badge svg{width:22px;height:22px}
+ .scan-store-badge{flex-basis:36px;width:36px;height:36px;border-radius:10px}
+ .scan-store-logo{width:25px;height:25px}
+ .scan-store-badge[data-source="EPIC"] .scan-store-logo{width:22px;height:27px}
+ .scan-store-badge[data-source="GOG"] .scan-store-logo{width:26px;height:26px}
+ .scan-store-badge[data-source="FAB"] .scan-store-logo{width:29px;height:27px}
  .scan-store-copy strong{font-size:10.5px}
  .scan-store-state{font-size:10px}
  .scan-note{padding:8px;margin-top:12px;font-size:10px}
