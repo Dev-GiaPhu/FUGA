@@ -9,9 +9,11 @@ export async function pagePostStatus(env){
   const kv=env.FG_POSTS;if(!kv)return {ok:false,error:"Thiếu KV FG_POSTS"};
   const hour="hour:"+new Date().toISOString().slice(0,13);
   return {ok:true,version:CONFIG.VERSION,postsEnabled:env.ENABLE_PAGE_POSTS==="true",
-    thisHour:await kv.get(hour),weeklyAsset:await kv.get("weekly:v16:asset:"+weekKey()),
+    thisHour:await kv.get(hour),
+    lastPublishAttempt:await kv.get("facebook:last-create-attempt:v1"),
+    weeklyAsset:await kv.get("weekly:v16:asset:"+weekKey()),
     weeklyGames:await kv.get("weekly:v16:games:"+weekKey()),
-    cron:"0 * * * *",weeklyAsset:"Chủ nhật 18:05 VN",weeklyGames:"Chủ nhật 19:05 VN",
+    cron:"0 * * * *", weeklySchedule:["Chủ nhật 18:05 VN","Chủ nhật 19:05 VN"],
     priority:["SALE100","COUPON","SALE","FREE"]};
 }
 

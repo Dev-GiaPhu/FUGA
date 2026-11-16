@@ -13,7 +13,7 @@ export function setCategory(category, updateURL) {
   state.deal = "ALL";
   if(category==="ASSET")state.productType="ASSET";
   else if(category==="DEMO")state.productType="GAME";
-  else if(category==="ALL")state.productType="ALL";
+  else state.productType="ALL";
   loadPage(1);
 
   if (updateURL) {

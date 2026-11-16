@@ -24,41 +24,64 @@ export function epicFormattedPrice(number, fmt, currency, decimals=2) {
 
 export async function scanEpicSales() {
   const result=[];
-  const query=`query {
-    Catalog {searchStore(country:"US",locale:"en-US",start:0,count:100,onSale:true) {
-      elements {
-        id title productSlug urlSlug offerMappings {pageSlug}
-        keyImages {type url}
-        price(country:"US") {totalPrice {
-          originalPrice discountPrice currencyCode currencyInfo {decimals}
-          fmtPrice(locale:"en-US") {originalPrice discountPrice}
-        }}
-      }
-    }}
-  }`;
-  const url="https://www.epicgames.com/graphql?query="+encodeURIComponent(query);
-  const response=await fetch(url,{signal:AbortSignal.timeout(9500),headers:{Accept:"application/json"}});
-  if (!response.ok) throw new Error("Epic Games HTTP "+response.status);
-  const payload=await response.json();
-  if (payload.errors?.length) throw new Error("Epic Games không trả về bộ lọc Sale hợp lệ");
-  const products=payload?.data?.Catalog?.searchStore?.elements;
-  if (!Array.isArray(products)) throw new Error("Epic Games chưa cung cấp danh sách Sale");
-  for (const game of products) {
-    const p=game.price?.totalPrice || {};
-    const old=Number(p.originalPrice), now=Number(p.discountPrice);
-    const slug=epicProductSlug(game);
-    const decimals=Number.isInteger(p.currencyInfo?.decimals)?p.currencyInfo.decimals:2;
-    if (!game.title||!slug||!(old>now&&now>0)) continue;
-    const discount=Math.round(100*(1-now/old));
-    if (!(discount>0 && discount<100)) continue;
-    const original=epicFormattedPrice(old,p.fmtPrice?.originalPrice,p.currencyCode,decimals);
-    const current=epicFormattedPrice(now,p.fmtPrice?.discountPrice,p.currencyCode,decimals);
-    if (!validDiscountPair(current,original,discount)) continue;
-    result.push({id:"EPIC_SALE_"+game.id,source:"EPIC",category:"SALE",kind:"Game",
-      title:game.title,url:"https://store.epicgames.com/en-US/p/"+slug,
-      image:epicOfferImage(game),oldPrice:original,price:current,discount,
-      checkedAt:new Date().toISOString(),confidence:"HIGH"});
+  const seen=new Set();
+  const perPage=100;
+  for (let page=0;page<4;page++) {
+    const start=page*perPage;
+    const query=`query {
+      Catalog {searchStore(country:"US",locale:"en-US",start:${start},count:${perPage},onSale:true) {
+        paging {count total}
+        elements {
+          id title productSlug urlSlug offerMappings {pageSlug}
+          keyImages {type url}
+          price(country:"US") {totalPrice {
+            originalPrice discountPrice currencyCode currencyInfo {decimals}
+            fmtPrice(locale:"en-US") {originalPrice discountPrice}
+          }}
+        }
+      }}
+    }`;
+    const url="https://www.epicgames.com/graphql?query="+encodeURIComponent(query);
+    let payload;
+    try {
+      const response=await fetch(url,{signal:AbortSignal.timeout(9500),headers:{Accept:"application/json"}});
+      if (!response.ok) throw new Error("Epic Games HTTP "+response.status);
+      payload=await response.json();
+      if (payload.errors?.length) throw new Error("Epic Games trả về lỗi GraphQL");
+    }catch(error){
+      if (page===0)throw error;
+      console.warn("Epic Games Sale page",page+1,String(error.message||error).slice(0,140));
+      break;
+    }
+    const catalog=payload?.data?.Catalog?.searchStore;
+    const products=catalog?.elements;
+    if (!Array.isArray(products)) {
+      if (page===0)throw new Error("Epic Games chưa cung cấp danh sách Sale hợp lệ");
+      break;
+    }
+    for (const game of products) {
+      const p=game.price?.totalPrice || {};
+      const old=Number(p.originalPrice),now=Number(p.discountPrice);
+      const slug=epicProductSlug(game);
+      const decimals=Number.isInteger(p.currencyInfo?.decimals)?p.currencyInfo.decimals:2;
+      if (!game.title||!slug||!(old>now&&now>=0))continue;
+      const discount=Math.round(100*(1-now/old));
+      if (!(discount>0 && discount<=100))continue;
+      const original=epicFormattedPrice(old,p.fmtPrice?.originalPrice,p.currencyCode,decimals);
+      const current=epicFormattedPrice(now,p.fmtPrice?.discountPrice,p.currencyCode,decimals);
+      if (!validDiscountPair(current,original,discount))continue;
+      const link="https://store.epicgames.com/en-US/p/"+slug;
+      if (seen.has(link))continue;
+      seen.add(link);
+      result.push({id:"EPIC_SALE_"+game.id,source:"EPIC",category:"SALE",kind:"Game",
+        title:game.title,url:link,image:epicOfferImage(game),
+        oldPrice:original,price:current,discount,
+        checkedAt:new Date().toISOString(),confidence:"HIGH"});
+    }
+    const total=Number(catalog?.paging?.total);
+    if (products.length<perPage || (Number.isFinite(total)&&total>0&&start+products.length>=total))break;
   }
+  if (!result.length) throw new Error("Epic Sale chưa xác minh được cặp giá đang giảm");
   return uniqueOffers(result);
 }
 

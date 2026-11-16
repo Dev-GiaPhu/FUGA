@@ -150,8 +150,8 @@ Cloudflare dùng **UTC**, hệ thống nội dung hiển thị giờ Việt Nam 
 |---|---|
 | `15 * * * *` | Mỗi giờ làm mới **một** cửa hàng; sáu cửa hàng quay vòng, **mỗi cửa hàng 6 giờ/lượt** |
 | `0 * * * *` | Đăng Facebook mỗi giờ, chọn tối đa 1 sản phẩm đã lưu chưa từng đăng |
-| `5 11 * * 1` | Chủ nhật **18:05 VN**: bài tổng hợp Asset Sale |
-| `5 12 * * 1` | Chủ nhật **19:05 VN**: bài tổng hợp Game Sale |
+| `5 11 * * 0` | Chủ nhật **18:05 VN**: bài tổng hợp Asset Sale |
+| `5 12 * * 0` | Chủ nhật **19:05 VN**: bài tổng hợp Game Sale |
 
 Cách này tách chức năng: quét cửa hàng **không chạy trước** bài đăng Facebook. Khi một nguồn lỗi/403, dữ liệu cũ đã xác minh vẫn được giữ trong KV.
 
@@ -230,3 +230,12 @@ Repository có hai workflow:
 Sau khi thêm Secrets: mở **GitHub → Actions → Deploy Cloudflare Worker → Run workflow**. Workflow chạy `npm run check` trước và chỉ triển khai khi kiểm thử thành công. Không đưa API Token vào source code hoặc commit.
 
 Các entrypoint cũ `src/index.js`, `src/utils.js`, `src/images.js`, `src/facebook.js`, `src/messenger.js` vẫn được giữ làm file điều phối/export để các import hiện tại không phải đổi hàng loạt.
+
+
+### Bảo vệ nhịp đăng Facebook
+
+- Worker deploy và truy cập website không gọi Facebook publish.
+- Cron hourly ở đầu mỗi giờ UTC; riêng Chủ nhật 18:00 và 19:00 giờ Việt Nam nhường chỗ cho bản tin lúc 18:05 và 19:05.
+- Tất cả thao tác tạo bài mới dùng KV `facebook:last-create-attempt:v1`, chặn lần tạo bài tiếp theo dưới 60 phút kể cả lệnh quản trị và tác vụ nội bộ.
+- Nếu Graph API lỗi sau khi đã bắt đầu gửi, không tự gửi lại trong 60 phút nhằm tránh bài trùng. Theo dõi `/api/facebook-status` bằng khóa quản trị.
+- KV không có compare-and-swap, nên không thể bảo đảm chống trùng tuyệt đối khi nhiều tiến trình cùng thực hiện trong đúng một mili-giây. Không thêm lệnh đăng bài tự động khi deploy.
