@@ -181,15 +181,14 @@ Không đăng hoặc chụp hình lệnh có chứa secret của bạn.
 
 ## 11. Tìm file để chỉnh sửa
 
-- **Màu sắc, Dark Mode, loading, card, responsive:** `public/app.css`.
-- **Thanh tab, bộ lọc, phân trang, cách gọi API:** `public/app.js`.
-- **Nội dung và thứ tự các khu vực HTML:** `src/website/template.js` (HTML nằm giữa cặp dấu backtick và dễ sửa).
-- **Cấu trúc sản phẩm, loại Free/Sale, giá gốc:** `src/utils.js`.
-- **Trang sản phẩm, giới hạn API của mỗi nền tảng:** `src/sources/[tên nền tảng].js`.
-- **Chu kỳ lưu và lấy 20 sản phẩm:** `src/catalog.js`.
-- **Nội dung, ưu tiên, lịch sử bài Facebook:** `src/facebook.js`.
-- **Thẻ và menu Messenger:** `src/messenger.js`.
-- **Lịch Cron, URL API, Secrets quyền hạn:** `src/index.js`, `wrangler.jsonc`.
+- **Giao diện HTML:** `src/website/template.js`.
+- **CSS:** `public/css/base.css`, `chrome.css`, `catalog.css`, `content.css`, `responsive.css`, `enhancements.css`; `public/app.css` nạp stylesheet theo thứ tự.
+- **JavaScript website:** `public/js/state.js`, `helpers.js`, `products.js`, `filters.js`, `posters.js`, `cards.js`, `render.js`, `catalog.js`, `events.js`; `public/app.js` là entrypoint.
+- **Sản phẩm:** `src/utils/offers.js`; giá `src/utils/pricing.js`; URL `src/utils/urls.js`; HTML `src/utils/html.js`; tiện ích `src/utils/base.js`; HTTP/cache `src/utils/http.js`.
+- **Ảnh:** `src/images/hero.js`, `covers.js`, `proxy.js`, `details.js`.
+- **Facebook:** `src/facebook/publisher.js`, `hourly.js`, `weekly.js`, `status.js`.
+- **Messenger:** `src/messenger/api.js`, `menu.js`, `commands.js`, `cards.js`, `handlers.js`, `webhook.js`.
+- **Nguồn:** `src/sources/[tên nền tảng].js`; **danh mục/KV:** `src/catalog.js`; **Worker router:** `src/index.js`; **Cron/binding:** `wrangler.jsonc`.
 
 Mỗi lần sửa code, chạy `npm run check`, sau đó `npm run deploy`. Không phải copy tất cả các file thủ công vào một editor Worker.
 
@@ -218,3 +217,16 @@ Sử dụng bản code V16.2 ở thư mục `backup/`, hoặc chọn deployment 
 **Giới hạn kiểm thử đã thực hiện:** kiểm tra cú pháp Node.js, kiểm thử tự động 20 card, tìm kiếm theo loại, KV dùng lại, giữ chu kỳ 6h trên bản lưu, đăng ưu tiên Sale 100% và không tạo bài thứ hai trong cùng một giờ qua dữ liệu giả lập. Chưa thử trực tiếp các API cửa hàng, giao diện trên nhiều trình duyệt, Messenger Page hoặc Facebook Page thật trên tài khoản của bạn.
 
 > **Bổ sung sau khi đối chiếu tài liệu Cloudflare 2026:** Cron Cloudflare dùng Chủ nhật = `1`, không dùng `0`. Bản hướng dẫn này đã sửa đồng bộ `wrangler.jsonc` và `src/index.js`; `keep_vars: true` giữ biến thường do Dashboard thiết lập khi triển khai. Xem thêm `CAI_DAT_TUNG_BUOC.md`.
+
+
+## 14. Kiểm tra và triển khai từ GitHub
+
+Repository có hai workflow:
+- **FGUA CI:** tự chạy kiểm thử và kiểm tra cú pháp khi push hoặc tạo Pull Request.
+- **Deploy Cloudflare Worker:** chạy thủ công trong tab Actions sau khi thêm hai GitHub Actions Secrets:
+  - `CLOUDFLARE_API_TOKEN`: API Token Cloudflare có quyền triển khai Workers và đọc binding KV.
+  - `CLOUDFLARE_ACCOUNT_ID`: Account ID chứa Worker `free-games-messenger`.
+
+Sau khi thêm Secrets: mở **GitHub → Actions → Deploy Cloudflare Worker → Run workflow**. Workflow chạy `npm run check` trước và chỉ triển khai khi kiểm thử thành công. Không đưa API Token vào source code hoặc commit.
+
+Các entrypoint cũ `src/index.js`, `src/utils.js`, `src/images.js`, `src/facebook.js`, `src/messenger.js` vẫn được giữ làm file điều phối/export để các import hiện tại không phải đổi hàng loạt.

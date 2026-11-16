@@ -11,7 +11,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 
 <title>FG&UA — Games, Assets & Deals</title>
 
-<link rel="stylesheet" href="/app.css?v=17">
+<link rel="stylesheet" href="/app.css?v=18">
 </head>
 
 <body>
@@ -344,7 +344,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
   </div>
 </footer>
 
-<script defer src="/app.js?v=17"></script>
+<script type="module" src="/app.js?v=18"></script>
 
 </body>
 </html>`;
