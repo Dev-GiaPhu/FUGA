@@ -79,6 +79,11 @@
     gap:12px;
   }
 
+  .brand-logo {
+    max-height:44px;
+    max-width:110px;
+  }
+
   .brand-mark {
     font-size:15px;
   }
