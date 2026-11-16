@@ -23,7 +23,7 @@ for(const path of ["/app.css","/css/base.css","/app.js","/js/state.js"]){
  assert.ok(!body.toLowerCase().includes("<!doctype html"),"HTML returned instead of "+path);
  console.log("ASSET_OK",path,body.length);
 }
-for(const brand of ["steam","epic","gog","itch","unity","fab"]){
+for(const brand of ["steam","epic","gog","itch","unity","fab-official"]){
  const path="/brands/"+brand+".svg";
  const response=await get(path);
  const mime=response.headers.get("content-type")||"";
@@ -33,7 +33,13 @@ for(const brand of ["steam","epic","gog","itch","unity","fab"]){
    "Real brand artwork missing or invalid: "+path);
  assert.ok(!source.toLowerCase().includes("<!doctype html"),"HTML instead of SVG: "+path);
 }
-console.log("BRAND_LOGOS_OK","STEAM EPIC GOG ITCH UNITY FAB");
+const fabResult=await get("/brands/fab-official.svg");
+const officialFab=await fabResult.text();
+assert.match(officialFab,/<svg[^>]*viewBox="0 0 24 24"/);
+assert.match(officialFab,/fill="#ffffff"/);
+assert.equal((officialFab.match(/<path\b/g)||[]).length,3);
+assert.doesNotMatch(officialFab,/<ellipse\b|<rect\b/);
+console.log("BRAND_LOGOS_OK","STEAM EPIC GOG ITCH UNITY FAB-OFFICIAL");
 
 const html=await(await get("/")).text();
 assert.match(html,/<title>FreeGames —/,"Website title must use FreeGames");
