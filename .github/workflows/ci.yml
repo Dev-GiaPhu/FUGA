@@ -29,5 +29,16 @@ jobs:
           python scripts/prepare-cursors.py
       - name: Run tests and syntax checks
         run: npm run check
+      - name: Browser-verify seasonal cursor is actually visible
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright-core@1.56.1
+          node scripts/verify-visible-cursor-browser.mjs
+      - name: Upload browser cursor proof
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seasonal-cursor-browser-proof
+          path: seasonal-cursor-browser-proof.png
+          if-no-files-found: ignore
       - name: Verify Wrangler bundle and public assets
         run: npx wrangler deploy --dry-run --outdir .wrangler-check
