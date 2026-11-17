@@ -1,6 +1,7 @@
 /** FG&UA V17 — Module extracted from V16.2 with original functionality preserved. */
 import { tidy, timestamp, validStoreURL, imageHostAllowed, cleanProductTitle, uniqueOffers, textOnly, metaImage, fetchStorePage } from "../utils.js";
 import { readStorefrontPages } from "./pagination.js";
+import {scanFabPublicListings} from "./fab-api.js";
 
 export function fabOfferDeadline(html) {
   const heading = textOnly(html).match(
@@ -69,9 +70,9 @@ export function fabSalePrice(text) {
   return null;
 }
 
-export async function scanFabAssets(dealType) {
+export async function scanFabAssets(dealType,{maxDetails,pagesOverride}={}) {
   const pages=await readStorefrontPages(FAB_OFFICIAL_PAGES[dealType],{
-    pages:dealType==="SALE"?3:2,maxChars:1400000,timeout:8500
+    pages:pagesOverride|| (dealType==="SALE"?3:2),maxChars:1400000,timeout:8500
   });
   const allLinks=[];
   for(const page of pages){
@@ -80,7 +81,7 @@ export async function scanFabAssets(dealType) {
     }
   }
   const links=[...new Map(allLinks.map(link=>[link.url,link])).values()]
-    .slice(0,dealType==="FREE"?12:14);
+    .slice(0,Math.min(maxDetails|| (dealType==="FREE"?12:14),dealType==="FREE"?12:14));
   if(!links.length)throw new Error("Fab chưa trả về liên kết ưu đãi");
   const freeDeadline=dealType==="FREE"?fabOfferDeadline(pages[0].html):"";
   if(freeDeadline&&timestamp(freeDeadline)<=Date.now())return [];
@@ -125,14 +126,14 @@ export async function scanFabAssets(dealType) {
   return uniqueOffers(offers);
 }
 
-export async function scanFabPermanentFree() {
+export async function scanFabPermanentFree({maxDetails=9}={}) {
   const listingURL="https://www.fab.com/search?is_free=1";
   const response=await fetch(listingURL,{
     signal:AbortSignal.timeout(9000),headers:{Accept:"text/html"}
   });
   if(!response.ok)throw new Error("Fab Free HTTP "+response.status);
   const html=(await response.text()).slice(0,1300000);
-  const links=fabListingLinks(html).slice(0,9);
+  const links=fabListingLinks(html).slice(0,Math.min(9,maxDetails));
   const offers=[];
   let cursor=0;
   async function worker(){while(cursor<links.length){
@@ -159,4 +160,70 @@ export async function scanFabPermanentFree() {
   }}
   await Promise.all(Array.from({length:3},worker));
   return uniqueOffers(offers);
+}
+
+/** Cursor scan of current Fab FREE products. Unlike HTML page=N, this follows
+ * the genuine public API's cursors and excludes promoted paid results even
+ * when the API's is_free=1 filter returns them.
+ */
+export async function scanFabCatalogFree({cursor="",pages=8}={}){
+ const data=await scanFabPublicListings("FREE",{cursor,pages});
+ const now=new Date().toISOString();
+ const offers=data.listings.map(item=>({
+   id:"FAB_SEARCH_FREE_"+item.id,source:"FAB",category:"ASSET",dealType:"FREE",
+   asset:true,platform:"Fab",kind:"Fab Free Asset",title:item.title,url:item.url,
+   image:item.image,price:"Miễn phí",oldPrice:"",discount:0,
+   freePermanent:false,checkedAt:now,verifiedAt:now,confidence:"HIGH"
+ }));
+ return {offers:uniqueOffers(offers),nextCursor:data.nextCursor};
+}
+
+/** Price validation stays on the official individual Fab product page.
+ * isDiscounted alone is NOT proof of the sale amount or original price.
+ */
+export async function scanFabCatalogSales({cursor="",pages=5,maxDetails=8}={}){
+ const data=await scanFabPublicListings("SALE",{cursor,pages});
+ const eligible=data.listings.slice(0,Math.min(8,maxDetails));
+ const offers=[];let pos=0;
+ async function worker(){
+   while(pos<eligible.length){
+     const item=eligible[pos++];
+     try{
+       const page=await fetchStorePage({source:"FAB",url:item.url});
+       if(!page?.html)continue;
+       const verified=fabSalePrice(page.html.slice(0,100000));
+       if(!verified)continue;
+       const pageImage=metaImage(page.html,item.url);
+       offers.push({
+         id:"FAB_SEARCH_SALE_"+item.id,source:"FAB",category:"ASSET",dealType:"SALE",
+         asset:true,platform:"Fab",kind:"Fab Game Asset",
+         title:item.title,url:item.url,image:item.image||
+           (imageHostAllowed(pageImage,"FAB")?pageImage:""),
+         price:verified.price,oldPrice:verified.oldPrice,discount:verified.discount,
+         checkedAt:new Date().toISOString(),verifiedAt:new Date().toISOString(),
+         confidence:"HIGH"
+       });
+     }catch(error){
+       console.warn("Fab public sale detail unavailable:",String(error?.message||error).slice(0,90));
+     }
+   }
+ }
+ await Promise.all(Array.from({length:3},worker));
+ return {offers:uniqueOffers(offers),nextCursor:data.nextCursor};
+}
+
+/** Pair the larger public catalog with verified HTML listing fallback. */
+export async function scanFabVerifiedSales(options={}){
+ const results=await Promise.allSettled([
+   scanFabCatalogSales(options),
+   scanFabAssets("SALE",{maxDetails:7,pagesOverride:2})
+ ]);
+ if(results.every(item=>item.status==="rejected"))
+   throw new Error("Fab sale sources temporarily unavailable");
+ const api=results[0].status==="fulfilled"?results[0].value:null;
+ const html=results[1].status==="fulfilled"?results[1].value:[];
+ const offers=uniqueOffers([...(api?.offers||[]),...html]);
+ // On an upstream API outage, preserve the last known cursor rather than
+ // restarting the catalog sweep from page one each time.
+ return api?{offers,nextCursor:api.nextCursor}:{offers};
 }

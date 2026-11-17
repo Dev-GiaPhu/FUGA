@@ -48,6 +48,23 @@ assert.ok(html.includes('class="brand-mark">FG.</span>'),"Text logo fallback is 
 assert.ok(html.includes("FREEGAMES • ƯU ĐÃI GAME"),"Top utility bar must use FreeGames");
 assert.ok(!html.includes("FGASSETS • GAME DEALS & ASSETS"),"Old ecosystem label must be removed");
 assert.ok(!html.includes("id=\"source-health\""),"Crawler diagnostics must not be rendered publicly");
+
+assert.ok(html.includes('id="coffee-open"'),"Donate Coffee button missing");
+assert.ok(html.includes('id="coffee-dialog"'),"Donate Coffee modal missing");
+const donateConfigResponse=await get("/donate/config.json");
+const donateConfig=await donateConfigResponse.json();
+assert.equal(typeof donateConfig.enabled,"boolean","Public Donate config invalid");
+assert.match(donateConfigResponse.headers.get("cache-control")||"",/no-cache/,
+  "Donate config must revalidate after GitHub updates");
+const donateModule=await(await get("/js/donate.js")).text();
+assert.match(donateModule,/showModal/,"Accessible donate dialog JS missing");
+assert.match(donateModule,/config\?\.enabled!==true/,"Disabled donate state must remain safe");
+const filterCSS=await(await get("/css/premium.css")).text();
+assert.match(filterCSS,/\.catalog \.aside-inner\{/,"Filter sidebar styling not deployed");
+assert.match(filterCSS,/max-height:calc\(100dvh - 125px\)/,
+  "Scrollable filter sidebar not deployed");
+console.log("DONATE_SCROLL_FILTER_OK","config + modal + independent scrollbar");
+
 assert.ok(html.includes('id="scroll-sentinel"'),"Infinite-scroll observer sentinel missing");
 assert.ok(html.includes('id="pagination"'),"Accessible load-more fallback missing");
 const liveCatalogJS=await get("/js/catalog.js");

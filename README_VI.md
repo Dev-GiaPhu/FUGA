@@ -278,3 +278,25 @@ Các entrypoint cũ `src/index.js`, `src/utils.js`, `src/images.js`, `src/facebo
 - **Khác biệt quan trọng:** vô hạn cuộn của website là vô hạn *theo số sản phẩm có trong KV*. Các nền tảng như itch.io có lượng sản phẩm rất lớn; không thể nói rằng hệ thống đã quét **toàn bộ** kho hàng của tất cả cửa hàng. Các API, vùng giá, chống bot và giới hạn Cloudflare vẫn quyết định mức bao phủ thực tế. Không lấy bừa các sản phẩm chưa xác minh để tăng chỉ số.
 - Để tránh nguồn không cập nhật được do **giới hạn Workers Free 50 yêu cầu ngoài / lần gọi**, mỗi lượt itch.io ưu tiên thêm trang listing nhưng chỉ xác minh chi tiết tối đa 7 sản phẩm Sale game và 7 asset; Fab giới hạn tối đa 12 lượt xác minh Free, 14 Sale, 9 Free thường trực. Các lượt xác minh bổ sung cho giá gốc được giới hạn 3 trên các nguồn này. Worker trả dữ liệu đã thu được thay vì quét quá giới hạn rồi mất kết quả.
 - **Giữ nguyên** lịch quét cố định `00:00, 06:00, 12:00, 15:00` giờ Việt Nam cùng các phút lệch nguồn đã thiết lập. Làm mới thủ công không thay lịch này. Toàn bộ cron và cách đăng bài Facebook không thay đổi.
+
+## 19. Thanh lọc cuộn riêng, Fab API và Donate Coffee
+
+### Cuộn sidebar bộ lọc
+- Thanh bộ lọc được giữ cố định tương đối khi xem sản phẩm; nếu cao hơn màn hình, vùng sidebar có thanh cuộn độc lập. Dùng chuột, trackpad hoặc bàn phím trong khu vực này để thấy toàn bộ các nền tảng, loại sản phẩm, điều kiện và nút Xóa bộ lọc. Trên màn hình hẹp bộ lọc vẫn có vùng cuộn riêng thay vì bị cắt.
+
+### Tăng độ bao phủ Fab
+- Kết hợp trang danh mục chính thức với **giao diện tìm kiếm công khai chỉ đọc của Fab** tại `https://www.fab.com/i/listings/search`; API có phân trang `cursors.next`. Mỗi phiên quét lưu cursor theo loại feed trong KV để phiên tiếp theo tiếp tục từ vị trí cũ, không tự dời lịch quét.
+- Kết quả FREE chỉ được đưa vào khi **trường `isFree` thực sự là `true`**. Vì Fab có thể trả cả sản phẩm trả phí khi query sử dụng `is_free=1`, không được suy diễn toàn bộ kết quả là miễn phí.
+- Kết quả Sale chỉ được đưa vào khi có `isDiscounted===true` **và** kiểm chứng được giá gốc, giá giảm và phần trăm trên chính trang sản phẩm Fab; giữ quét HTML Sale hiện tại làm nguồn bổ sung/fallback.
+- Để tăng số sản phẩm được tìm thấy qua các khung quét, các phiên định kỳ giữ lại các sản phẩm Fab vừa xác minh: Sale không quá 36 giờ; sản phẩm miễn phí không quá 72 giờ. Các mục đã hết hạn hoặc không còn bằng chứng hợp lệ không được giữ vô thời hạn.
+- Không yêu cầu đăng nhập hoặc truy cập thư viện người dùng; không có thao tác thêm vào giỏ hàng hay mua hàng. Dữ liệu hiển thị vẫn phụ thuộc vào API công khai và giới hạn Worker. Không cam kết toàn bộ kho Fab được lập chỉ mục ngay trong một lần.
+
+### Donate Coffee từ GitHub
+- Nút **Mời cà phê** nằm ở góc dưới bên phải, mở panel chứa QR và các thông tin thanh toán đã được chủ website chủ động công khai.
+- Cấu hình: `public/donate/config.json`. Ảnh QR tải lên `public/donate/qr.png`. Trong cấu hình có `enabled`, `displayName`, `bankName`, `accountHolder`, `accountNumber`, `message`, `qrImage`. Khi chưa cấu hình, panel hiển thị thông báo đang cập nhật.
+- Sau khi tải QR và chỉnh JSON, chỉ cần commit vào `main`; GitHub Actions triển khai tệp công khai. Xem hướng dẫn chi tiết trong `public/donate/README.md`.
+- **Không đặt thông tin đăng nhập, mật khẩu, mã xác thực, số thẻ hay dữ liệu riêng tư trong JSON này**. QR và các trường được điền sẽ công khai với mọi khách truy cập. Tính năng chỉ trình bày thông tin chuyển khoản, không tự xử lý thanh toán.
+
+### Lịch hệ thống
+- Không chỉnh cron cập nhật nguồn cố định theo giờ Việt Nam: **00:00 / 06:00 / 12:00 / 15:00** và các phút xử lý riêng theo nguồn.
+- Không chỉnh lịch đăng Facebook hoặc lịch xử lý Messenger.
