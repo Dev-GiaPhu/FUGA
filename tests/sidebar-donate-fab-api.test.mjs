@@ -77,7 +77,7 @@ test("public Donate Coffee button opens accessible dialog, configurable via GitH
  // Do not require the owner to remove genuine public donation details.
  assert.equal(typeof config.enabled,"boolean");
  assert.ok(!("password" in config)&&!("otp" in config)&&!("pin" in config));
- assert.match(config.qrImage,/^\\/donate\\/[a-z0-9_-]+\\.(?:png|jpe?g|webp)$/i);
+ assert.match(config.qrImage,new RegExp("^/donate/[a-z0-9_-]+[.](?:png|jpe?g|webp)$","i"));
  assert.match(css,/\.coffee-dialog::backdrop/);
  const paths=[];
  const response=await worker.fetch(new Request("https://freegames.fgassets.id.vn/donate/config.json"),{
