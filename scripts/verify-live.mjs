@@ -185,18 +185,30 @@ assert.match(filterCSS,/repeating-conic-gradient\(/,
   "Outer rotating HUD ticks are missing");
 console.log("SCAN_TECH_ORBIT_OK","inner and outer counter-rotating rings");
 
-assert.ok(html.includes('id="scroll-sentinel"'),"Infinite-scroll observer sentinel missing");
-assert.ok(html.includes('id="pagination"'),"Accessible load-more fallback missing");
+assert.ok(!html.includes('id="scroll-sentinel"'),
+  "Old infinite-scroll observer sentinel must be removed");
+assert.ok(html.includes('id="pagination"'),
+  "Accessible 20-product pagination controls are missing");
 const liveCatalogJS=await get("/js/catalog.js");
 const liveCatalogSource=await liveCatalogJS.text();
-assert.match(liveCatalogSource,/IntersectionObserver/,"Automatic load-more observer not deployed");
-assert.match(liveCatalogSource,/state\.items\.concat\(data\.offers\)/,"Next-page append not deployed");
+assert.ok(!liveCatalogSource.includes("new IntersectionObserver("),
+  "Automatic prefetch must never load all pages");
+assert.ok(!liveCatalogSource.includes("state.items.concat("),
+  "Loaded products must not accumulate across pages");
+assert.match(liveCatalogSource,/state\.items=data\.offers;/,
+  "Each page must replace the old product list");
+assert.match(liveCatalogSource,/pageSize:"20"/,
+  "Server-side page request must be limited to 20 products");
+assert.match(liveCatalogSource,/pageButton\("Tiếp ›"/,
+  "Next-page navigation is missing");
 const liveRenderer=await(await get("/js/render.js")).text();
-assert.match(liveRenderer,/\+"\+"/,"Stat counters must show indexed N+");
-assert.match(liveRenderer,/items\.slice\(previousVisible\)/,"Card appending not deployed");
+assert.match(liveRenderer,/grid\.replaceChildren\(\)/,
+  "Grid must clear old page products when moving to the next page");
+assert.match(liveRenderer,/\+"\\+"|format\(Math\.max/, 
+  "Stat counters must retain current data");
 assert.match(liveCatalogJS.headers.get("cache-control")||"",/no-cache/,
   "Imported JavaScript may remain stale in the browser");
-console.log("INFINITE_SCROLL_OK","observer + append + counters + asset revalidation");
+console.log("CATALOG_PAGINATION_OK","20 products per page, explicit navigation, no auto-append");
 
 assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>[^<]+<\/script>/i.test(html),"All executable scripts must be external");
 const secureHome=await get("/");
