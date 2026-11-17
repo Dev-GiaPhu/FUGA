@@ -390,3 +390,94 @@ html[data-theme="dark"] .header{background:rgba(18,18,22,.95)!important;border-c
 #pagination .load-more-button{min-width:180px;min-height:44px;padding:10px 24px;background:var(--fg-elevated);color:var(--ink);border:1px solid var(--fg-elevated-border);border-radius:9px;font-size:12px;font-weight:800}
 #pagination .load-more-button:hover{color:var(--orange);border-color:var(--orange);background:var(--fg-soft)}
 .scroll-sentinel{height:2px;width:100%;pointer-events:none}
+
+/* Sidebar: keep every filter reachable independently of page height. */
+@media (min-width:961px){
+  .catalog .aside-inner{
+    position:sticky;top:108px;
+    max-height:calc(100dvh - 125px);min-height:0;
+    overflow-y:auto;overflow-x:hidden;
+    overscroll-behavior-y:contain;
+    padding:0 10px 12px 0;
+    scrollbar-width:thin;
+    scrollbar-color:var(--orange) transparent;
+  }
+  .catalog .aside-inner::-webkit-scrollbar{width:6px}
+  .catalog .aside-inner::-webkit-scrollbar-thumb{border-radius:30px;background:var(--orange)}
+  .catalog .aside-inner::-webkit-scrollbar-track{background:transparent}
+}
+@media (max-width:960px){
+  .catalog .aside-inner{
+    position:static;top:auto;
+    max-height:min(58dvh,540px);min-height:0;
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+    padding:0 12px 12px 0;scrollbar-width:thin;
+    scrollbar-color:var(--orange) transparent;
+  }
+}
+/* Voluntary support: one compact control, standalone accessible modal. */
+.coffee-float{
+  position:fixed;z-index:190;right:max(20px,env(safe-area-inset-right,0px) + 12px);
+  bottom:max(20px,env(safe-area-inset-bottom,0px) + 12px);
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  min-height:48px;padding:12px 18px;border-radius:12px;
+  border:1px solid rgba(244,133,79,.72);
+  background:#222022;color:#fff4ee;
+  font-size:12px;font-weight:850;letter-spacing:.02em;
+  box-shadow:0 8px 30px rgba(0,0,0,.25);
+  cursor:pointer;
+}
+.coffee-float:hover,.coffee-float:focus-visible{
+  background:#35231d;border-color:#ff985d;color:#fff;
+}
+.coffee-float svg{width:19px;height:19px;color:#ff9559;flex:none}
+.coffee-dialog{
+  position:fixed;inset:0;margin:auto;padding:0;
+  width:min(440px,calc(100vw - 32px));max-width:440px;
+  max-height:min(92dvh,720px);overflow-y:auto;
+  color:var(--ink);background:var(--white);
+  border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 24px 90px rgba(0,0,0,.38);
+}
+.coffee-dialog:not([open]){display:none}
+.coffee-dialog::backdrop{background:rgba(10,10,12,.76);backdrop-filter:blur(4px)}
+.coffee-panel{padding:24px}
+.coffee-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.coffee-eyebrow{color:var(--orange);font-weight:900;font-size:10px;letter-spacing:.14em}
+.coffee-close{
+  width:36px;height:36px;flex:none;
+  border-radius:9px;background:var(--fg-elevated);
+  color:var(--ink);border:1px solid var(--line);
+  font-size:25px;line-height:1;cursor:pointer;
+}
+.coffee-dialog h2{margin:13px 0 8px;font-size:23px;letter-spacing:-.035em;line-height:1.2}
+.coffee-dialog p{color:var(--muted);font-size:12px;line-height:1.75;margin:0}
+.coffee-details{margin-top:18px}
+.coffee-loading,.coffee-empty{padding:20px 12px;text-align:center;border:1px dashed var(--line);border-radius:11px}
+.coffee-qr{
+  width:min(275px,100%);margin:0 auto 18px;padding:12px;
+  display:block;object-fit:contain;aspect-ratio:1;
+  background:#fff;border:1px solid #e4e2de;border-radius:12px;
+}
+.coffee-bank{margin:0;display:grid;gap:8px}
+.coffee-bank-row{
+  display:grid;grid-template-columns:105px minmax(0,1fr);align-items:start;
+  gap:12px;padding:10px 0;border-bottom:1px solid var(--line);
+}
+.coffee-bank-row dt{font-size:11px;color:var(--muted)}
+.coffee-bank-row dd{margin:0;min-width:0;font-size:13px;font-weight:800;overflow-wrap:anywhere}
+.coffee-bank-copy{
+  display:inline-flex;gap:7px;align-items:center;justify-content:center;
+  margin-top:13px;padding:10px 14px;border-radius:8px;
+  border:1px solid var(--orange);background:var(--fg-soft);
+  color:var(--orange);font-weight:800;cursor:pointer;
+}
+.coffee-dialog .coffee-footnote{
+  margin-top:18px;font-size:10px;color:var(--muted);
+  border-top:1px solid var(--line);padding-top:12px;
+}
+@media(max-width:640px){
+ .coffee-float{padding:12px 14px;right:12px;bottom:12px;min-height:44px}
+ .coffee-panel{padding:20px}
+ .coffee-dialog{width:calc(100vw - 24px)}
+}
