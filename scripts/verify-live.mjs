@@ -70,6 +70,30 @@ console.log("HEALTH_OK",health.version,health.service);
 
 html=liveHTML;
 
+// Seasonal cursor assets and logic must be present in the deployed build.
+const seasonalCSS=await(await get("/css/seasons.css")).text();
+assert.match(seasonalCSS,/html\[data-season="winter"\]/,"Winter cursor palette missing");
+assert.match(seasonalCSS,/@media \(hover:hover\) and \(pointer:fine\)/,
+  "Pointer accessibility media query missing");
+const seasonalJS=await(await get("/js/seasons.js")).text();
+assert.match(seasonalJS,/Asia\/Ho_Chi_Minh/,"Vietnam timezone seasonal clock missing");
+assert.match(seasonalJS,/setInterval\(refresh,60\*1000\)/,"Automatic seasonal recheck missing");
+const entryJS=await(await get("/app.js")).text();
+assert.match(entryJS,/startSeasonClock\(\)/,"Seasonal cursor controller not activated");
+const entryCSS=await(await get("/app.css")).text();
+assert.match(entryCSS,/css\/seasons\.css/,"Seasonal style import missing");
+for(const season of ["spring","summer","autumn","winter"]){
+ for(const suffix of ["","-pointer"]){
+  const path="/cursors/"+season+suffix+".svg";
+  const response=await get(path);
+  assert.match(response.headers.get("content-type")||"",/image\/svg\+xml/i,
+    "Invalid seasonal cursor MIME: "+path);
+  const svg=await response.text();
+  assert.ok(svg.includes("<svg")&&svg.includes("<path"),"Invalid cursor SVG: "+path);
+ }
+}
+console.log("SEASONAL_CURSORS_OK","8 icons + Vietnam clock + accessible cursor styles");
+
 
 assert.match(html,/<title>FreeGames —/,"Website title must use FreeGames");
 assert.ok(html.includes('class="brand-logo" src="/logo.png?v='),"Image logo HTML is missing");
