@@ -160,3 +160,10 @@ html[data-theme="dark"] .price-info{border-color:var(--line)}
 .pagination button:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:700px){.utility .wrap{justify-content:space-between}.utility-refresh{margin-left:0;white-space:nowrap}.controls{grid-template-columns:1fr}}
 
+
+/* FG&UA: real 20-card pagination, never auto-append the next page. */
+.pagination .pagination-note{flex-basis:100%;text-align:center;color:var(--muted);font-size:12px;font-weight:650;margin-top:2px}
+.pagination .pagination-ellipsis{display:inline-flex;align-items:center;justify-content:center;min-width:20px;color:var(--muted)}
+.pagination button[aria-current="page"]{opacity:1;cursor:default}
+.pagination button:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+@media(max-width:600px){.pagination{gap:5px}.pagination button{min-width:34px;height:36px;padding:0 7px}}
