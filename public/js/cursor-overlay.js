@@ -16,8 +16,7 @@ const LINK_SELECTOR=[
 ].join(",");
 const TEXT_SELECTOR=[
  "textarea","[contenteditable]","[role=textbox]",
- "input:not([type=button]):not([type=submit]):not([type=reset])",
- "input:not([type=checkbox]):not([type=radio])"
+ "input:not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file])"
 ].join(",");
 const VALID_SEASONS=new Set(["spring","summer","autumn","winter"]);
 
