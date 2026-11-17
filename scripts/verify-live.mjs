@@ -70,8 +70,8 @@ console.log("HEALTH_OK",health.version,health.service);
 
 html=liveHTML;
 
-// Cloudflare may serve a new Worker version while static assets propagate
-// through a different edge. Verify fresh file contents, not merely HTTP 200.
+// Cloudflare may serve new HTML before the matching stylesheet and JS modules.
+// Confirm the site's fixed original palette and cursor-only owner-upload paths.
 async function freshSeasonalAsset(path,check){
  let last="not fetched";
  for(let attempt=0;attempt<24;attempt++){
@@ -81,7 +81,7 @@ async function freshSeasonalAsset(path,check){
     headers:{"Cache-Control":"no-cache"}
    });
    const body=await response.text();
-   if(response.ok && check(body))return {response,body};
+   if(response.ok&&check(body))return {response,body};
    last="HTTP "+response.status+"; content matched="+check(body);
   }catch(error){last=String(error.message||error).slice(0,100)}
   if(attempt<23)await new Promise(resolve=>setTimeout(resolve,1750));
@@ -89,26 +89,29 @@ async function freshSeasonalAsset(path,check){
  throw Error("Fresh seasonal asset unavailable: "+path+" ("+last+")");
 }
 const {body:seasonalCSS}=await freshSeasonalAsset("/css/seasons.css",
-  body=>body.includes('html[data-season="winter"]'));
+  body=>body.includes('url("/cursors/winter.png")'));
 assert.ok(seasonalCSS.includes("@media (hover:hover) and (pointer:fine)"),
-  "Pointer accessibility media query missing");
+  "Seasonal cursor must be mouse-only");
+for(const season of ["spring","summer","autumn","winter"]){
+ assert.ok(seasonalCSS.includes("/cursors/"+season+".png"),
+   "Owner-uploaded cursor slot missing: "+season);
+ assert.ok(seasonalCSS.includes("/cursors/"+season+"-pointer.png"),
+   "Optional pointer slot missing: "+season);
+}
+for(const forbidden of ["--orange","--paper","--fg-glow","--fg-soft","background:","color:"]){
+ assert.ok(!seasonalCSS.includes(forbidden),
+   "Seasonal CSS unexpectedly changes website color: "+forbidden);
+}
 const {body:seasonalJS}=await freshSeasonalAsset("/js/seasons.js",
   body=>body.includes("Asia/Ho_Chi_Minh"));
 assert.ok(seasonalJS.includes("setInterval(refresh,60*1000)"),
   "Automatic seasonal recheck missing");
 await freshSeasonalAsset("/app.js",body=>body.includes("startSeasonClock()"));
 await freshSeasonalAsset("/app.css",body=>body.includes("css/seasons.css"));
-for(const season of ["spring","summer","autumn","winter"]){
- for(const suffix of ["","-pointer"]){
-  const path="/cursors/"+season+suffix+".svg";
-  const {response,body:svg}=await freshSeasonalAsset(path,
-   body=>body.includes("<svg")&&body.includes("<path"));
-  assert.ok((response.headers.get("content-type")||"").includes("image/svg+xml"),
-    "Invalid seasonal cursor MIME: "+path);
-  assert.ok(svg.includes("<path"),"Invalid cursor SVG: "+path);
- }
-}
-console.log("SEASONAL_CURSORS_OK","8 icons + Vietnam clock + accessible cursor styles");
+const premiumCSS=await(await get("/css/premium.css")).text();
+assert.ok(premiumCSS.includes("--orange:#ee6331"),
+  "Original FreeGames palette must be preserved");
+console.log("SEASONAL_UPLOAD_SLOTS_OK","4 uploaded PNG paths + 4 optional pointer paths; original website colors preserved");
 
 assert.match(html,/<title>FreeGames —/,"Website title must use FreeGames");
 assert.ok(html.includes('class="brand-logo" src="/logo.png?v='),"Image logo HTML is missing");
