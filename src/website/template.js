@@ -332,8 +332,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
         <span class="page-loading-spinner" aria-hidden="true"></span>
         <span>Đang tải trang sản phẩm từ danh sách đã lưu…</span>
       </div>
-      <nav id="pagination" class="pagination" aria-label="Tải thêm sản phẩm" hidden></nav>
-      <div id="scroll-sentinel" class="scroll-sentinel" aria-hidden="true"></div>
+      <nav id="pagination" class="pagination" aria-label="Chuyển trang sản phẩm" hidden></nav>
 
     </div>
 
