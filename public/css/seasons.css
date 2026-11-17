@@ -1,0 +1,74 @@
+/* Real-time Vietnamese seasons: website accent and custom mouse pointers.
+ * Spring (Feb-Apr) green | Summer (May-Jul) gold |
+ * Autumn (Aug-Oct) orange | Winter (Nov-Jan) ice blue.
+ * Pointer artwork is self-hosted, static SVG; no external scripts or tracking.
+ */
+html[data-season="spring"]{
+  --orange:#267a50;--fg-glow:rgba(49,157,99,.20);--fg-soft:rgba(49,157,99,.085);
+  --fg-cursor:url("/cursors/spring.svg") 4 4, auto;
+  --fg-cursor-click:url("/cursors/spring-pointer.svg") 18 10, pointer;
+}
+html[data-season="summer"]{
+  --orange:#a07404;--fg-glow:rgba(210,163,33,.21);--fg-soft:rgba(210,163,33,.085);
+  --fg-cursor:url("/cursors/summer.svg") 4 4, auto;
+  --fg-cursor-click:url("/cursors/summer-pointer.svg") 18 10, pointer;
+}
+html[data-season="autumn"]{
+  --orange:#d95728;--fg-glow:rgba(238,99,49,.20);--fg-soft:rgba(238,99,49,.075);
+  --fg-cursor:url("/cursors/autumn.svg") 4 4, auto;
+  --fg-cursor-click:url("/cursors/autumn-pointer.svg") 18 10, pointer;
+}
+html[data-season="winter"]{
+  --orange:#286da7;--fg-glow:rgba(68,152,220,.22);--fg-soft:rgba(68,152,220,.085);
+  --fg-cursor:url("/cursors/winter.svg") 4 4, auto;
+  --fg-cursor-click:url("/cursors/winter-pointer.svg") 18 10, pointer;
+}
+html[data-theme="dark"][data-season="spring"]{
+  --orange:#74dca2;--fg-glow:rgba(116,220,162,.25);--fg-soft:rgba(116,220,162,.085);
+}
+html[data-theme="dark"][data-season="summer"]{
+  --orange:#ffcd50;--fg-glow:rgba(255,205,80,.22);--fg-soft:rgba(255,205,80,.085);
+}
+html[data-theme="dark"][data-season="autumn"]{
+  --orange:#ff824b;--fg-glow:rgba(255,130,75,.22);--fg-soft:rgba(255,130,75,.075);
+}
+html[data-theme="dark"][data-season="winter"]{
+  --orange:#7bc9ff;--fg-glow:rgba(123,201,255,.23);--fg-soft:rgba(123,201,255,.085);
+}
+
+/* Native browser cursor image with a real hotspot: smooth, zero JS tracking.
+ * The fallback is always the standard OS arrow/hand if SVG is unsupported.
+ * Touch devices, text editing and high-contrast accessibility are protected. */
+@media (hover:hover) and (pointer:fine){
+  html[data-season] body{cursor:var(--fg-cursor)}
+  html[data-season] body :is(
+    a,button,summary,select,label,[role="button"],[role="link"],
+    [role="tab"],[role="menuitem"],
+    input[type="button"],input[type="submit"],input[type="reset"],
+    input[type="checkbox"],input[type="radio"]
+  ){
+    cursor:var(--fg-cursor-click)!important;
+  }
+  html[data-season] body :is(
+    a,button,summary,select,label,[role="button"],[role="link"],
+    [role="tab"],[role="menuitem"]
+  ) :is(span,svg,path,img,strong,b,small,i){
+    cursor:inherit!important;
+  }
+  html[data-season] body :is(
+    input:not([type="button"]):not([type="submit"]):not([type="reset"])
+      :not([type="checkbox"]):not([type="radio"]),
+    textarea,[contenteditable="true"],[role="textbox"]
+  ){
+    cursor:text!important;
+  }
+  html[data-season] body :is(button,select,input):disabled{
+    cursor:not-allowed!important;
+  }
+}
+@media (forced-colors:active){
+  html[data-season] body,
+  html[data-season] body :is(a,button,summary,select,label){
+    cursor:auto!important;
+  }
+}
