@@ -220,7 +220,9 @@ export async function load({refresh=false}={}){
       $("scan-message").textContent="Danh mục chưa được cập nhật. Quản trị viên cần bấm Cập nhật nguồn để tạo bản lưu đầu tiên.";
     }else $("scan-loading").hidden=true;
     state.loading=false;
-    await loadPage(1);
+    const initial=Number(new URL(location.href).searchParams.get("page"));
+    const initialPage=Number.isInteger(initial)&&initial>0?Math.min(100000,initial):1;
+    await loadPage(initialPage);
     return;
   }
   const key=window.prompt("Nhập mã quản trị cập nhật nguồn (ADMIN_REFRESH_KEY):");
