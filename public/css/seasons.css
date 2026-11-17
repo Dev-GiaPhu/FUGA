@@ -77,16 +77,14 @@ html[data-season="winter"]{
   will-change:transform;visibility:hidden;
 }
 @media (hover:hover) and (pointer:fine){
-  html.fgua-cursor-active body,
-  html.fgua-cursor-active body *{
+  html[data-season].fgua-cursor-active body,
+  html[data-season].fgua-cursor-active body *{
     cursor:none!important;
   }
   /* Preserve the system insertion caret and special controls. */
   html.fgua-cursor-active body :is(
     textarea,[contenteditable],[role="textbox"],
-    input:not([type="button"]):not([type="submit"]):not([type="reset"]):
-      not([type="checkbox"]):not([type="radio"]):not([type="range"]):
-      not([type="color"]):not([type="file"])
+    input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"])
   ){
     cursor:text!important;
   }
