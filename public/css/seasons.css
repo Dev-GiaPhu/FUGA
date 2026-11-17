@@ -63,3 +63,48 @@ html[data-season="winter"]{
     cursor:auto!important;
   }
 }
+
+/* Visible 3D PNG cursor overlay for desktop browsers that ignore CSS cursors.
+ * Enabled only after the real uploaded PNG has decoded successfully.
+ * Never intercept hover, clicks, text selection or touch events. */
+.fgua-visible-cursor{
+  position:fixed;left:0;top:0;z-index:2147483647;
+  width:48px;height:48px;object-fit:contain;
+  pointer-events:none!important;user-select:none!important;
+  -webkit-user-select:none!important;
+  -webkit-user-drag:none;
+  transform:translate3d(-100px,-100px,0);
+  will-change:transform;visibility:hidden;
+}
+@media (hover:hover) and (pointer:fine){
+  html[data-season].fgua-cursor-active body,
+  html[data-season].fgua-cursor-active body *{
+    cursor:none!important;
+  }
+  /* The earlier clickable-cursor selector has :is(input[type]) specificity,
+     so it must be overridden with the extra active class as well. */
+  html[data-season].fgua-cursor-active body :is(
+    a,button,summary,select,label,[role="button"],[role="link"],
+    [role="tab"],[role="menuitem"],
+    input[type="button"],input[type="submit"],input[type="reset"],
+    input[type="checkbox"],input[type="radio"]
+  ){
+    cursor:none!important;
+  }
+  /* Preserve the system insertion caret and special controls. */
+  html.fgua-cursor-active body :is(
+    textarea,[contenteditable],[role="textbox"],
+    input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"])
+  ){
+    cursor:text!important;
+  }
+  html.fgua-cursor-active body :is(button,input,select):disabled{
+    cursor:not-allowed!important;
+  }
+}
+@media (forced-colors:active),(hover:none),(pointer:coarse){
+  .fgua-visible-cursor{display:none!important}
+  html.fgua-cursor-active body,html.fgua-cursor-active body *{
+    cursor:auto!important;
+  }
+}

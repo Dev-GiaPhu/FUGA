@@ -135,6 +135,21 @@ for(const season of ["spring","summer","autumn","winter"]){
  }
 }
 console.log("SEASONAL_CURSOR_PNG_OK","8 optimized transparent 48x48 PNG assets deployed");
+const visibleCursorScript=await freshSeasonalAsset("/js/cursor-overlay.js",
+  body=>body.includes("startVisibleSeasonalCursor") &&
+    body.includes("fgua-visible-cursor"));
+assert.ok(visibleCursorScript.body.includes("pointermove"),
+  "Actual desktop cursor movement handler missing");
+assert.ok(visibleCursorScript.body.includes("cursorImagePath(next,true)"),
+  "Pointer hand image is not prepared");
+const cursorEntry=await freshSeasonalAsset("/app.js",
+  body=>body.includes("startVisibleSeasonalCursor()"));
+assert.ok(cursorEntry.body.includes("cursor-overlay.js"),
+  "Visible cursor module is not imported into the website");
+assert.ok(seasonalCSS.includes("html[data-season].fgua-cursor-active body *"),
+  "OS cursor must be hidden only when the visual image is displayed");
+console.log("VISIBLE_CURSOR_MODULE_OK","real pointer-following overlay + native fallback");
+
 console.log("SEASONAL_UPLOAD_SLOTS_OK","4 uploaded PNG paths + 4 optional pointer paths; original website colors preserved");
 
 assert.match(html,/<title>FreeGames —/,"Website title must use FreeGames");
