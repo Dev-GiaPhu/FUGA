@@ -36,3 +36,13 @@ Dữ liệu ngày mùa nằm trong `public/js/seasons.js`, tính theo `Asia/Ho_C
 đến lịch quét ưu đãi, đăng bài Facebook hay đổi giao diện sáng/tối.
 
 **Lưu ý:** Không upload ảnh chứa dữ liệu cá nhân, thông tin thanh toán hoặc mã đăng nhập.
+
+## Hiển thị con trỏ trên trình duyệt
+
+Vì một số tổ hợp hệ điều hành và trình duyệt không hiển thị con trỏ chỉ bằng
+CSS dù PNG đã tải thành công, FreeGames còn có một lớp con trỏ 48×48 trong
+`public/js/cursor-overlay.js`. Lớp này hiển thị đúng ảnh bạn đã upload,
+di chuyển theo chuột và tự đổi ảnh `-pointer.png` khi rê vào nút/link.
+Đây không phải ảnh mới hay ảnh tự vẽ. Lớp con trỏ không chặn cú nhấp,
+không chạy trên màn hình cảm ứng và trả lại con trỏ hệ thống khi nhập văn bản,
+mở hộp thoại hoặc rời cửa sổ. Màu trang vẫn giữ nguyên.
