@@ -6,7 +6,7 @@ import {buildFabSnapshot} from "../scripts/bootstrap-fab-kv.mjs";
 const now="2026-11-17T10:00:00.000Z";
 const saved=(id,deal,checkedAt=now)=>({
   id,source:"FAB",category:"ASSET",dealType:deal,asset:true,
-  title:id,url:"https://www.fab.com/listings/11111111-2222-4333-8444-"+id.padEnd(12,"0").slice(0,12),
+  title:id,url:"https://www.fab.com/listings/11111111-2222-4333-8444-"+String(["old-sale","stale-sale","new-free","new-sale"].indexOf(id)+1).padStart(12,"0"),
   oldPrice:deal==="SALE"?"$20.00":"",price:deal==="SALE"?"$10.00":"Miễn phí",
   discount:deal==="SALE"?50:0,
   checkedAt,verifiedAt:checkedAt,confidence:"HIGH"
