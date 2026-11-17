@@ -140,7 +140,7 @@ const visibleCursorScript=await freshSeasonalAsset("/js/cursor-overlay.js",
     body.includes("fgua-visible-cursor"));
 assert.ok(visibleCursorScript.body.includes("pointermove"),
   "Actual desktop cursor movement handler missing");
-assert.ok(visibleCursorScript.body.includes("cursorImagePath(next,true)"),
+assert.ok(visibleCursorScript.body.includes("loadVariant(next,true,version)"),
   "Pointer hand image is not prepared");
 const cursorEntry=await freshSeasonalAsset("/app.js",
   body=>body.includes("startVisibleSeasonalCursor()"));
