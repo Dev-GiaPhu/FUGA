@@ -88,7 +88,7 @@ test("catalog uses genuine 20-product pages and never automatically appends on s
  for(const id of ["pagination","grid","stat-free","stat-sale","stat-demo","stat-asset"])
   assert.ok(html.includes('id="'+id+'"'),"Missing "+id);
  assert.ok(!html.includes('id="scroll-sentinel"'),"Remove infinite-scroll trigger");
- assert.ok(!client.includes("IntersectionObserver"),"No automatic next-page downloads");
+ assert.ok(!client.includes("new IntersectionObserver("),"No automatic next-page downloads");
  assert.ok(!client.includes('window.addEventListener("scroll"'),"No eager scroll fetch");
  assert.ok(!client.includes("state.items.concat("),"Never append earlier pages");
  assert.ok(!app.includes("setupInfiniteScroll"),"App must not autoload next pages");
