@@ -70,26 +70,41 @@ console.log("HEALTH_OK",health.version,health.service);
 
 html=liveHTML;
 
-// Seasonal cursor assets and logic must be present in the deployed build.
-const seasonalCSS=await(await get("/css/seasons.css")).text();
-assert.match(seasonalCSS,/html\[data-season="winter"\]/,"Winter cursor palette missing");
-assert.match(seasonalCSS,/@media \(hover:hover\) and \(pointer:fine\)/,
+// Cloudflare may serve a new Worker version while static assets propagate
+// through a different edge. Verify fresh file contents, not merely HTTP 200.
+async function freshSeasonalAsset(path,expected){
+ let last="not fetched";
+ for(let attempt=0;attempt<24;attempt++){
+  try{
+   const response=await fetch(base+path+"?seasonalVerify="+attempt+"-"+(expectedVersion||"live"),{
+    signal:AbortSignal.timeout(12000),
+    headers:{"Cache-Control":"no-cache"}
+   });
+   const body=await response.text();
+   if(response.ok && expected.test(body))return {response,body};
+   last="HTTP "+response.status+"; content matched="+expected.test(body);
+  }catch(error){last=String(error.message||error).slice(0,100)}
+  if(attempt<23)await new Promise(resolve=>setTimeout(resolve,1750));
+ }
+ throw Error("Fresh seasonal asset unavailable: "+path+" ("+last+")");
+}
+const {body:seasonalCSS}=await freshSeasonalAsset("/css/seasons.css",
+  /html\\[data-season="winter"\\]/);
+assert.match(seasonalCSS,/@media \\(hover:hover\\) and \\(pointer:fine\\)/,
   "Pointer accessibility media query missing");
-const seasonalJS=await(await get("/js/seasons.js")).text();
-assert.match(seasonalJS,/Asia\/Ho_Chi_Minh/,"Vietnam timezone seasonal clock missing");
-assert.match(seasonalJS,/setInterval\(refresh,60\*1000\)/,"Automatic seasonal recheck missing");
-const entryJS=await(await get("/app.js")).text();
-assert.match(entryJS,/startSeasonClock\(\)/,"Seasonal cursor controller not activated");
-const entryCSS=await(await get("/app.css")).text();
-assert.match(entryCSS,/css\/seasons\.css/,"Seasonal style import missing");
+const {body:seasonalJS}=await freshSeasonalAsset("/js/seasons.js",
+  /Asia\\/Ho_Chi_Minh/);
+assert.match(seasonalJS,/setInterval\\(refresh,60\\*1000\\)/,
+  "Automatic seasonal recheck missing");
+const {body:entryJS}=await freshSeasonalAsset("/app.js",/startSeasonClock\\(\\)/);
+const {body:entryCSS}=await freshSeasonalAsset("/app.css",/css\\/seasons\\.css/);
 for(const season of ["spring","summer","autumn","winter"]){
  for(const suffix of ["","-pointer"]){
   const path="/cursors/"+season+suffix+".svg";
-  const response=await get(path);
-  assert.match(response.headers.get("content-type")||"",/image\/svg\+xml/i,
+  const {response,body:svg}=await freshSeasonalAsset(path,/<svg/);
+  assert.match(response.headers.get("content-type")||"",/image\\/svg\\+xml/i,
     "Invalid seasonal cursor MIME: "+path);
-  const svg=await response.text();
-  assert.ok(svg.includes("<svg")&&svg.includes("<path"),"Invalid cursor SVG: "+path);
+  assert.ok(svg.includes("<path"),"Invalid cursor SVG: "+path);
  }
 }
 console.log("SEASONAL_CURSORS_OK","8 icons + Vietnam clock + accessible cursor styles");
