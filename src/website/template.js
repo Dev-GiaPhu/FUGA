@@ -445,6 +445,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
   </div>
 </dialog>
 
+<script type="module" src="/js/cursor-overlay.js?v=__FG_VERSION__"></script>
 <script type="module" src="/app.js?v=__FG_VERSION__"></script>
 
 </body>
