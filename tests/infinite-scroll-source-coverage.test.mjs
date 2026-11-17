@@ -82,18 +82,25 @@ test("storefront page reader stops on duplicates beyond page one",async()=>{
   assert.deepEqual(calls,[1,2,3]);
  }finally{globalThis.fetch=original}
 });
-test("infinite scroll appends instead of replacing, offers keyboard fallback and + counters",()=>{
+test("catalog uses genuine 20-product pages and never automatically appends on scroll",()=>{
  const html=siteHTML(),client=read("public/js/catalog.js"),
   renderer=read("public/js/render.js"),app=read("public/app.js");
- for(const id of ["scroll-sentinel","pagination","grid","stat-free","stat-sale","stat-demo","stat-asset"])
+ for(const id of ["pagination","grid","stat-free","stat-sale","stat-demo","stat-asset"])
   assert.ok(html.includes('id="'+id+'"'),"Missing "+id);
- assert.match(client,/new IntersectionObserver\(/);
- assert.match(client,/loadPage\(state\.page\+1,\{append:true\}\)/);
- assert.match(client,/state\.items=append \? state\.items\.concat\(data\.offers\) : data\.offers/);
- assert.match(renderer,/if\(!append\|\|previousVisible>items\.length\)grid\.replaceChildren\(\)/);
- assert.match(renderer,/items\.slice\(previousVisible\)/);
- assert.match(renderer,/format\(Math\.max\(0,Number\(value\)\|\|0\)\)\+"\+"/);
- assert.match(app,/setupInfiniteScroll\(\)/);
- assert.ok(!client.includes('add("‹"'));
- assert.ok(!client.includes('add("›"'));
+ assert.ok(!html.includes('id="scroll-sentinel"'),"Remove infinite-scroll trigger");
+ assert.ok(!client.includes("IntersectionObserver"),"No automatic next-page downloads");
+ assert.ok(!client.includes('window.addEventListener("scroll"'),"No eager scroll fetch");
+ assert.ok(!client.includes("state.items.concat("),"Never append earlier pages");
+ assert.ok(!app.includes("setupInfiniteScroll"),"App must not autoload next pages");
+ assert.match(client,/state\.items=data\.offers;/);
+ assert.match(client,/pageSize:"20"/);
+ assert.match(client,/pageButton\("‹ Trước"/);
+ assert.match(client,/pageButton\("Tiếp ›"/);
+ assert.match(client,/loadPage\(page,\{navigate:true\}\)/);
+ assert.match(client,/setPageURL\(state\.page\)/);
+ assert.match(client,/scrollIntoView/);
+ assert.match(renderer,/grid\.replaceChildren\(\)/);
+ assert.match(renderer,/for \(const item of items\)/);
+ assert.ok(!renderer.includes("items.slice(previousVisible)"));
+ assert.ok(html.includes('aria-label="Chuyển trang sản phẩm"'));
 });
