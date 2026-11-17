@@ -6,7 +6,7 @@ import { drawCard } from "./cards.js";
 
 /* RENDER */
 
-export function render(loadPage,{append=false,previousVisible=0}={}) {
+export function render(loadPage) {
   document.querySelectorAll(
     ".tab"
   ).forEach(
@@ -35,15 +35,18 @@ export function render(loadPage,{append=false,previousVisible=0}={}) {
 
   const items = filteredProducts();
 
+  const first=items.length?(state.page-1)*20+1:0;
+  const last=items.length?(state.page-1)*20+items.length:0;
   $("result-count").textContent =
-    items.length + " / " + state.total + " kết quả";
+    first+"–"+last+" / "+state.total+" kết quả";
 
   $("status").textContent =
-    "Đã tải " + items.length + " / " + state.total + " sản phẩm" +
-    " · Đã có dữ liệu từ " + state.completedStores + "/6 nguồn";
+    "Trang " + state.page + "/" + Math.max(1,state.pages) +
+    " · " + items.length + " sản phẩm" +
+    " · Dữ liệu từ " + state.completedStores + "/6 nguồn";
 
   const grid = $("grid");
-  if(!append||previousVisible>items.length)grid.replaceChildren();
+  grid.replaceChildren();
 
   if (!items.length) {
     const empty = element(
@@ -73,7 +76,7 @@ export function render(loadPage,{append=false,previousVisible=0}={}) {
   const fragment =
     document.createDocumentFragment();
 
-  for (const item of (append&&previousVisible<=items.length?items.slice(previousVisible):items)) {
+  for (const item of items) {
     fragment.appendChild(drawCard(item));
   }
 
