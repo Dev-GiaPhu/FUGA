@@ -21,5 +21,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run tests and syntax checks
         run: npm run check
+      - name: Fab public search shape (temporary, read-only)
+        if: github.head_ref == 'fix/sidebar-scroll-fab-depth-donate-panel'
+        run: node scripts/fab-public-api-probe-temp.mjs
       - name: Verify Wrangler bundle and public assets
         run: npx wrangler deploy --dry-run --outdir .wrangler-check
