@@ -41,7 +41,36 @@ assert.equal((officialFab.match(/<path\b/g)||[]).length,3);
 assert.doesNotMatch(officialFab,/<ellipse\b|<rect\b/);
 console.log("BRAND_LOGOS_OK","STEAM EPIC GOG ITCH UNITY FAB-OFFICIAL");
 
-const html=await(await get("/")).text();
+let html=await(await get("/")).text();
+// Require the current GitHub deploy version, not merely two matching old edge responses.
+const expectedVersion=process.env.GITHUB_RUN_NUMBER
+  ? "18."+String(Number(process.env.GITHUB_RUN_NUMBER)).padStart(2,"0") : null;
+// Different Cloudflare edge instances can briefly return different versions after deployment.
+let health=null,liveHTML=html,consistent=false;
+for(let attempt=0;attempt<16;attempt++){
+ health=await(await get("/health")).json();
+ liveHTML=await(await get("/?verification="+attempt)).text();
+ if(health.ok && (!expectedVersion||health.version===expectedVersion) &&
+    liveHTML.includes("V"+health.version) &&
+    liveHTML.includes("/app.js?v="+health.version) &&
+    liveHTML.includes('id="coffee-open"') &&
+    liveHTML.includes('id="coffee-dialog"')){
+   consistent=true;
+   break;
+ }
+ console.log("VERSION_PROPAGATING",attempt,health.version,
+   (liveHTML.match(/footer-version[^]*?<strong>([^<]+)/)||[])[1]||"none");
+ await new Promise(resolve=>setTimeout(resolve,2000));
+}
+assert.ok(consistent,"Cloudflare footer and health versions did not converge");
+assert.match(health.version,/^18\.\d{2,}$/,"Version must change on new deployment");
+console.log("DEPLOYED_VERSION_OK","V"+health.version);
+assert.deepEqual(Object.keys(health).sort(),["ok","service","version"],"Health must not expose Worker environment settings");
+console.log("HEALTH_OK",health.version,health.service);
+
+html=liveHTML;
+
+
 assert.match(html,/<title>FreeGames —/,"Website title must use FreeGames");
 assert.ok(html.includes('class="brand-logo" src="/logo.png?v='),"Image logo HTML is missing");
 assert.ok(html.includes('class="brand-mark">FG.</span>'),"Text logo fallback is missing");
@@ -101,30 +130,6 @@ assert.deepEqual(headerCategories,tabCategories,"Header navigation must match fo
 const kindScript=await(await get("/js/state.js")).text();
 assert.match(kindScript,/\["DEMO",\s*"Demo"\]/,"Demo must be available in sidebar TYPES");
 console.log("FILTER_LAYOUT_OK",JSON.stringify(tabCategories));
-
-// Require the current GitHub deploy version, not merely two matching old edge responses.
-const expectedVersion=process.env.GITHUB_RUN_NUMBER
-  ? "18."+String(Number(process.env.GITHUB_RUN_NUMBER)).padStart(2,"0") : null;
-// Different Cloudflare edge instances can briefly return different versions after deployment.
-let health=null,liveHTML=html,consistent=false;
-for(let attempt=0;attempt<16;attempt++){
- health=await(await get("/health")).json();
- liveHTML=await(await get("/?verification="+attempt)).text();
- if(health.ok && (!expectedVersion||health.version===expectedVersion) &&
-    liveHTML.includes("V"+health.version) &&
-    liveHTML.includes("/app.js?v="+health.version)){
-   consistent=true;
-   break;
- }
- console.log("VERSION_PROPAGATING",attempt,health.version,
-   (liveHTML.match(/footer-version[^]*?<strong>([^<]+)/)||[])[1]||"none");
- await new Promise(resolve=>setTimeout(resolve,2000));
-}
-assert.ok(consistent,"Cloudflare footer and health versions did not converge");
-assert.match(health.version,/^18\.\d{2,}$/,"Version must change on new deployment");
-console.log("DEPLOYED_VERSION_OK","V"+health.version);
-assert.deepEqual(Object.keys(health).sort(),["ok","service","version"],"Health must not expose Worker environment settings");
-console.log("HEALTH_OK",health.version,health.service);
 
 // Regression for the exact duplicate shown in the FG&UA screenshot.
 const knighticaAll=await catalog("category=ALL&q=Knightica&page=1");
