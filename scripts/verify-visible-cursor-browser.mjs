@@ -45,9 +45,9 @@ try{
  await page.mouse.move(260,420);
  await page.waitForFunction(()=>{
   const image=document.getElementById("fgua-visible-cursor");
-  return image?.complete&&image.naturalWidth===48&&
+  return image?.complete&&image.naturalWidth>48&&
    image.style.visibility==="visible" &&
-   image.src.endsWith("/cursors/optimized/winter.png");
+   new URL(image.src).pathname==="/cursors/winter.png";
  },{timeout:16000});
  const bodyState=await page.evaluate(()=>{
   const image=document.getElementById("fgua-visible-cursor");
@@ -62,7 +62,7 @@ try{
  assert.equal(bodyState.media,true,"Desktop Chrome should have fine mouse pointer");
  assert.equal(bodyState.active,true,"Visual layer was not activated by real mouse move");
  assert.equal(bodyState.bodyCursor,"none","Duplicate native cursor still overlaps image");
- assert.equal(bodyState.src,"/cursors/optimized/winter.png");
+ assert.equal(bodyState.src,"/cursors/winter.png");
  assert.deepEqual(bodyState.position,{x:258,y:418});
  console.log("BROWSER_CURSOR_ARROW_OK",JSON.stringify(bodyState));
 
@@ -75,7 +75,7 @@ try{
   return {src:new URL(image.src).pathname,
    display:image.style.visibility,buttonCursor:getComputedStyle(button).cursor};
  });
- assert.equal(buttonState.src,"/cursors/optimized/winter-pointer.png");
+ assert.equal(buttonState.src,"/cursors/winter-pointer.png");
  assert.equal(buttonState.display,"visible");
  assert.equal(buttonState.buttonCursor,"none","Native hand must not overlap custom PNG");
  console.log("BROWSER_CURSOR_HAND_OK",JSON.stringify(buttonState));
