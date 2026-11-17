@@ -6,7 +6,7 @@
   document.documentElement.dataset.theme=dark?"dark":"light";
 }catch{document.documentElement.dataset.theme="dark"}})();
 
-/* Set the Vietnam-season palette before the first paint. No location access. */
+/* Select only the seasonal mouse cursor before first paint; keep site colors untouched. */
 (()=>{try{
   const now=new Date();
   let month;
