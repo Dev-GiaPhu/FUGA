@@ -254,6 +254,13 @@ export async function refreshStore(env,store,{force=false,scheduled=false}={}){
       if(store!=="EPIC" && !current.length && previous.length &&
         (Date.now()-timestamp(feeds[job.kind]?.checkedAt))<36*3600000){
         errors.push({source:store,feed:job.kind,message:"Lần cập nhật này chưa có kết quả; đang giữ dữ liệu cũ còn hiệu lực"});
+        // Even if a particular Fab cursor window has no matching verified
+        // item, advance to the next window without losing prior fresh offers.
+        if(store==="FAB"&&!Array.isArray(result.value) &&
+          Object.prototype.hasOwnProperty.call(result.value||{},"nextCursor")){
+          feeds[job.kind]={...feeds[job.kind],
+            cursor:String(result.value.nextCursor||"").slice(0,256)};
+        }
       }else{
         const nextCursor=(!Array.isArray(result.value) && result.value &&
           Object.prototype.hasOwnProperty.call(result.value,"nextCursor"))
