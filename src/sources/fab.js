@@ -183,7 +183,7 @@ export async function scanFabCatalogFree({cursor="",pages=8}={}){
  */
 export async function scanFabCatalogSales({cursor="",pages=5,maxDetails=8}={}){
  const data=await scanFabPublicListings("SALE",{cursor,pages});
- const eligible=data.listings.slice(0,Math.min(8,maxDetails));
+ const eligible=data.listings.slice(0,Math.min(32,Math.max(1,Number(maxDetails)||8)));
  const offers=[];let pos=0;
  async function worker(){
    while(pos<eligible.length){
