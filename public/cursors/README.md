@@ -22,10 +22,12 @@ website sẽ dùng luôn ảnh mùa tương ứng ở trạng thái nhấp.
 
 ## Chuẩn ảnh
 
-- **PNG có nền trong suốt**, nên làm kích thước **48×48 px** (hoặc 32×32 px) để hiển thị đẹp.
-- Đặt **đầu nhọn/điểm bấm tại góc trên bên trái (tọa độ 0,0)**. Nếu muốn dùng hotspot khác, có thể sửa 2 số `0 0` trong `public/css/seasons.css`.
+- **PNG nền trong suốt**, có thể tải lên ảnh gốc lớn như **1024×1024 hoặc 1254×1254 px**. **Không cần tự thu nhỏ**.
+- Khi deploy, GitHub Actions tự tạo bản **48×48 px** đã xử lý trong `public/cursors/optimized/`. Website chỉ dùng bản nhỏ này vì trình duyệt thường bỏ qua ảnh cursor lớn hơn 128×128 px.
+- Ảnh gốc vẫn giữ nguyên trên GitHub. Bản tối ưu được sinh khi build, **không cần upload** thư mục `optimized/`.
+- Đầu nhọn con trỏ thường dùng điểm bấm khoảng `(2,2)`. Con trỏ bàn tay dùng `(10,2)` gần đỉnh ngón trỏ; nếu ảnh bạn thiết kế khác, sửa tọa độ trong `public/css/seasons.css`.
 - Tên file phân biệt chữ hoa/thường; dùng đúng tên **viết thường** như ở bảng.
-- Upload lên nhánh `main`, commit để GitHub Actions tự triển khai.
+- Upload lên nhánh `main`, commit để GitHub Actions **tự tối ưu và triển khai**. Chỉ cần tải lên 8 ảnh gốc đúng tên, không sửa code.
 - Nếu chưa tải ảnh, con trỏ **mặc định của trình duyệt** vẫn hoạt động bình thường.
 - Trên điện thoại và thiết bị cảm ứng website giữ nguyên cách hiển thị chuột mặc định; trong ô nhập văn bản vẫn là con trỏ nhập chữ.
 

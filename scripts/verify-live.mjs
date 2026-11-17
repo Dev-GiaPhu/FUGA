@@ -89,13 +89,13 @@ async function freshSeasonalAsset(path,check){
  throw Error("Fresh seasonal asset unavailable: "+path+" ("+last+")");
 }
 const {body:seasonalCSS}=await freshSeasonalAsset("/css/seasons.css",
-  body=>body.includes('url("/cursors/winter.png")'));
+  body=>body.includes('url("/cursors/optimized/winter.png")'));
 assert.ok(seasonalCSS.includes("@media (hover:hover) and (pointer:fine)"),
   "Seasonal cursor must be mouse-only");
 for(const season of ["spring","summer","autumn","winter"]){
- assert.ok(seasonalCSS.includes("/cursors/"+season+".png"),
+ assert.ok(seasonalCSS.includes("/cursors/optimized/"+season+".png"),
    "Owner-uploaded cursor slot missing: "+season);
- assert.ok(seasonalCSS.includes("/cursors/"+season+"-pointer.png"),
+ assert.ok(seasonalCSS.includes("/cursors/optimized/"+season+"-pointer.png"),
    "Optional pointer slot missing: "+season);
 }
 for(const forbidden of ["--orange","--paper","--fg-glow","--fg-soft","background:","color:"]){
@@ -111,6 +111,30 @@ await freshSeasonalAsset("/app.css",body=>body.includes("css/seasons.css"));
 const premiumCSS=await(await get("/css/premium.css")).text();
 assert.ok(premiumCSS.includes("--orange:#ee6331"),
   "Original FreeGames palette must be preserved");
+// The browser rejects oversized cursor images even when an ordinary image
+// URL loads. Validate the actual 48x48 PNG IHDR bytes, not only an HTTP 200.
+for(const season of ["spring","summer","autumn","winter"]){
+ for(const suffix of ["","-pointer"]){
+  const path="/cursors/optimized/"+season+suffix+".png";
+  let valid=false,last="not requested";
+  for(let attempt=0;attempt<20;attempt++){
+   const response=await fetch(base+path+"?cursorBuild="+attempt+"-"+(expectedVersion||"live"),{
+     headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)
+   });
+   if(response.ok){
+     const png=Buffer.from(await response.arrayBuffer());
+     if(png.length>=24&&png.readUInt32BE(16)===48&&png.readUInt32BE(20)===48&&
+       png.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))){
+       valid=true;break;
+     }
+     last="invalid PNG dimensions or signature";
+   }else{last="HTTP "+response.status}
+   if(attempt<19)await new Promise(resolve=>setTimeout(resolve,1500));
+  }
+  assert.ok(valid,"Optimized seasonal cursor asset not ready: "+path+" ("+last+")");
+ }
+}
+console.log("SEASONAL_CURSOR_PNG_OK","8 optimized transparent 48x48 PNG assets deployed");
 console.log("SEASONAL_UPLOAD_SLOTS_OK","4 uploaded PNG paths + 4 optional pointer paths; original website colors preserved");
 
 assert.match(html,/<title>FreeGames —/,"Website title must use FreeGames");
