@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync,existsSync,statSync} from "node:fs";
 import worker from "../src/index.js";
 import {siteHTML} from "../src/website/render.js";
 import {SEASON_MONTHS,seasonForMonth,vietnamMonth,seasonAt,syncSeason} from "../public/js/seasons.js";
@@ -45,7 +45,15 @@ test("four seasonal cursor images are supplied by the GitHub owner, not generate
  for(const season of seasons){
    for(const suffix of ["","-pointer"]){
      const name=season+suffix+".png";
-     assert.ok(css.includes('/cursors/'+name),"CSS must use owner-uploaded "+name);
+     assert.ok(css.includes('/cursors/optimized/'+name),"CSS must use optimized owner-uploaded "+name);
+     const filename=new URL("../public/cursors/optimized/"+name,import.meta.url);
+     if(existsSync(filename)){
+       const buf=readFileSync(filename);
+       assert.ok(buf.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
+       assert.equal(buf.readUInt32BE(16),48);
+       assert.equal(buf.readUInt32BE(20),48);
+       assert.ok(buf.length<50000,"Optimized CSS cursor should stay lightweight: "+name);
+     }
      expected.add(name);
    }
    assert.ok(guide.includes(season+".png"),"README must tell owner "+season+" filename");
@@ -107,7 +115,7 @@ test("Worker allows future owner-uploaded PNG cursor images, but not arbitrary p
  }}};
  for(const season of seasons){
    for(const suffix of ["","-pointer"]){
-     const path="/cursors/"+season+suffix+".png";
+     const path="/cursors/optimized/"+season+suffix+".png";
      const response=await worker.fetch(
        new Request("https://freegames.fgassets.id.vn"+path),env,{});
      assert.equal(response.status,200,path);
@@ -122,10 +130,30 @@ test("Worker allows future owner-uploaded PNG cursor images, but not arbitrary p
 test("Missing optional PNGs remain absent until upload; native cursor fallback applies",async()=>{
  const env={ASSETS:{fetch:()=>new Response("not found",{status:404})}};
  const response=await worker.fetch(new Request(
-   "https://freegames.fgassets.id.vn/cursors/winter.png"),env,{});
+   "https://freegames.fgassets.id.vn/cursors/optimized/winter.png"),env,{});
  assert.equal(response.status,404);
  const css=read("public/css/seasons.css");
- assert.ok(css.includes('url("/cursors/winter.png") 0 0, auto;'));
- assert.ok(css.includes('url("/cursors/winter-pointer.png") 0 0,'));
- assert.ok(css.includes('url("/cursors/winter.png") 0 0, pointer;'));
+ assert.ok(css.includes('url("/cursors/optimized/winter.png") 2 2, auto;'));
+ assert.ok(css.includes('url("/cursors/optimized/winter-pointer.png") 10 2,'));
+ assert.ok(css.includes('url("/cursors/optimized/winter.png") 2 2, pointer;'));
+});
+
+test("CI builds browser-sized transparent cursor copies without altering uploaded originals",()=>{
+ const build=read("scripts/prepare-cursors.py");
+ const deploy=read(".github/workflows/deploy-cloudflare.yml");
+ const ci=read(".github/workflows/ci.yml");
+ assert.ok(build.includes("SIZE = 48"));
+ assert.ok(build.includes("Image.Resampling.LANCZOS"));
+ assert.ok(build.includes('TARGET = CURSORS / "optimized"'));
+ for(const workflow of [ci,deploy]){
+   assert.ok(workflow.includes("python scripts/prepare-cursors.py"));
+   assert.ok(workflow.includes("pillow==11.3.0"));
+ }
+ for(const name of ["spring","summer","autumn","winter"]){
+   const owner=new URL("../public/cursors/"+name+".png",import.meta.url);
+   const optimized=new URL("../public/cursors/optimized/"+name+".png",import.meta.url);
+   if(!existsSync(owner))continue;
+   assert.ok(existsSync(optimized),"Deploy should prepare browser-compatible "+name);
+   assert.ok(statSync(optimized).size<statSync(owner).size);
+ }
 });
