@@ -23,3 +23,16 @@ for(const [name,query] of cases){
    console.log("FAB_SEARCH_DIAG",JSON.stringify(minimal).slice(0,2300));
  }catch(err){console.log("FAB_SEARCH_DIAG",JSON.stringify({name,error:String(err.message).slice(0,180)}))}
 }
+
+try{
+ const {scanFabPublicListings}=await import("../src/sources/fab-api.js");
+ for(const mode of ["FREE","SALE"]){
+   const result=await scanFabPublicListings(mode,{pages:8});
+   console.log("FAB_CURSOR_COVERAGE",JSON.stringify({
+     mode,validListings:result.listings.length,
+     hasNextCursor:Boolean(result.nextCursor),exhausted:result.exhausted
+   }));
+ }
+}catch(error){
+ console.log("FAB_CURSOR_COVERAGE_ERROR",String(error?.message||error).slice(0,160));
+}
