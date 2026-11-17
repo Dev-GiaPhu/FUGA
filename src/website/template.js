@@ -417,6 +417,33 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
   </div>
 </footer>
 
+<!-- Support panel: public details come only from /donate/config.json after upload. -->
+<button id="coffee-open" class="coffee-float" type="button"
+  aria-haspopup="dialog" aria-controls="coffee-dialog" title="Ủng hộ FreeGames">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 8h12v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/>
+    <path d="M16 9h2a3 3 0 0 1 0 6h-2M3 22h15M7 3v2M12 3v2"/>
+  </svg>
+  <span>Mời cà phê</span>
+</button>
+<dialog id="coffee-dialog" class="coffee-dialog" aria-labelledby="coffee-title"
+  aria-describedby="coffee-subtitle">
+  <div class="coffee-panel">
+    <div class="coffee-head">
+      <span class="coffee-eyebrow">ỦNG HỘ DỰ ÁN FREEGAMES</span>
+      <button id="coffee-close" type="button" class="coffee-close"
+        aria-label="Đóng thông tin ủng hộ">×</button>
+    </div>
+    <h2 id="coffee-title">Mời FreeGames một ly cà phê</h2>
+    <p id="coffee-subtitle">Đóng góp tự nguyện giúp duy trì và phát triển trang.</p>
+    <div id="coffee-details" class="coffee-details" aria-live="polite">
+      <p class="coffee-loading">Đang tải thông tin ủng hộ…</p>
+    </div>
+    <p class="coffee-footnote">Bạn không cần thanh toán để xem hoặc nhận ưu đãi trên FreeGames.</p>
+  </div>
+</dialog>
+
 <script type="module" src="/app.js?v=__FG_VERSION__"></script>
 
 </body>
