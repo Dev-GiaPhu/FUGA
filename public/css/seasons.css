@@ -81,6 +81,16 @@ html[data-season="winter"]{
   html[data-season].fgua-cursor-active body *{
     cursor:none!important;
   }
+  /* The earlier clickable-cursor selector has :is(input[type]) specificity,
+     so it must be overridden with the extra active class as well. */
+  html[data-season].fgua-cursor-active body :is(
+    a,button,summary,select,label,[role="button"],[role="link"],
+    [role="tab"],[role="menuitem"],
+    input[type="button"],input[type="submit"],input[type="reset"],
+    input[type="checkbox"],input[type="radio"]
+  ){
+    cursor:none!important;
+  }
   /* Preserve the system insertion caret and special controls. */
   html.fgua-cursor-active body :is(
     textarea,[contenteditable],[role="textbox"],
