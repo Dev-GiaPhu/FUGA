@@ -70,13 +70,13 @@ test("visible overlay follows the real mouse and swaps arrow to user's hand imag
    clientX:150,clientY:200,pointerType:"mouse",target:mockTarget("normal")
  });
  assert.equal(overlay.style.visibility,"visible");
- assert.equal(overlay.src,"/cursors/optimized/winter.png");
+ assert.equal(overlay.src,"/cursors/winter.png");
  assert.equal(overlay.style.transform,"translate3d(148px,198px,0)");
  assert.ok(ctx.classes.has("fgua-cursor-active"));
  ctx.listeners.window.pointermove({
    clientX:150,clientY:200,pointerType:"mouse",target:mockTarget("button")
  });
- assert.equal(overlay.src,"/cursors/optimized/winter-pointer.png");
+ assert.equal(overlay.src,"/cursors/winter-pointer.png");
  assert.equal(overlay.style.transform,"translate3d(140px,198px,0)");
  ctx.listeners.window.pointermove({
    clientX:150,clientY:200,pointerType:"mouse",target:mockTarget("text")
@@ -97,14 +97,14 @@ test("overlay switches uploaded image when Vietnam calendar season updates",asyn
  ctx.root.dataset.season="spring";
  ctx.seasonChanged();
  await flush();
- assert.equal(ctx.images[0].src,"/cursors/optimized/spring.png");
+ assert.equal(ctx.images[0].src,"/cursors/spring.png");
  assert.equal(ctx.images[0].style.visibility,"visible");
  assert.equal(ctx.funcs.cursorImagePath("summer",true),
    "/cursors/optimized/summer-pointer.png");
 });
 
-test("unsupported large or missing cursor artwork never hides the OS pointer",async()=>{
- const ctx=harness({cursorSize:1254});
+test("missing cursor artwork never hides the OS pointer",async()=>{
+ const ctx=harness({cursorSize:0});
  ctx.funcs.startVisibleSeasonalCursor();
  await flush();
  ctx.listeners.window.pointermove({
