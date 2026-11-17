@@ -94,6 +94,16 @@ assert.match(filterCSS,/max-height:calc\(100dvh - 125px\)/,
   "Scrollable filter sidebar not deployed");
 console.log("DONATE_SCROLL_FILTER_OK","config + modal + independent scrollbar");
 
+assert.ok(html.includes('class="scan-orbit"'),
+  "Restored HUD orbit element missing from scan screen");
+assert.match(filterCSS,/@keyframes scan-orbit-spin/,
+  "Rotating scan orbit animation not deployed");
+assert.match(filterCSS,/\.scan-loading \.scan-hero-icon \.scan-orbit\s*\{/,
+  "Inner segmented ring is missing");
+assert.match(filterCSS,/repeating-conic-gradient\(/,
+  "Outer rotating HUD ticks are missing");
+console.log("SCAN_TECH_ORBIT_OK","inner and outer counter-rotating rings");
+
 assert.ok(html.includes('id="scroll-sentinel"'),"Infinite-scroll observer sentinel missing");
 assert.ok(html.includes('id="pagination"'),"Accessible load-more fallback missing");
 const liveCatalogJS=await get("/js/catalog.js");
