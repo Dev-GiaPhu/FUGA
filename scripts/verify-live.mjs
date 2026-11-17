@@ -72,7 +72,7 @@ html=liveHTML;
 
 // Cloudflare may serve a new Worker version while static assets propagate
 // through a different edge. Verify fresh file contents, not merely HTTP 200.
-async function freshSeasonalAsset(path,expected){
+async function freshSeasonalAsset(path,check){
  let last="not fetched";
  for(let attempt=0;attempt<24;attempt++){
   try{
@@ -81,34 +81,34 @@ async function freshSeasonalAsset(path,expected){
     headers:{"Cache-Control":"no-cache"}
    });
    const body=await response.text();
-   if(response.ok && expected.test(body))return {response,body};
-   last="HTTP "+response.status+"; content matched="+expected.test(body);
+   if(response.ok && check(body))return {response,body};
+   last="HTTP "+response.status+"; content matched="+check(body);
   }catch(error){last=String(error.message||error).slice(0,100)}
   if(attempt<23)await new Promise(resolve=>setTimeout(resolve,1750));
  }
  throw Error("Fresh seasonal asset unavailable: "+path+" ("+last+")");
 }
 const {body:seasonalCSS}=await freshSeasonalAsset("/css/seasons.css",
-  /html\\[data-season="winter"\\]/);
-assert.match(seasonalCSS,/@media \\(hover:hover\\) and \\(pointer:fine\\)/,
+  body=>body.includes('html[data-season="winter"]'));
+assert.ok(seasonalCSS.includes("@media (hover:hover) and (pointer:fine)"),
   "Pointer accessibility media query missing");
 const {body:seasonalJS}=await freshSeasonalAsset("/js/seasons.js",
-  /Asia\\/Ho_Chi_Minh/);
-assert.match(seasonalJS,/setInterval\\(refresh,60\\*1000\\)/,
+  body=>body.includes("Asia/Ho_Chi_Minh"));
+assert.ok(seasonalJS.includes("setInterval(refresh,60*1000)"),
   "Automatic seasonal recheck missing");
-const {body:entryJS}=await freshSeasonalAsset("/app.js",/startSeasonClock\\(\\)/);
-const {body:entryCSS}=await freshSeasonalAsset("/app.css",/css\\/seasons\\.css/);
+await freshSeasonalAsset("/app.js",body=>body.includes("startSeasonClock()"));
+await freshSeasonalAsset("/app.css",body=>body.includes("css/seasons.css"));
 for(const season of ["spring","summer","autumn","winter"]){
  for(const suffix of ["","-pointer"]){
   const path="/cursors/"+season+suffix+".svg";
-  const {response,body:svg}=await freshSeasonalAsset(path,/<svg/);
-  assert.match(response.headers.get("content-type")||"",/image\\/svg\\+xml/i,
+  const {response,body:svg}=await freshSeasonalAsset(path,
+   body=>body.includes("<svg")&&body.includes("<path"));
+  assert.ok((response.headers.get("content-type")||"").includes("image/svg+xml"),
     "Invalid seasonal cursor MIME: "+path);
   assert.ok(svg.includes("<path"),"Invalid cursor SVG: "+path);
  }
 }
 console.log("SEASONAL_CURSORS_OK","8 icons + Vietnam clock + accessible cursor styles");
-
 
 assert.match(html,/<title>FreeGames —/,"Website title must use FreeGames");
 assert.ok(html.includes('class="brand-logo" src="/logo.png?v='),"Image logo HTML is missing");
