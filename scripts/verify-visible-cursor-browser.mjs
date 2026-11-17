@@ -11,6 +11,7 @@ const address="http://127.0.0.1:8787";
 const server=spawn("npx",["wrangler","dev","--local","--ip","127.0.0.1",
  "--port","8787","--log-level","error"],{
   stdio:["ignore","pipe","pipe"],
+  detached:true,
   env:{...process.env,BROWSER:"none"}
 });
 let serverLog="";
@@ -106,5 +107,12 @@ try{
  console.log("BROWSER_CURSOR_VISUAL_OK","PNG visible in browser screenshot");
 }finally{
  await browser?.close();
- server.kill("SIGTERM");
+ // Wrangler's npx wrapper can leave a live child that keeps stdout open.
+ // Kill its complete process group and close pipes so CI does not hang.
+ try{
+   if(server.pid)process.kill(-server.pid,"SIGTERM");
+ }catch{server.kill("SIGTERM")}
+ server.stdout?.destroy();
+ server.stderr?.destroy();
+ server.unref();
 }
