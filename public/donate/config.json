@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "displayName": "",
+  "bankName": "",
+  "accountHolder": "",
+  "accountNumber": "",
+  "message": "",
+  "qrImage": "/donate/qr.png"
+}
