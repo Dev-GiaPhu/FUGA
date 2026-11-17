@@ -38,14 +38,19 @@ test("prominent magnifying/check icon has a balanced bold line weight and clean 
   assert.match(block,/<circle[^>]+stroke-width="7"/);
   assert.match(block,/<path[^>]+stroke-width="10"/);
   assert.match(block,/<path[^>]+stroke-width="7"/);
-  assert.ok(!block.includes("scan-orbit"),"Extra spinning orbit should be removed");
+  assert.ok(block.includes('class="scan-orbit"'),"Animated tech orbit must be restored");
   const css=read("public/css/premium.css");
   assert.match(css,/\.scan-store-logo\s*\{/);
   assert.match(css,/\.scan-loading \.scan-hero-icon svg\s*\{/);
   assert.match(css,/\.scan-store-logo\s*\{[^}]*filter:none;/s);
   assert.doesNotMatch(css,/\.scan-store-logo\s*\{[^}]*filter:\s*(?:brightness|invert|grayscale)/s);
   assert.ok(!css.includes(".scan-logo-letter"));
-  assert.ok(!css.includes(".scan-orbit{"));
+  assert.match(css,/\.scan-loading \.scan-hero-icon \.scan-orbit\s*\{/);
+  assert.match(css,/@keyframes scan-orbit-spin\s*\{/);
+  assert.match(css,/\.scan-loading \.scan-hero-icon::after\s*\{[^}]*repeating-conic-gradient/s);
+  assert.match(css,/\.scan-loading \.scan-hero-icon::before\s*\{[^}]*animation:scan-orbit-spin/s);
+  assert.match(css,/\.scan-loading \.scan-hero-icon \.scan-orbit\s*\{[^}]*animation:scan-orbit-spin/s);
+  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
 
 test("brand assets are served locally via Cloudflare ASSETS and never proxied from the browser",async()=>{

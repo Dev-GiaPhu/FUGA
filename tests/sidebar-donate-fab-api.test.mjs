@@ -73,9 +73,11 @@ test("public Donate Coffee button opens accessible dialog, configurable via GitH
  assert.ok(js.includes('value.trim().slice(0,160)'));
  assert.ok(js.includes('image.addEventListener("error"'));
  assert.ok(!html.includes("accountNumber"));
- assert.equal(config.enabled,false);
- assert.equal(config.accountNumber,"");
- assert.equal(config.qrImage,"/donate/qr.png");
+ // This file is owner-controlled on GitHub: either enabled state is valid.
+ // Do not require the owner to remove genuine public donation details.
+ assert.equal(typeof config.enabled,"boolean");
+ assert.ok(!("password" in config)&&!("otp" in config)&&!("pin" in config));
+ assert.match(config.qrImage,new RegExp("^/donate/[a-z0-9_-]+[.](?:png|jpe?g|webp)$","i"));
  assert.match(css,/\.coffee-dialog::backdrop/);
  const paths=[];
  const response=await worker.fetch(new Request("https://freegames.fgassets.id.vn/donate/config.json"),{
@@ -84,7 +86,7 @@ test("public Donate Coffee button opens accessible dialog, configurable via GitH
  assert.equal(response.status,200);
  assert.match(response.headers.get("cache-control")||"",/no-cache/);
  assert.deepEqual(paths,["/donate/config.json"]);
- assert.equal((await response.json()).enabled,false);
+ assert.equal((await response.json()).enabled,config.enabled);
 });
 test("all filters remain scrollable and accessible on desktop and narrower screens",()=>{
  const css=read("public/css/premium.css");

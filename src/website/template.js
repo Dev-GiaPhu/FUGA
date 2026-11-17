@@ -269,6 +269,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 
           <div class="scan-content">
             <div class="scan-hero-icon" aria-hidden="true">
+              <span class="scan-orbit" aria-hidden="true"></span>
               <svg class="scan-search-symbol" viewBox="0 0 100 100" fill="none" focusable="false">
                 <defs>
                   <linearGradient id="scan-search-gradient" x1="0" y1="0" x2="1" y2="1">
