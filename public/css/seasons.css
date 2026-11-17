@@ -2,32 +2,34 @@
  * public/cursors/spring.png, summer.png, autumn.png, winter.png.
  * Optional interaction variants: spring-pointer.png etc.
  * No website colors, CSS theme variables, gradients or page styles change here.
- * Until a file is uploaded, browsers fall back to the standard OS cursor.
+ * Original 1254px PNGs are too large to serve as native CSS cursors.
+ * GitHub Actions generates 48x48 transparent copies in /cursors/optimized/.
+ * All originals remain untouched. If missing, use native OS cursor.
  */
 html[data-season="spring"]{
-  --fg-cursor:url("/cursors/spring.png") 0 0, auto;
-  --fg-cursor-click:url("/cursors/spring-pointer.png") 0 0,
-    url("/cursors/spring.png") 0 0, pointer;
+  --fg-cursor:url("/cursors/optimized/spring.png") 2 2, auto;
+  --fg-cursor-click:url("/cursors/optimized/spring-pointer.png") 10 2,
+    url("/cursors/optimized/spring.png") 2 2, pointer;
 }
 html[data-season="summer"]{
-  --fg-cursor:url("/cursors/summer.png") 0 0, auto;
-  --fg-cursor-click:url("/cursors/summer-pointer.png") 0 0,
-    url("/cursors/summer.png") 0 0, pointer;
+  --fg-cursor:url("/cursors/optimized/summer.png") 2 2, auto;
+  --fg-cursor-click:url("/cursors/optimized/summer-pointer.png") 10 2,
+    url("/cursors/optimized/summer.png") 2 2, pointer;
 }
 html[data-season="autumn"]{
-  --fg-cursor:url("/cursors/autumn.png") 0 0, auto;
-  --fg-cursor-click:url("/cursors/autumn-pointer.png") 0 0,
-    url("/cursors/autumn.png") 0 0, pointer;
+  --fg-cursor:url("/cursors/optimized/autumn.png") 2 2, auto;
+  --fg-cursor-click:url("/cursors/optimized/autumn-pointer.png") 10 2,
+    url("/cursors/optimized/autumn.png") 2 2, pointer;
 }
 html[data-season="winter"]{
-  --fg-cursor:url("/cursors/winter.png") 0 0, auto;
-  --fg-cursor-click:url("/cursors/winter-pointer.png") 0 0,
-    url("/cursors/winter.png") 0 0, pointer;
+  --fg-cursor:url("/cursors/optimized/winter.png") 2 2, auto;
+  --fg-cursor-click:url("/cursors/optimized/winter-pointer.png") 10 2,
+    url("/cursors/optimized/winter.png") 2 2, pointer;
 }
 
 /* Native browser cursor: no simulated cursor overlays or mouse tracking.
  * Touch input retains normal behavior; text remains easy to select/edit.
- * Keep a normal arrow/hand when the owner's PNG has not been uploaded. */
+ * Keep a normal arrow/hand when the owner's optimized image is unavailable. */
 @media (hover:hover) and (pointer:fine){
   html[data-season] body{cursor:var(--fg-cursor)}
   html[data-season] body :is(
