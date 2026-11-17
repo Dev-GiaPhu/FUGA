@@ -76,7 +76,7 @@ export default {
     if (request.method === "GET" && (path === "/app.css" || path === "/app.js" || path === "/logo.png" ||
         /^\/banner\/[123]\.png$/.test(path) ||
         /^\/brands\/(?:steam|epic|gog|itch|unity|fab|fab-official)\.svg$/.test(path) ||
-        /^\/cursors\/(?:spring|summer|autumn|winter)(?:-pointer)?\.svg$/.test(path) ||
+        /^\/cursors\/(?:spring|summer|autumn|winter)(?:-pointer)?\.png$/.test(path) ||
         /^\/donate\/(?:config\.json|qr\.(?:png|jpe?g|webp))$/i.test(path) ||
         /^\/(?:css\/[a-z0-9_-]+\.css|js\/[a-z0-9_-]+\.js)$/i.test(path))) {
       const asset=await env.ASSETS.fetch(request);
