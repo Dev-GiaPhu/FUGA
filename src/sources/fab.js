@@ -220,7 +220,10 @@ export async function scanFabVerifiedSales(options={}){
  ]);
  if(results.every(item=>item.status==="rejected"))
    throw new Error("Fab sale sources temporarily unavailable");
- const api=results[0].status==="fulfilled"?results[0].value:{offers:[],nextCursor:""};
+ const api=results[0].status==="fulfilled"?results[0].value:null;
  const html=results[1].status==="fulfilled"?results[1].value:[];
- return {offers:uniqueOffers([...(api.offers||[]),...html]),nextCursor:api.nextCursor};
+ const offers=uniqueOffers([...(api?.offers||[]),...html]);
+ // On an upstream API outage, preserve the last known cursor rather than
+ // restarting the catalog sweep from page one each time.
+ return api?{offers,nextCursor:api.nextCursor}:{offers};
 }
