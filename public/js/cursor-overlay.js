@@ -67,7 +67,10 @@ export function startVisibleSeasonalCursor(){
  }
 
  function activePointerAt(x,y,target){
-   if(!arrow||!isEligible()){suspend();return}
+   if(!arrow||!isEligible()||document.querySelector?.("dialog[open]")){
+     // Native cursor must remain usable in modal top-layer dialogs.
+     suspend();return;
+   }
    const element=target?.nodeType===1?target:null;
    if(element?.closest(TEXT_SELECTOR)||
       element?.closest("button:disabled,input:disabled,select:disabled")||
