@@ -7,7 +7,7 @@ import { scanEpicPublicCatalog } from "./sources/epic.js";
 import { scanEpicMarketSales } from "./sources/epic-market.js";
 import { scanItchCatalog, scanItchFreeGames, scanItchAssets } from "./sources/itch.js";
 import { scanUnitySales, scanUnityFree, scanUnityPublisherGiveaway } from "./sources/unity.js";
-import { scanFabAssets, scanFabPermanentFree } from "./sources/fab.js";
+import { scanFabAssets, scanFabPermanentFree, scanFabCatalogFree, scanFabVerifiedSales } from "./sources/fab.js";
 import { gasOffers } from "./gas.js";
 import { officialDetails } from "./images/details.js";
 import { priceNumber, validDiscountPair, validStoreURL } from "./utils.js";
@@ -87,7 +87,7 @@ export async function writeSnapshot(env,store,value){
   }
 }
 
-export function storeFeeds(store,env){
+export function storeFeeds(store,env,previousSnapshot=null){
   const jobs=[];
   const add=(kind,load)=>jobs.push({kind,load});
   switch(store){
@@ -121,9 +121,24 @@ export function storeFeeds(store,env){
       add("asset-free",scanUnityFree);add("asset-sale",scanUnitySales);
       add("publisher-giveaway",scanUnityPublisherGiveaway);break;
     case "FAB":
-      add("asset-free",()=>scanFabAssets("FREE"));
-      add("asset-permanent-free",scanFabPermanentFree);
-      add("asset-sale",()=>scanFabAssets("SALE"));break;
+      // Keep original limited-time giveaways and expand rotating Fab public
+      // search. Persisted cursors let the fixed four daily scans cover more
+      // catalog pages instead of revisiting the same first page every time.
+      add("asset-free",()=>scanFabAssets("FREE",{maxDetails:7,pagesOverride:2}));
+      add("asset-permanent-free",async()=>{
+        try{return await scanFabCatalogFree({
+          cursor:previousSnapshot?.feeds?.["asset-permanent-free"]?.cursor||"",
+          pages:8
+        })}
+        catch(error){
+          console.warn("Fab public free search unavailable; using verified HTML fallback");
+          return scanFabPermanentFree({maxDetails:6});
+        }
+      });
+      add("asset-sale",()=>scanFabVerifiedSales({
+        cursor:previousSnapshot?.feeds?.["asset-sale"]?.cursor||"",
+        pages:5,maxDetails:8
+      }));break;
   }
   // The user's existing GAS API does not support source=FAB. Never call it that way.
   if(env.GAS_URL && store!=="FAB") add("nguồn tổng hợp", async()=>{
@@ -189,7 +204,7 @@ export async function refreshStore(env,store,{force=false,scheduled=false}={}){
   const freshness=store==="EPIC"?EPIC_FEED_TTL_MS:STORE_FEED_TTL_MS;
   if(!force&&old?.schemaVersion===catalogSchemaFor(store)&&age<freshness)
     return {...old,skipped:"recent"};
-  const jobs=storeFeeds(store,env),results=await Promise.allSettled(jobs.map(j=>j.load()));
+  const jobs=storeFeeds(store,env,old),results=await Promise.allSettled(jobs.map(j=>j.load()));
   // Optional Steam "featured" is not the canonical Sale feed. A valid Steam
   // search result must not be marked unhealthy because merchandising is empty.
   const steamSaleIndex=jobs.findIndex(job=>job.kind==="sale");
@@ -208,8 +223,20 @@ export async function refreshStore(env,store,{force=false,scheduled=false}={}){
       }
       const previous=feeds[job.kind]?.offers||[];
       const enriched=await enrichIncompletePromotions(items,
-        [...previous,...(old?.offers||[])],store==="ITCH"?3:store==="FAB"?3:12);
-      const current=uniqueOffers(enriched.items);
+        [...previous,...(old?.offers||[])],store==="ITCH"?3:store==="FAB"?1:12);
+      let current=uniqueOffers(enriched.items);
+      if(store==="FAB"&&["asset-permanent-free","asset-sale"].includes(job.kind)){
+        // Each cursor scan covers a different subset of Fab's public catalog.
+        // Only retain previously verified items for a bounded freshness window:
+        // Sale: 36 h; currently free products: 72 h.
+        const retention=job.kind==="asset-sale"?36*3600000:72*3600000;
+        const retained=previous.filter(item=>{
+          const checked=timestamp(item.verifiedAt)||timestamp(item.checkedAt);
+          return checked>0 && Date.now()-checked<retention &&
+            (!item.endsAt||timestamp(item.endsAt)>Date.now());
+        });
+        current=uniqueOffers([...current,...retained]);
+      }
       const saleFeed=/sale|featured/i.test(job.kind);
       if(saleFeed && !(store==="EPIC" && (job.kind==="sale"||job.kind==="sale-market")) &&
         !(job.kind==="sale-featured" && steamSaleVerified) &&
@@ -228,7 +255,11 @@ export async function refreshStore(env,store,{force=false,scheduled=false}={}){
         (Date.now()-timestamp(feeds[job.kind]?.checkedAt))<36*3600000){
         errors.push({source:store,feed:job.kind,message:"Lần cập nhật này chưa có kết quả; đang giữ dữ liệu cũ còn hiệu lực"});
       }else{
-        feeds[job.kind]={offers:current,checkedAt:new Date().toISOString()};
+        const nextCursor=(!Array.isArray(result.value) && result.value &&
+          Object.prototype.hasOwnProperty.call(result.value,"nextCursor"))
+          ? String(result.value.nextCursor||"").slice(0,256)
+          : (feeds[job.kind]?.cursor||"");
+        feeds[job.kind]={offers:current,checkedAt:new Date().toISOString(),cursor:nextCursor};
         changed=true;
       }
     }else{
