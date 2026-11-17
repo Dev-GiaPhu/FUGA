@@ -76,11 +76,12 @@ export default {
     if (request.method === "GET" && (path === "/app.css" || path === "/app.js" || path === "/logo.png" ||
         /^\/banner\/[123]\.png$/.test(path) ||
         /^\/brands\/(?:steam|epic|gog|itch|unity|fab|fab-official)\.svg$/.test(path) ||
+        /^\/donate\/(?:config\.json|qr\.(?:png|jpe?g|webp))$/i.test(path) ||
         /^\/(?:css\/[a-z0-9_-]+\.css|js\/[a-z0-9_-]+\.js)$/i.test(path))) {
       const asset=await env.ASSETS.fetch(request);
       // Module imports have stable paths. Revalidation avoids a new HTML
       // version accidentally importing obsolete catalog.js or render.js.
-      if(/\.(?:js|css)$/i.test(path)&&asset.ok){
+      if((/\.(?:js|css)$/i.test(path)||path.startsWith("/donate/"))&&asset.ok){
         const headers=new Headers(asset.headers);
         headers.set("Cache-Control","no-cache, max-age=0, must-revalidate");
         return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers});
