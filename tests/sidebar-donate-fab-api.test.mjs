@@ -92,3 +92,29 @@ test("all filters remain scrollable and accessible on desktop and narrower scree
  assert.match(css,/@media \(max-width:960px\)\{[\s\S]*?\.catalog \.aside-inner\{[^}]*overflow-y:auto/s);
  assert.match(css,/scrollbar-color:var\(--orange\)/);
 });
+
+test("Fab cursor continuation starts from the previous saved position",async()=>{
+ const original=globalThis.fetch,calls=[];globalThis.fetch=mockFabFetch(calls);
+ try{
+  const first=await scanFabPublicListings("SALE",{pages:1});
+  assert.equal(first.nextCursor,"Yj0x");
+  calls.length=0;
+  await scanFabPublicListings("SALE",{cursor:first.nextCursor,pages:1});
+  assert.equal(calls[0].searchParams.get("cursor"),"Yj0x");
+ }finally{globalThis.fetch=original}
+});
+test("complete Fab source refresh stays below 50 Cloudflare external subrequests",async()=>{
+ const original=globalThis.fetch,calls=[];globalThis.fetch=mockFabFetch(calls);
+ class KV{
+   constructor(){this.data=new Map()}
+   async get(key,mode){const raw=this.data.get(key);return mode==="json"&&raw?JSON.parse(raw):raw||null}
+   async put(key,val){this.data.set(key,String(val))}
+ }
+ try{
+   const result=await refreshStore({FG_CATALOG:new KV()},"FAB",{force:true});
+   assert.ok(result.offers.length>0,"Fab scan should retain independently verified offers");
+   assert.ok(calls.length<50,"Per-source Fab scan must fit Workers Free external fetch budget");
+   assert.ok(calls.some(x=>x.pathname==="/i/listings/search"));
+   assert.ok(calls.some(x=>x.pathname.startsWith("/listings/")));
+ }finally{globalThis.fetch=original}
+});
