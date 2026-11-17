@@ -41,6 +41,6 @@ test("Fab and itch detail verification budgets are explicitly bounded",()=>{
  const catalog=readFileSync(new URL("../src/catalog.js",import.meta.url),"utf8");
  assert.match(itch,/\.values\(\)\]\.slice\(0,7\)/);
  assert.match(fab,/dealType==="FREE"\?12:14/);
- assert.match(fab,/fabListingLinks\(html\)\.slice\(0,9\)/);
- assert.match(catalog,/store==="ITCH"\?3:store==="FAB"\?3:12/);
+ assert.match(fab,/fabListingLinks\(html\)\.slice\(0,Math\.min\(9,maxDetails\)\)/);
+ assert.match(catalog,/store==="ITCH"\?3:store==="FAB"\?1:12/);
 });
