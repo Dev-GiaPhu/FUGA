@@ -92,56 +92,79 @@ export function schedulePageLoad(){
   clearTimeout(debounceSearch);
   debounceSearch=setTimeout(()=>loadPage(1),300);
 }
-/* Incremental page loading: the backend still returns at most 20 grouped
- * products per request, while the browser appends every subsequent page.
- * A visible button remains available for keyboard and older browsers. */
+/* Real pagination: each page replaces the 20 cards already displayed.
+ * No IntersectionObserver, scroll sentinel, auto-prefetch, or ever-growing DOM.
+ * Only clicking a pagination control requests another saved-catalog page.
+ * External storefronts are refreshed solely by the existing cron/admin jobs.
+ */
 let pageInFlight=false;
-let observerInstalled=false;
-let activeObserver=null;
+
+function pageButton(label,page,{current=false,disabled=false,kind=""}={}){
+  const button=element("button",label,"pagination-button"+(kind?" "+kind:""));
+  button.type="button";
+  button.disabled=disabled||current;
+  if(current)button.setAttribute("aria-current","page");
+  button.setAttribute("aria-label",current?"Trang "+page+" (hiện tại)":"Đi tới trang "+page);
+  if(!button.disabled)button.addEventListener("click",()=>loadPage(page,{navigate:true}));
+  return button;
+}
+
 export function drawPagination(){
   const nav=$("pagination");
   if(!nav)return;
   nav.replaceChildren();
-  const more=state.page<state.pages && state.pages>0;
-  nav.hidden=!more;
-  if(!more)return;
-  const button=element("button","Tải thêm sản phẩm","load-more-button");
-  button.type="button";
-  button.id="load-more";
-  button.setAttribute("aria-label","Tải thêm sản phẩm của trang tiếp theo");
-  button.addEventListener("click",()=>loadNextPage());
-  nav.appendChild(button);
-}
-export function loadNextPage(){
-  if(pageInFlight||state.loading||!state.pages||state.page>=state.pages)return;
-  return loadPage(state.page+1,{append:true});
-}
-export function setupInfiniteScroll(){
-  if(observerInstalled)return;
-  observerInstalled=true;
-  const marker=$("scroll-sentinel");
-  if(!marker)return;
-  if(typeof IntersectionObserver==="function"){
-    activeObserver=new IntersectionObserver(entries=>{
-      if(entries.some(item=>item.isIntersecting))loadNextPage();
-    },{rootMargin:"0px 0px 520px 0px",threshold:0});
-    activeObserver.observe(marker);
-  }else{
-    window.addEventListener("scroll",()=>{
-      if(marker.getBoundingClientRect().top<window.innerHeight+520)loadNextPage();
-    },{passive:true});
+  nav.hidden=state.pages<=1;
+  if(nav.hidden)return;
+
+  nav.appendChild(pageButton("‹ Trước",state.page-1,{
+    disabled:state.page<=1,kind:"pagination-prev"
+  }));
+  // Always show first/last, the current page and its nearest neighbors.
+  // Collapse distant ranges so a catalog of thousands of offers stays compact.
+  const pages=[...new Set([1,state.pages,state.page-1,state.page,state.page+1]
+    .filter(n=>n>=1&&n<=state.pages))].sort((a,b)=>a-b);
+  let previous=0;
+  for(const page of pages){
+    if(previous&&page-previous>1){
+      const gap=element("span","…","pagination-ellipsis");
+      gap.setAttribute("aria-hidden","true");
+      nav.appendChild(gap);
+    }
+    nav.appendChild(pageButton(String(page),page,{current:page===state.page}));
+    previous=page;
   }
+  nav.appendChild(pageButton("Tiếp ›",state.page+1,{
+    disabled:state.page>=state.pages,kind:"pagination-next"
+  }));
+  const note=element("span","Trang "+state.page+" / "+state.pages,"pagination-note");
+  note.setAttribute("aria-live","polite");
+  nav.appendChild(note);
 }
-export async function loadPage(requestedPage=1,{append=false}={}){
-  if(append && (pageInFlight||state.loading||requestedPage!==state.page+1||state.page>=state.pages))return;
+
+function setPageURL(page){
+  const url=new URL(location.href);
+  if(page>1)url.searchParams.set("page",String(page));
+  else url.searchParams.delete("page");
+  history.replaceState({},"",url.pathname+url.search+url.hash);
+}
+
+export function loadNextPage(){
+  if(pageInFlight||state.page>=state.pages)return;
+  return loadPage(state.page+1,{navigate:true});
+}
+
+export async function loadPage(requestedPage=1,{navigate=false}={}){
+  const page=Math.max(1,Math.min(100000,Math.floor(Number(requestedPage)||1)));
+  if(navigate&&(pageInFlight||state.pages<=0||page>state.pages||page===state.page))return;
   const requestId=++activePageRequest;
   const indicator=$("page-loading");
   if(indicator)indicator.hidden=false;
   pageInFlight=true;
+
   const url=new URL("/api/catalog-page",location.origin);
   for(const [key,value] of Object.entries({
     category:state.category,source:state.source,productType:state.productType,
-    sort:state.sort,page:String(requestedPage),pageSize:"20",
+    sort:state.sort,page:String(page),pageSize:"20",
     q:state.query,verified:state.highOnly?"1":"0",ending:state.endingOnly?"1":"0"
   }))url.searchParams.set(key,value);
   try{
@@ -150,32 +173,34 @@ export async function loadPage(requestedPage=1,{append=false}={}){
     const data=await response.json();
     if(!data.ok||!Array.isArray(data.offers))throw new Error(data.error||"Dữ liệu không hợp lệ");
     if(requestId!==activePageRequest)return;
-    // When the catalog changes between requests, avoid joining two different
-    // snapshots and showing duplicate or missing offers.
-    if(append && (data.page!==requestedPage||data.total!==state.total||
-      (state.catalogRevision && data.catalogRevision!==state.catalogRevision))){
-      await loadPage(1);
-      return;
-    }
-    const previousVisible=append ? filteredProducts().length : 0;
-    state.items=append ? state.items.concat(data.offers) : data.offers;
+    // The API returns up to 20 grouped cards (some cards have multiple
+    // vendor offers). Never append earlier pages to state.items.
+    if(!Number.isInteger(data.page)||data.page<1||data.pageSize>20)
+      throw new Error("Phân trang không hợp lệ");
+    state.items=data.offers;
     state.sourceCounts=data.sourceCounts||{};
     state.summary=data.summary||{};
     state.total=data.total||0;
     state.catalogRevision=data.catalogRevision||"";
-    state.page=data.page||1;
+    state.page=data.page;
     state.pages=data.pages||0;
     state.completedStores=data.readyStores||0;
     state.loading=false;
     updateMetrics();
-    render(loadPage,{append,previousVisible});
+    render(loadPage);
     drawPagination();
+    setPageURL(state.page);
     const update=data.updatedAt;
     $("updated").textContent=update?"CẬP NHẬT: "+formatDate(update):"CHƯA CÓ BẢN LƯU";
+    if(navigate){
+      // Put the visitor at the start of the new 20-card page instead of
+      // leaving them at the footer or automatically fetching another page.
+      $("grid")?.scrollIntoView?.({behavior:"auto",block:"start"});
+    }
   }catch(error){
     if(requestId!==activePageRequest)return;
     state.loading=false;
-    $("status").textContent="Không tải được danh sách sản phẩm: "+error.message;
+    $("status").textContent="Không tải được trang sản phẩm: "+error.message;
     if(!state.items.length)
       $("grid").replaceChildren(element("div","Không lấy được danh mục đã lưu.","blank"));
   }finally{
