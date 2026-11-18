@@ -2,9 +2,11 @@ import { $, NAMES, state, SCAN_STORES } from "./state.js";
 import { element, formatDate } from "./helpers.js";
 import { render, updateMetrics } from "./render.js";
 import { filteredProducts } from "./products.js";
+import { beginCatalogFeedback, finishCatalogFeedback } from "./feedback.js";
 
 let activePageRequest = 0;
 let debounceSearch = null;
+let activeFetchController=null;
 
 /* Real vendor marks, self-hosted as SVG assets. No reconstructed brand glyphs. */
 export const STORE_LOGO_PATHS=Object.freeze({
@@ -90,7 +92,17 @@ export function updateScan(done,total,store){
 }
 export function schedulePageLoad(){
   clearTimeout(debounceSearch);
-  debounceSearch=setTimeout(()=>loadPage(1),300);
+  // Invalidate any older search result as soon as the user types, not
+  // 300ms later when the network request is made.
+  ++activePageRequest;
+  activeFetchController?.abort();
+  activeFetchController=null;
+  pageInFlight=false;
+  const indicator=$("page-loading");
+  if(indicator)indicator.hidden=true;
+  beginCatalogFeedback("Đang chuẩn bị kết quả tìm kiếm…",$("search"),
+    ()=>loadPage(1,{trigger:$("search")}));
+  debounceSearch=setTimeout(()=>loadPage(1,{trigger:$("search")}),300);
 }
 /* Real pagination: each page replaces the 20 cards already displayed.
  * No IntersectionObserver, scroll sentinel, auto-prefetch, or ever-growing DOM.
@@ -105,7 +117,7 @@ function pageButton(label,page,{current=false,disabled=false,kind=""}={}){
   button.disabled=disabled||current;
   if(current)button.setAttribute("aria-current","page");
   button.setAttribute("aria-label",current?"Trang "+page+" (hiện tại)":"Đi tới trang "+page);
-  if(!button.disabled)button.addEventListener("click",()=>loadPage(page,{navigate:true}));
+  if(!button.disabled)button.addEventListener("click",()=>loadPage(page,{navigate:true,trigger:button}));
   return button;
 }
 
@@ -153,10 +165,22 @@ export function loadNextPage(){
   return loadPage(state.page+1,{navigate:true});
 }
 
-export async function loadPage(requestedPage=1,{navigate=false}={}){
+export async function loadPage(requestedPage=1,{navigate=false,trigger=null}={}){
   const page=Math.max(1,Math.min(100000,Math.floor(Number(requestedPage)||1)));
-  if(navigate&&(pageInFlight||state.pages<=0||page>state.pages||page===state.page))return;
+  if(navigate&&(state.pages<=0||page>state.pages||(page===state.page&&!pageInFlight)))return;
+  // Newest selection wins; another click is allowed even while loading.
+  clearTimeout(debounceSearch);
+  debounceSearch=null;
+  activeFetchController?.abort();
+  const controller=new AbortController();
+  activeFetchController=controller;
   const requestId=++activePageRequest;
+  const message=navigate?"Đang mở trang "+page+"…":
+    trigger?.id==="search"?"Đang tìm kiếm sản phẩm…":
+    trigger?.id==="sort"?"Đang sắp xếp sản phẩm…":
+    "Đang cập nhật danh sách sản phẩm…";
+  const feedbackToken=beginCatalogFeedback(message,trigger,
+    ()=>loadPage(page,{navigate,trigger}));
   const indicator=$("page-loading");
   if(indicator)indicator.hidden=false;
   pageInFlight=true;
@@ -168,7 +192,7 @@ export async function loadPage(requestedPage=1,{navigate=false}={}){
     q:state.query,verified:state.highOnly?"1":"0",ending:state.endingOnly?"1":"0"
   }))url.searchParams.set(key,value);
   try{
-    const response=await fetch(url.href,{cache:"no-store"});
+    const response=await fetch(url.href,{cache:"no-store",signal:controller.signal});
     if(!response.ok)throw new Error("HTTP "+response.status);
     const data=await response.json();
     if(!data.ok||!Array.isArray(data.offers))throw new Error(data.error||"Dữ liệu không hợp lệ");
@@ -192,6 +216,7 @@ export async function loadPage(requestedPage=1,{navigate=false}={}){
     setPageURL(state.page);
     const update=data.updatedAt;
     $("updated").textContent=update?"CẬP NHẬT: "+formatDate(update):"CHƯA CÓ BẢN LƯU";
+    finishCatalogFeedback(feedbackToken);
     if(navigate){
       // Put the visitor at the start of the new 20-card page instead of
       // leaving them at the footer or automatically fetching another page.
@@ -200,18 +225,22 @@ export async function loadPage(requestedPage=1,{navigate=false}={}){
   }catch(error){
     if(requestId!==activePageRequest)return;
     state.loading=false;
+    finishCatalogFeedback(feedbackToken,{error:"Bạn có thể nhấn Thử lại."});
     $("status").textContent="Không tải được trang sản phẩm: "+error.message;
     if(!state.items.length)
       $("grid").replaceChildren(element("div","Không lấy được danh mục đã lưu.","blank"));
   }finally{
     if(requestId===activePageRequest){
       pageInFlight=false;
+      if(activeFetchController===controller)activeFetchController=null;
       if(indicator)indicator.hidden=true;
     }
   }
 }
 export async function load({refresh=false}={}){
   if(!refresh){
+    beginCatalogFeedback("Đang kết nối danh mục sản phẩm…",null,
+      ()=>loadPage(1));
     // Normal visitors read stored data only; no source crawler is called.
     const status=await fetch("/api/catalog-status",{cache:"no-store"}).then(r=>r.json()).catch(()=>null);
     if((status?.readyStores||0)===0){

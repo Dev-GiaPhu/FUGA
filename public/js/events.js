@@ -2,7 +2,7 @@ import { $, CATEGORIES, state } from "./state.js";
 import { searchKey } from "./helpers.js";
 import { loadPage, schedulePageLoad, load } from "./catalog.js";
 
-export function setCategory(category, updateURL) {
+export function setCategory(category, updateURL, trigger=null) {
   if(category==="COUPON") category="SALE100"; // Old bookmarked links.
   if (
     !CATEGORIES.includes(category)
@@ -17,7 +17,7 @@ export function setCategory(category, updateURL) {
   if(category!=="ALL"&&state.productType==="DEMO"){
     state.productType="ALL";
   }
-  loadPage(1);
+  loadPage(1,{trigger});
 
   if (updateURL) {
     const url = new URL(
@@ -58,7 +58,8 @@ document.querySelectorAll(
       () =>
         setCategory(
           button.dataset.category,
-          true
+          true,
+          button
         )
     )
 );
@@ -78,7 +79,7 @@ $("sort").addEventListener(
   "change",
   event => {
     state.sort = event.target.value;
-    loadPage(1);
+    loadPage(1,{trigger:event.target});
   }
 );
 
@@ -86,7 +87,7 @@ $("high-only").addEventListener(
   "change",
   event => {
     state.highOnly = event.target.checked;
-    loadPage(1);
+    loadPage(1,{trigger:event.target});
   }
 );
 
@@ -94,13 +95,13 @@ $("ending-only").addEventListener(
   "change",
   event => {
     state.endingOnly = event.target.checked;
-    loadPage(1);
+    loadPage(1,{trigger:event.target});
   }
 );
 
 $("clear-filters").addEventListener(
   "click",
-  () => {
+  event => {
     state.category = "ALL";
     state.source = "ALL";
     state.productType = "ALL";
@@ -119,7 +120,7 @@ $("clear-filters").addEventListener(
     $("high-only").checked = false;
     $("ending-only").checked = false;
 
-    loadPage(1);
+    loadPage(1,{trigger:event.currentTarget});
   }
 );
 

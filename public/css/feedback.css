@@ -1,0 +1,83 @@
+/* FG&UA / response system: existing orange accent and design tokens only. */
+#interaction-feedback[hidden],
+#interaction-feedback-retry[hidden]{display:none!important}
+.interaction-feedback{
+ position:fixed;
+ right:max(16px,env(safe-area-inset-right,0px));
+ bottom:max(90px,calc(env(safe-area-inset-bottom,0px) + 72px));
+ z-index:900;
+ display:flex;align-items:center;gap:11px;
+ width:max-content;max-width:min(420px,calc(100vw - 32px));
+ min-height:54px;padding:12px 14px;
+ background:var(--fg-elevated,var(--white));color:var(--ink);
+ border:1px solid var(--line);border-left:3px solid var(--orange);
+ border-radius:11px;box-shadow:0 14px 44px rgba(0,0,0,.24);
+ font-size:12px;font-weight:710;line-height:1.55;
+ animation:fg-feedback-in .18s ease-out both;
+}
+.interaction-feedback-icon{
+ display:block;flex:none;width:19px;height:19px;border:2px solid var(--line);
+ border-top-color:var(--orange);border-right-color:var(--orange);
+ border-radius:50%;animation:fg-feedback-spin .75s linear infinite;
+}
+.interaction-feedback[data-state="success"] .interaction-feedback-icon{
+ border-color:var(--orange);animation:none;position:relative;
+}
+.interaction-feedback[data-state="success"] .interaction-feedback-icon::after{
+ content:"";position:absolute;left:5px;top:2px;width:5px;height:9px;
+ border-right:2px solid var(--orange);border-bottom:2px solid var(--orange);
+ transform:rotate(42deg);
+}
+.interaction-feedback[data-state="error"] .interaction-feedback-icon{
+ animation:none;border-color:var(--orange);position:relative;
+}
+.interaction-feedback[data-state="error"] .interaction-feedback-icon::after{
+ content:"!";position:absolute;inset:0;display:grid;place-items:center;
+ font-size:12px;font-weight:900;color:var(--orange);
+}
+#interaction-feedback-text{min-width:0;flex:1}
+.interaction-feedback button{
+ flex:none;min-height:28px;border:1px solid var(--line);border-radius:6px;
+ padding:4px 8px;color:var(--ink);background:var(--fg-soft,var(--white));
+ cursor:pointer;font:inherit;font-size:11px;
+}
+.interaction-feedback button:hover{border-color:var(--orange);color:var(--orange)}
+#interaction-feedback-dismiss{width:27px;padding:0;display:grid;place-items:center;font-size:18px;line-height:1}
+#catalog.catalog-is-loading .grid{
+ opacity:.72;transition:opacity .15s ease-out;
+}
+/* A thin indeterminate progress line shows activity even above the fold. */
+#catalog.catalog-is-loading::before{
+ content:"";position:fixed;top:0;left:0;width:36%;height:3px;
+ z-index:9990;pointer-events:none;background:var(--orange);
+ box-shadow:0 0 13px rgba(228,87,39,.36);
+ animation:fg-feedback-track 1.35s ease-in-out infinite;
+}
+:where(button,a)[data-fgua-loading="true"]{
+ position:relative;outline:1px solid var(--orange);
+ outline-offset:0;transition:border-color .1s ease-out;
+}
+:where(button,a)[data-fgua-loading="true"]::after{
+ content:"";display:inline-block;vertical-align:middle;
+ width:11px;height:11px;margin-left:7px;
+ border:2px solid currentColor;border-top-color:transparent;
+ border-radius:50%;animation:fg-feedback-spin .65s linear infinite;
+}
+/* An immediate press response for all normal clickable controls. */
+:where(button,.filter-item,.tab,.pagination-button):not(:disabled):active{
+ transform:translateY(1px);
+}
+@keyframes fg-feedback-spin{to{transform:rotate(360deg)}}
+@keyframes fg-feedback-track{0%{transform:translateX(-110%)}100%{transform:translateX(285%)}}
+@keyframes fg-feedback-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){
+ .interaction-feedback{
+  left:12px;right:12px;bottom:max(72px,calc(env(safe-area-inset-bottom,0px) + 62px));
+  max-width:none;width:auto;padding:10px 12px;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .interaction-feedback,#catalog.catalog-is-loading::before,
+ .interaction-feedback-icon,:where(button,a)[data-fgua-loading="true"]::after{animation:none!important}
+ :where(button,.filter-item,.tab,.pagination-button):not(:disabled):active{transform:none}
+}

@@ -11,19 +11,19 @@ export function drawChoiceGroup(containerId,items,selected,change,counts=null){
     button.setAttribute("aria-pressed",String(selected===key));
     button.appendChild(element("span",label));
     if(counts){button.appendChild(element("small",String(counts(key))));}
-    button.addEventListener("click",()=>change(key));
+    button.addEventListener("click",()=>change(key,button));
     container.appendChild(button);
   }
 }
 export function drawSources(loadPage){
   const counts=state.sourceCounts || {};
-  drawChoiceGroup("source-filters",SOURCES,state.source,key=>{
+  drawChoiceGroup("source-filters",SOURCES,state.source,(key,button)=>{
     state.source=key;
-    loadPage(1);
+    loadPage(1,{trigger:button});
   },key=>counts[key]||0);
 }
 export function drawAuxFilters(loadPage){
-  drawChoiceGroup("kind-filters",TYPES,state.productType,key=>{
+  drawChoiceGroup("kind-filters",TYPES,state.productType,(key,button)=>{
     state.productType=key;
     // Demo is a distinct product type, not a discounted full game.
     // Reset an incompatible price tab so choosing Demo always shows its results.
@@ -33,7 +33,7 @@ export function drawAuxFilters(loadPage){
     else url.searchParams.set("type",key);
     if(key==="DEMO")url.searchParams.delete("category");
     history.replaceState({}, "",url.pathname+url.search+url.hash);
-    loadPage(1);
+    loadPage(1,{trigger:button});
   });
   // Offer type is selected only through the horizontal category tabs.
 }
@@ -55,6 +55,6 @@ export function drawActiveChips(loadPage){
     const chip=element("button",undefined,"filter-chip");chip.type="button";
     chip.appendChild(element("span",label));chip.appendChild(element("b","×"));
     chip.setAttribute("aria-label","Xóa bộ lọc "+label);
-    chip.addEventListener("click",()=>{remove();loadPage(1)});box.appendChild(chip);
+    chip.addEventListener("click",()=>{remove();loadPage(1,{trigger:chip})});box.appendChild(chip);
   }
 }

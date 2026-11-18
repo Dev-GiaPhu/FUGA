@@ -444,6 +444,13 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
   </div>
 </dialog>
 
+<div id="interaction-feedback" class="interaction-feedback" role="status"
+  aria-live="polite" aria-atomic="true" hidden>
+  <span class="interaction-feedback-icon" aria-hidden="true"></span>
+  <span id="interaction-feedback-text">Đang tải dữ liệu…</span>
+  <button id="interaction-feedback-retry" type="button" hidden>Thử lại</button>
+  <button id="interaction-feedback-dismiss" type="button" aria-label="Đóng thông báo">×</button>
+</div>
 <script type="module" src="/js/cursor-overlay.js?v=__FG_VERSION__"></script>
 <script type="module" src="/app.js?v=__FG_VERSION__"></script>
 
