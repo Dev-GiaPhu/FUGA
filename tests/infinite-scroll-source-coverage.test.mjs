@@ -96,7 +96,7 @@ test("catalog uses genuine 20-product pages and never automatically appends on s
  assert.match(client,/pageSize:"20"/);
  assert.match(client,/pageButton\("‹ Trước"/);
  assert.match(client,/pageButton\("Tiếp ›"/);
- assert.match(client,/loadPage\(page,\{navigate:true\}\)/);
+ assert.match(client,/loadPage\(page,\{navigate:true,trigger:button\}\)/);
  assert.match(client,/setPageURL\(state\.page\)/);
  assert.match(client,/scrollIntoView/);
  assert.match(renderer,/grid\.replaceChildren\(\)/);

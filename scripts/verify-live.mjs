@@ -209,6 +209,22 @@ assert.match(liveRenderer,/\+"\\+"|format\(Math\.max/,
 assert.match(liveCatalogJS.headers.get("cache-control")||"",/no-cache/,
   "Imported JavaScript may remain stale in the browser");
 console.log("CATALOG_PAGINATION_OK","20 products per page, explicit navigation, no auto-append");
+const feedbackHTML=html;
+assert.ok(feedbackHTML.includes('id="interaction-feedback"'),
+  "Catalog click feedback popup is missing");
+assert.ok(feedbackHTML.includes('id="interaction-feedback-retry"'),
+  "Failed network requests need an explicit retry action");
+const liveFeedback=await(await get("/js/feedback.js")).text();
+assert.ok(liveFeedback.includes("beginCatalogFeedback") &&
+  liveFeedback.includes("finishCatalogFeedback"),
+  "Catalog interaction feedback module not deployed");
+const feedbackCSS=await(await get("/css/feedback.css")).text();
+assert.ok(feedbackCSS.includes(".interaction-feedback") &&
+  feedbackCSS.includes("position:fixed"),
+  "Visible non-blocking loading progress missing");
+assert.ok(liveCatalogSource.includes("signal:controller.signal"),
+  "Overlapping requests must not leave obsolete results on screen");
+console.log("CATALOG_FEEDBACK_OK","instant click indicator, slow network message, retry, stale request cancellation");
 
 assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>[^<]+<\/script>/i.test(html),"All executable scripts must be external");
 const secureHome=await get("/");
