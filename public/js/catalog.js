@@ -215,7 +215,7 @@ export async function loadPage(requestedPage=1,{navigate=false,trigger=null}={})
     drawPagination();
     setPageURL(state.page);
     const update=data.updatedAt;
-    $("updated").textContent=update?"CẬP NHẬT: "+formatDate(update):"CHƯA CÓ BẢN LƯU";
+    $("updated").textContent=update?"DỮ LIỆU MỚI NHẤT: "+formatDate(update):"CHƯA CÓ BẢN LƯU";
     finishCatalogFeedback(feedbackToken);
     if(navigate){
       // Put the visitor at the start of the new 20-card page instead of

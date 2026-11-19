@@ -12,25 +12,19 @@ export default {
   async scheduled(controller, env, ctx) {
     const cron = controller.cron;
     const planned = new Date(controller.scheduledTime || Date.now());
-    if (cron === '0,2,4,6,8,10 5,8,17,23 * * *') {
-      // UTC 17/23/05/08 = Vietnam 00/06/12/15. Each of the four
-      // fixed daily windows refreshes all six sources, staggered by 2 min:
-      // this keeps each source in a separate Worker invocation to respect
-      // Cloudflare Free plan's subrequest and CPU limits.
-      const minuteOffsets=[0,2,4,6,8,10];
-      const sourceOrder=["EPIC","STEAM","GOG","ITCH","UNITY","FAB"];
-      const index=minuteOffsets.indexOf(planned.getUTCMinutes());
-      const source=sourceOrder[index];
-      if(!source)return;
-      try{
-        // Force the fixed scan regardless of any previous manual refresh.
-        // Manual updates cannot shift, skip, or reset this clock schedule.
-        const result=await refreshStore(env,source,{force:true,scheduled:true});
-        console.log("Fixed Vietnam-time catalog refresh:",
-          source,result.state,result.offers?.length||0,planned.toISOString());
-      }catch(error){
-        console.warn("Fixed catalog source error:",source,tidy(error.message,150));
+    if (cron === '0 5,11,17,23 * * *') {
+      // UTC 17,23,05,11 = Vietnam 00:00,06:00,12:00,18:00.
+      // Dispatch all six sources at minute 00. Individual queue messages run
+      // in separate invocations to preserve Cloudflare Free's subrequest budget.
+      const slot=planned.toISOString();
+      if(!env.FG_REFRESH_QUEUE?.sendBatch){
+        console.error("Catalog queue binding unavailable",slot);
+        return;
       }
+      await env.FG_REFRESH_QUEUE.sendBatch(
+        CONFIG.SOURCES.map(source=>({body:{source,slot}}))
+      );
+      console.log("Six source refresh jobs queued",slot);
       return;
     }
     if (cron === '7,22,37,52 * * * *') {
@@ -60,6 +54,40 @@ export default {
       try {console.log('Weekly Facebook:',JSON.stringify(await publishWeeklyAutomatic(env,
         cron === '5 11 * * 1' ? 'asset' : 'games')));}
       catch(error){console.error('Weekly Facebook error:',tidy(error.message));}
+    }
+  },
+
+  async queue(batch, env, ctx) {
+    if(batch.queue!=="freegames-catalog-refresh")return;
+    for(const message of batch.messages){
+      const data=message.body||{};
+      const source=String(data.source||"").toUpperCase();
+      const slot=String(data.slot||"");
+      const ms=timestamp(slot),now=Date.now();
+      const scheduledDate=ms?new Date(ms):null;
+      const validSlot=scheduledDate&&scheduledDate.getUTCMinutes()===0&&
+        [5,11,17,23].includes(scheduledDate.getUTCHours());
+      if(!CONFIG.SOURCES.includes(source)||!validSlot||ms>now+60000||
+         now-ms>=6*3600000){
+        console.warn("Invalid or expired catalog job",source,slot);
+        message.ack();continue;
+      }
+      try{
+        const previous=await readSnapshot(env,source);
+        if(timestamp(previous?.lastScheduledSlot)>=ms){
+          message.ack();continue;
+        }
+        const result=await refreshStore(env,source,{force:true,scheduled:true,slot});
+        if(result.state==="stale"||result.state==="unavailable")
+          throw new Error("No verified feed completed for "+source);
+        console.log("Catalog scan",source,"scheduled",slot,
+          "finished",new Date().toISOString(),
+          "count",result.offers?.length||0,"state",result.state);
+        message.ack();
+      }catch(error){
+        console.error("Retry catalog scan",source,slot,tidy(error.message,130));
+        message.retry({delaySeconds:60});
+      }
     }
   },
 
@@ -106,7 +134,8 @@ export default {
       const status=await catalogStatus(env);
       return json({ok:true,version:CONFIG.VERSION,readyStores:status.readyStores,
         sources:status.sources.map(x=>({
-          source:x.source,ready:x.ready,count:x.count,updatedAt:x.updatedAt
+          source:x.source,ready:x.ready,count:x.count,updatedAt:x.updatedAt,
+          scheduledSlot:x.lastScheduledSlot||""
         }))});
     
     }

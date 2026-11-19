@@ -197,7 +197,7 @@ export async function enrichIncompletePromotions(items, previousOffers = [], max
   return {items:result,repaired,unverified:pending.filter(x=>!(priceNumber(x.oldPrice)>0)).length};
 }
 
-export async function refreshStore(env,store,{force=false,scheduled=false}={}){
+export async function refreshStore(env,store,{force=false,scheduled=false,slot=null}={}){
   if(!CONFIG.SOURCES.includes(store))throw new Error("Nguồn không hợp lệ");
   const old=await readSnapshot(env,store);
   const age=old?.checkedAt?Date.now()-timestamp(old.checkedAt):Infinity;
@@ -291,7 +291,10 @@ export async function refreshStore(env,store,{force=false,scheduled=false}={}){
   const offers=uniqueOffers(collected).filter(x=>normalizedSource(x.source)===store);
   const record={schemaVersion:catalogSchemaFor(store),source:store,offers,feeds,errors,updatedAt:new Date().toISOString(),
     checkedAt:new Date().toISOString(),lastSuccessAt:changed?new Date().toISOString():old?.lastSuccessAt||"",
+    // The scheduled slot and actual finish time are separate timestamps.
     lastScheduledAt:scheduled?new Date().toISOString():old?.lastScheduledAt||"",
+    lastScheduledSlot:scheduled&&changed&&Number.isFinite(timestamp(slot))?
+      new Date(timestamp(slot)).toISOString():(old?.lastScheduledSlot||""),
     manualRefreshAt:old?.manualRefreshAt||"",
     state:errors.length?(changed?"partial":"stale"):"ok"};
   if(!changed&&!old){record.state="unavailable"}
@@ -305,6 +308,7 @@ export async function catalogStatus(env){
   const sources=CONFIG.SOURCES.map((store,i)=>({
     source:store,ready:!!snapshots[i],count:snapshots[i]?.offers?.length||0,
     state:snapshots[i]?.state||"pending",updatedAt:snapshots[i]?.lastSuccessAt||"",
+    lastScheduledSlot:snapshots[i]?.lastScheduledSlot||"",
     deals:Object.fromEntries(["FREE","SALE100","SALE","COUPON","DEMO"].map(deal=>[
       deal,uniqueOffers(snapshots[i]?.offers||[]).filter(item=>
         deal==="SALE100" ? ["SALE100","COUPON"].includes(item.dealType) :

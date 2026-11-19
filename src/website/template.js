@@ -247,7 +247,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 
       <div class="status">
         <span id="status" role="status">Đang tải danh mục...</span>
-        <span>GMT+7</span>
+        <span title="Lịch bắt đầu quét; thời gian hoàn tất có thể khác tùy nguồn">QUÉT: 00:00 · 06:00 · 12:00 · 18:00 (GMT+7)</span>
       </div>
 
       <section id="scan-loading" class="scan-loading" role="status" aria-label="Tiến độ cập nhật danh mục" aria-live="off">
