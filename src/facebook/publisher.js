@@ -3,6 +3,7 @@ import { CONFIG } from "../config.js";
 import { cachedDetails, findCover } from "../images.js";
 import { dateVN, normalizeOffer, sourceName, tidy, timestamp, validStoreURL } from "../utils.js";
 import { vietnameseProductDescription, vietnameseText } from "./descriptions.js";
+import { officialGalleryImages } from "./gallery.js";
 
 export function facebookCaption(offer) {
   if(!vietnameseText(offer.description))throw new Error("Thiếu mô tả tiếng Việt thật của sản phẩm");
@@ -61,6 +62,7 @@ export async function graphPost(path, data, env) {
     CONFIG.GRAPH + path,
     {
       method: "POST",
+      signal: AbortSignal.timeout(12000),
       headers: {
         Authorization:
           "Bearer " +
@@ -117,7 +119,62 @@ export async function prepareFacebookOffer(raw, env) {
   if(details.oldPrice)offer.oldPrice=details.oldPrice;
   if(details.endsAt)offer.endsAt=details.endsAt;
   if(details.url&&validStoreURL(details.url,offer.source))offer.url=details.url;
+  // Preserve official media across the prepared=true normalization boundary.
+  // Full-size gallery images are selected before the potentially low-res cover.
+  offer.socialImages=officialGalleryImages(offer,{details,max:4});
   return offer;
+}
+
+/**
+ * A Page post with several photos is created as ONE publication:
+ * 1. Upload each photo unpublished to Page/photos.
+ * 2. Publish one Page/feed with attached_media[0..n] IDs.
+ * Never retry the final publishing request if Facebook's outcome is uncertain.
+ */
+export async function publishFacebookMediaPost(caption,images,env,{published=true}={}){
+ const page="/"+CONFIG.PAGE_ID;
+ const valid=[...new Set((images||[]).filter(Boolean))].slice(0,4);
+ if(valid.length>=2){
+  const responses=await Promise.all(valid.map(async(url)=>{
+   try{
+    const result=await graphPost(page+"/photos",{
+     url,published:"false"
+    },env);
+    return /^\d+$/.test(String(result.id||""))?String(result.id):"";
+   }catch(error){
+    console.warn("Page gallery image rejected:",tidy(error.message,100));
+    return "";
+   }
+  }));
+  const ids=responses.filter(Boolean);
+  if(ids.length>=2){
+   const data={message:caption,published:String(published)};
+   ids.forEach((id,index)=>{
+    data["attached_media["+index+"]"]=JSON.stringify({media_fbid:id});
+   });
+   const result=await graphPost(page+"/feed",data,env);
+   return {...result,mediaCount:ids.length};
+  }
+  if(ids.length===1){
+   // The staged photo is unpublished; publish one single-photo post rather
+   // than publishing a text-only feed or two separate public photo posts.
+   const image=valid[responses.indexOf(ids[0])];
+   const result=await graphPost(page+"/photos",{
+    url:image,caption,published:String(published)
+   },env);
+   return {...result,mediaCount:1};
+  }
+  throw new Error("Facebook không thể nhận ảnh chính thức của sản phẩm");
+ }
+ if(valid.length===1){
+  const result=await graphPost(page+"/photos",{
+   url:valid[0],caption,published:String(published)
+  },env);
+  return {...result,mediaCount:1};
+ }
+ // Truly imageless products retain the existing text-only behaviour.
+ const result=await graphPost(page+"/feed",{message:caption,published:String(published)},env);
+ return {...result,mediaCount:0};
 }
 
 export async function publishOffer(
@@ -142,6 +199,9 @@ export async function publishOffer(
   }
 
   const offer=prepared?normalizeOffer(raw):await prepareFacebookOffer(raw,env);
+  if(prepared&&offer){
+    offer.socialImages=Array.isArray(raw?.socialImages)?raw.socialImages:[];
+  }
   if(!offer){
     return {ok:true,posted:false,skipped:true,reason:"missing-verified-vietnamese-description"};
   }
@@ -150,51 +210,21 @@ export async function publishOffer(
   if(offer.endsAt&&timestamp(offer.endsAt)<=Date.now())
     return {ok:true,posted:false,skipped:true,reason:"expired"};
 
-  const cover = await findCover(offer);
+  const gallery=officialGalleryImages(offer,{max:4});
+  if(!gallery.length){
+    const cover=await findCover(offer);
+    if(cover)gallery.push(cover);
+  }
+  const caption=facebookCaption(offer);
 
-  const caption = facebookCaption(offer);
-
-  try {
-    if (cover) {
-      const result = await graphPost(
-        "/" +
-          CONFIG.PAGE_ID +
-          "/photos",
-        {
-          url: cover,
-          caption,
-          published: String(published)
-        },
-        env
-      );
-
-      return {
-        ok: true,
-        posted: true,
-        photoId: String(result.id || ""),
-        postId: String(
-          result.post_id ||
-          result.page_story_id ||
-          ""
-        )
-      };
-    }
-
-    const result = await graphPost(
-      "/" +
-        CONFIG.PAGE_ID +
-        "/feed",
-      {
-        message: caption,
-        published: String(published)
-      },
-      env
-    );
-
+  try{
+    const result=await publishFacebookMediaPost(caption,gallery,env,{published});
     return {
-      ok: true,
-      posted: true,
-      postId: String(result.id || "")
+      ok:true,posted:true,
+      mediaCount:result.mediaCount||0,
+      photoId:result.mediaCount===1?String(result.id||""):"",
+      postId:String(result.post_id||result.page_story_id||
+        (result.mediaCount===1?"":result.id)||"")
     };
   } catch (error) {
     return {
