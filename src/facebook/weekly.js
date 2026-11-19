@@ -4,7 +4,8 @@ import { CONFIG } from "../config.js";
 import { findCover } from "../images.js";
 import { dateVN, sourceName, tidy, uniqueOffers } from "../utils.js";
 import { allPagePostCandidates, postLog, weekKey } from "./hourly.js";
-import { graphPost, prepareFacebookOffer } from "./publisher.js";
+import { publishFacebookMediaPost, prepareFacebookOffer } from "./publisher.js";
+import { officialGalleryImages } from "./gallery.js";
 import { vietnameseText } from "./descriptions.js";
 
 export function formatWeeklyOffer(offer){
@@ -15,6 +16,25 @@ export function formatWeeklyOffer(offer){
     offer.dealType==="COUPON"?"Miễn phí với mã: "+offer.coupon:
       "Miễn phí",
     offer.endsAt?"Hạn nhận: "+dateVN(offer.endsAt):"",offer.url].filter(Boolean).join("\n");
+}
+
+/** A weekly roundup shows different featured products, not repeated covers. */
+async function weeklyGallery(items){
+ const images=[],seen=new Set();
+ for(const item of items.slice(0,8)){
+  if(images.length===4)break;
+  const media=officialGalleryImages(item);
+  const cover=media[0]||await findCover(item);
+  if(cover&&!seen.has(cover)){images.push(cover);seen.add(cover);}
+ }
+ // When only one product has an image, show its additional official captures.
+ if(images.length<2&&items[0]){
+  for(const url of officialGalleryImages(items[0])){
+   if(!seen.has(url)){images.push(url);seen.add(url);}
+   if(images.length>=4)break;
+  }
+ }
+ return images.slice(0,4);
 }
 
 export async function publishWeeklyAutomatic(env,type="asset"){
@@ -44,11 +64,10 @@ export async function publishWeeklyAutomatic(env,type="asset"){
   await env.FG_POSTS.put(key,JSON.stringify({status:"SENDING",at:new Date().toISOString()}));
   await env.FG_POSTS.put(hour,"SENDING",{expirationTtl:90*86400});
   try{
-    const cover=await findCover(items[0]);
-    const result=cover?await graphPost("/"+CONFIG.PAGE_ID+"/photos",{
-      url:cover,caption,published:"true"},env):await graphPost("/"+CONFIG.PAGE_ID+"/feed",{
-      message:caption,published:"true"},env);
-    const record={status:"POSTED",title,postId:String(result.post_id||result.page_story_id||result.id||""),at:new Date().toISOString()};
+    const media=await weeklyGallery(items);
+    const result=await publishFacebookMediaPost(caption,media,env);
+    const record={status:"POSTED",title,postId:String(result.post_id||result.page_story_id||result.id||""),
+      mediaCount:result.mediaCount||0,at:new Date().toISOString()};
     await env.FG_POSTS.put(key,JSON.stringify(record));
     await postLog(env,"weekly-"+type,record);
     return {posted:true,...record};
@@ -156,55 +175,15 @@ export async function weeklyDigest(body, env) {
 
   const caption = lines.join("\n");
 
-  const first =
-    items.find(
-      offer => offer.image
-    ) ||
-    items[0];
-
-  const cover = await findCover(first);
-
+  const media=await weeklyGallery(items);
   try {
-    if (cover) {
-      const result = await graphPost(
-        "/" +
-          CONFIG.PAGE_ID +
-          "/photos",
-        {
-          url: cover,
-          caption,
-          published: "true"
-        },
-        env
-      );
-
-      return {
-        ok: true,
-        posted: true,
-        postId: String(
-          result.post_id ||
-          result.page_story_id ||
-          ""
-        ),
-        photoId: String(result.id || "")
-      };
-    }
-
-    const result = await graphPost(
-      "/" +
-        CONFIG.PAGE_ID +
-        "/feed",
-      {
-        message: caption,
-        published: "true"
-      },
-      env
-    );
-
+    const result=await publishFacebookMediaPost(caption,media,env);
     return {
-      ok: true,
-      posted: true,
-      postId: String(result.id || "")
+      ok:true,posted:true,
+      mediaCount:result.mediaCount||0,
+      postId:String(result.post_id||result.page_story_id||
+        (result.mediaCount===1?"":result.id)||""),
+      photoId:result.mediaCount===1?String(result.id||""):""
     };
   } catch (error) {
     return {
