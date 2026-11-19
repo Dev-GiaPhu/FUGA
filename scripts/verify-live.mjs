@@ -4,7 +4,17 @@ import {priceNumber,validDiscountPair} from "../src/utils/pricing.js";
 const base=(process.env.FGUA_SITE||"https://free-games-messenger.robloxphu113.workers.dev").replace(/\/$/,"");
 
 async function get(path){
- const response=await fetch(base+path,{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
+ // Catalog KV reads can sporadically encounter a 503 while Cloudflare
+ // propagates a Worker release. Retry transient server errors, but still
+ // fail the smoke test if an endpoint stays unavailable.
+ let response;
+ for(let attempt=0;attempt<4;attempt++){
+  response=await fetch(base+path,{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
+  if(response.status===200)return response;
+  if(![429,502,503,504].includes(response.status)||attempt===3)break;
+  console.log("TRANSIENT_HTTP_RETRY",path,response.status,attempt+1);
+  await new Promise(resolve=>setTimeout(resolve,1200*(attempt+1)));
+ }
  assert.equal(response.status,200,path+" returned HTTP "+response.status);
  return response;
 }
