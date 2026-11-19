@@ -59,7 +59,7 @@ test("multi-photo Page post uploads unpublished images then publishes ONE feed p
   assert.equal(final.data.get("attached_media[2]"),JSON.stringify({media_fbid:"103"}));
   const throttle=JSON.parse(await env.FG_POSTS.get("facebook:last-create-attempt:v1"));
   assert.equal(throttle.status,"POSTED");
-  assert.equal(throttle.kind,"feed");
+  assert.equal(throttle.postId,CONFIG.PAGE_ID+"_987");
   await assert.rejects(()=>publishFacebookMediaPost("another",[s1],env),/60 phút/);
   assert.equal(calls.length,4);
  }finally{globalThis.fetch=previous}
