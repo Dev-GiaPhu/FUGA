@@ -45,5 +45,5 @@ test("Fab warmup is server-only and never changes Facebook or the fixed cron",()
  assert.ok(workflow.includes("node scripts/bootstrap-fab-kv.mjs"));
  assert.ok(workflow.includes("continue-on-error: true"));
  assert.ok(!script.includes("publishNextFreeHourly"));
- assert.ok(wrangler.includes("0,2,4,6,8,10 5,8,17,23 * * *"));
+ assert.ok(wrangler.includes("0 5,11,17,23 * * *"));
 });
