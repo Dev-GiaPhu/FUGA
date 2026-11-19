@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 import {normalizeOffer} from '../src/utils.js';
-import { getCatalogPage, getCatalog, readSnapshot, refreshStore } from '../src/catalog.js';
+import { getCatalogPage, getCatalog, readSnapshot, refreshStore, writeSnapshot } from '../src/catalog.js';
 import { publishNextFreeHourly, publishWeeklyAutomatic } from '../src/facebook.js';
 import {siteHTML} from '../src/website/render.js';
 import {state} from '../public/js/state.js';
@@ -77,6 +77,30 @@ test('only 20 cards per page with search/filters applied to whole saved catalog;
     const result=await worker.fetch(new Request('https://free-games-messenger.robloxphu113.workers.dev/api/catalog-page?page=2'),e,{});
     assert.equal(result.status,200);assert.equal((await result.json()).offers.length,20);
   }finally{globalThis.fetch=old}
+});
+
+test('prepared catalog serves repeated page/filter queries without redundant KV reads',async()=>{
+ const e=env();
+ const items=Array.from({length:42},(_,i)=>offer(shops[i%shops.length],i+100,
+  i%3===0?'FREE':'SALE'));
+ await seed(e,items);
+ const original=e.FG_CATALOG.get.bind(e.FG_CATALOG);
+ let reads=0;
+ e.FG_CATALOG.get=async(...args)=>{reads++;return original(...args)};
+ const first=await getCatalogPage(e,{page:1});
+ assert.equal(first.total,42);
+ assert.equal(reads,6);
+ const second=await getCatalogPage(e,{page:2});
+ const onlyFree=await getCatalogPage(e,{category:'FREE'});
+ assert.equal(reads,6,'Next page and filters should reuse prepared catalog');
+ assert.equal(second.offers.length,20);
+ assert.ok(onlyFree.offers.every(item=>item.dealType==='FREE'));
+ // A source refresh must invalidate the prepared index immediately.
+ await writeSnapshot(e,'STEAM',{source:'STEAM',offers:[],feeds:{},errors:[],
+   checkedAt:new Date().toISOString(),lastSuccessAt:new Date().toISOString(),state:'ok'});
+ const updated=await getCatalogPage(e,{page:1});
+ assert.ok(reads>=12,'Updated catalog must reread all sources');
+ assert.ok(updated.total<first.total);
 });
 
 test('refresh does not call any storefront during six-hour cache validity',async()=>{

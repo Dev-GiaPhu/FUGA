@@ -29,6 +29,10 @@ export function catalogKV(env){
 export function snapshotKey(store){return CATALOG_PREFIX+store}
 
 export const recentSnapshots=new Map();
+// Prepared public catalog shared for a few seconds by pages and filter requests
+// on the same Worker isolate. This avoids repeatedly normalizing thousands of
+// already-stored offers on Cloudflare Free (and never calls storefronts).
+const preparedPageCatalog=new WeakMap();
 
 export function snapshotCacheRequest(store){
   const url=new URL("/api/_stored-catalog",CONFIG.SITE_URL);
@@ -66,6 +70,8 @@ export async function writeSnapshot(env,store,value){
   recentSnapshots.set(store,value);
   const kv=catalogKV(env);
   if(kv){
+    // Invalidate the isolate's prepared index as soon as any source changes.
+    preparedPageCatalog.delete(kv);
     try{
       await kv.put(snapshotKey(store),JSON.stringify(value));
       return "KV";
@@ -381,8 +387,16 @@ export async function getCatalogPage(env, options = {}) {
   const sort = String(options.sort || 'latest');
   const highOnly = options.highOnly === true;
   const endingOnly = options.endingOnly === true;
-  const snapshots = await Promise.all(CONFIG.SOURCES.map(store => readSnapshot(env, store)));
-  const records = uniqueOffers(snapshots.flatMap(snapshot => snapshot?.offers || []));
+  // A page click/filter switch should not deserialize and revalidate the
+  // complete six-store KV catalog on every request. Cache the prepared data
+  // only per KV binding and for 12 seconds; source writes invalidate it.
+  const binding=catalogKV(env);
+  const previous=binding?preparedPageCatalog.get(binding):null;
+  const reuse=!!(previous && previous.expires>Date.now());
+  const snapshots=reuse?previous.snapshots:
+    await Promise.all(CONFIG.SOURCES.map(store=>readSnapshot(env,store)));
+  const records=reuse?previous.records:
+    uniqueOffers(snapshots.flatMap(snapshot=>snapshot?.offers||[]));
   const today = Date.now();
   function qualifies(item, ignoreSource = false) {
     if (!ignoreSource && source !== 'ALL' && normalizedSource(item.source) !== source) return false;
@@ -453,13 +467,18 @@ export async function getCatalogPage(env, options = {}) {
   const pages = Math.ceil(total / pageSize);
   const current = Math.min(page, Math.max(1, pages));
   const selected = matching.slice((current-1) * pageSize, current * pageSize);
-  const summaryGroups = group(records);
-  const summary = {
-    free: summaryGroups.filter(p => p.dealType === 'FREE' && p.category !== 'ASSET').length,
-    sale: summaryGroups.filter(p => ['SALE', 'SALE100', 'COUPON'].includes(p.dealType)).length,
-    demo: summaryGroups.filter(p => p.dealType === 'DEMO').length,
-    asset: summaryGroups.filter(p => p.asset === true || p.category === 'ASSET').length
-  };
+  const summary = reuse && previous.summary ? previous.summary : (()=>{
+    const summaryGroups=group(records);
+    return {
+      free:summaryGroups.filter(p=>p.dealType==='FREE'&&p.category!=='ASSET').length,
+      sale:summaryGroups.filter(p=>['SALE','SALE100','COUPON'].includes(p.dealType)).length,
+      demo:summaryGroups.filter(p=>p.dealType==='DEMO').length,
+      asset:summaryGroups.filter(p=>p.asset===true||p.category==='ASSET').length
+    };
+  })();
+  if(binding&&!reuse){
+    preparedPageCatalog.set(binding,{snapshots,records,summary,expires:Date.now()+12000});
+  }
   const validUpdated = snapshots.map(s => timestamp(s?.lastSuccessAt)).filter(Boolean);
   // Changes on any source invalidate a scrolling sequence, even if the
   // visible total or most recent overall timestamp stays the same.
