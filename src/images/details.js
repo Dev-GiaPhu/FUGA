@@ -2,6 +2,7 @@
 import { CONFIG } from "../config.js";
 import { attr, fetchStorePage, httpsURL, imageHostAllowed, json, metaImage, metaDescription, norm, normalizeOffer, normalizedSource, textOnly, tidy, timestamp, validStoreURL } from "../utils.js";
 import { findCover, steamCover } from "./covers.js";
+import { officialHTMLGallery } from "../facebook/gallery.js";
 
 export function readOldPrice(html) {
   const tags =
@@ -150,6 +151,7 @@ export function currencyPrice(
 export async function officialDetails(offer) {
   const data = {
     image: "",
+    images: [],
     oldPrice: "",
     description: "",
     endsAt: "",
@@ -192,6 +194,14 @@ export async function officialDetails(offer) {
       data.image =
         httpsURL(game.header_image) ||
         data.image;
+      // Steam publishes original-size screenshots in its official appdetails.
+      // Prefer these over the small 460x215 storefront header image.
+      data.images=[
+        ...(Array.isArray(game.screenshots)?game.screenshots:[])
+          .map(item=>httpsURL(item.path_full))
+          .filter(image=>imageHostAllowed(image,offer.source)),
+        httpsURL(game.background_raw),data.image
+      ].filter(image=>imageHostAllowed(image,offer.source)).slice(0,7);
 
       const price = game.price_overview;
 
@@ -308,6 +318,15 @@ export async function officialDetails(offer) {
           images[0];
 
         data.image = httpsURL(image?.url);
+        // Only actual keyImages belonging to this verified Epic product.
+        // Higher-resolution landscape/promo artwork before thumbnails.
+        const ordered=[...images].sort((a,b)=>{
+          const priority=item=>/screenshot|offerimagewide|dieselstorefrontwide|hero|landscape/i
+            .test(item.type||"")?0:/thumbnail|icon|logo/i.test(item.type||"")?2:1;
+          return priority(a)-priority(b);
+        });
+        data.images=ordered.map(item=>httpsURL(item.url))
+          .filter(url=>imageHostAllowed(url,offer.source)).slice(0,7);
 
         return data;
       }
@@ -348,6 +367,9 @@ export async function officialDetails(offer) {
         page.url
       );
       data.description=metaDescription(page.html);
+      // Other stores: use explicit product-page gallery markup and OG/JSON-LD;
+      // never borrow images from recommendations or other products.
+      data.images=officialHTMLGallery(page.html,page.url,offer.source,{max:7});
 
       if (
         !imageHostAllowed(
@@ -387,7 +409,8 @@ export async function cachedDetails(offer, ctx) {
       new URLSearchParams({
         source: offer.source,
         url: offer.url,
-        title: offer.title
+        title: offer.title,
+        socialGallery: "2"
       })
   );
 
