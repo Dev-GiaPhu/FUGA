@@ -52,7 +52,7 @@ jobs:
           result=$?
           set -e
           if [ "$result" -ne 0 ]; then
-            if echo "$output" | grep -Eiq 'already exists|already created|QUEUE_ALREADY_EXISTS'; then
+            if echo "$output" | grep -Eiq 'already exists|already created|already taken|QUEUE_ALREADY_EXISTS|code: 11009'; then
               echo "Catalog queue already exists."
             else
               echo "$output"
