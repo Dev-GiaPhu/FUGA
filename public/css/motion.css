@@ -1,0 +1,100 @@
+/* FreeGames / UI polish. Reuse existing palette and preserve layout. */
+:root{--fg-motion-ease:cubic-bezier(.22,1,.36,1)}
+.tab{position:relative;overflow:hidden;isolation:isolate;
+ transition:background-color .2s ease,border-color .2s ease,color .2s ease,
+ box-shadow .2s ease,transform .18s var(--fg-motion-ease)}
+.tab::before{content:"";position:absolute;bottom:3px;left:15px;right:15px;height:2px;
+ border-radius:2px;background:var(--orange);opacity:0;transform:scaleX(.38);
+ transition:transform .24s var(--fg-motion-ease),opacity .2s ease;pointer-events:none}
+.tab[aria-pressed="true"]::before{opacity:1;transform:scaleX(1)}
+.filter-item{position:relative;overflow:hidden;
+ transition:background-color .18s ease,border-color .18s ease,color .18s ease}
+.filter-item::before{content:"";position:absolute;top:8px;bottom:8px;left:0;width:3px;
+ border-radius:0 3px 3px 0;background:var(--orange);
+ opacity:0;transform:scaleY(.1);
+ transition:transform .23s var(--fg-motion-ease),opacity .18s ease;pointer-events:none}
+.filter-item[aria-pressed="true"]::before{opacity:1;transform:scaleY(1)}
+.filter-chip{transition:background-color .2s,border-color .2s,transform .2s}
+.pagination button{transition:background-color .2s,border-color .2s,color .2s,
+ box-shadow .2s,transform .2s var(--fg-motion-ease)}
+.pagination button[aria-current="page"]{box-shadow:0 2px 10px rgba(228,87,39,.15)}
+.controls :is(input,select){transition:border-color .2s,box-shadow .2s,background-color .2s}
+.controls :is(input,select):focus-visible{border-color:var(--orange);outline:2px solid transparent;
+ box-shadow:0 0 0 3px rgba(228,87,39,.16)}
+/* Only newly rendered cards receive this class; detail enrichment does not replay. */
+.fg-card-enter{animation:fg-card-enter .32s var(--fg-motion-ease) backwards;
+ animation-delay:var(--fg-card-delay,0ms)}
+@keyframes fg-card-enter{from{opacity:0;transform:translate3d(0,8px,0)}
+ to{opacity:1;transform:translate3d(0,0,0)}}
+.card{transition:transform .28s var(--fg-motion-ease),border-color .22s,
+ box-shadow .28s var(--fg-motion-ease)}
+.poster img{animation:fg-cover-in .26s ease-out backwards;
+ transition:transform .5s var(--fg-motion-ease)}
+@keyframes fg-cover-in{from{opacity:.75}to{opacity:1}}
+.poster::after{content:"";position:absolute;inset:0;
+ background:linear-gradient(180deg,transparent 60%,rgba(0,0,0,.09));
+ opacity:0;transition:opacity .26s ease;pointer-events:none}
+.poster .ribbon{z-index:1}
+.buy{position:relative;isolation:isolate;overflow:hidden;
+ transition:background-color .2s,border-color .2s,color .2s,
+ box-shadow .2s,transform .2s var(--fg-motion-ease)}
+.buy span:last-child{flex-shrink:0;transition:transform .2s var(--fg-motion-ease)}
+.hero-cta{position:relative;isolation:isolate;overflow:hidden;
+ transition:transform .25s var(--fg-motion-ease),box-shadow .25s ease}
+.hero-cta svg{transition:transform .25s var(--fg-motion-ease)}
+.navigation a{position:relative;transition:color .2s,background-color .2s,border-color .2s}
+.navigation a::after{content:"";position:absolute;bottom:3px;left:13px;right:13px;
+ height:2px;background:var(--orange);opacity:0;transform:scaleX(0);
+ transition:transform .22s var(--fg-motion-ease),opacity .2s;pointer-events:none}
+.navigation a.is-active::after{opacity:.8;transform:scaleX(1)}
+/* Local press pulse. Pointer-events none: links still navigate normally. */
+:where(.tab,.filter-item,.filter-chip,.pagination-button,.buy,.hero-cta,.reset){
+ position:relative;isolation:isolate;overflow:hidden}
+.fg-tap-wave{position:absolute!important;left:var(--fg-tap-x);top:var(--fg-tap-y);
+ width:var(--fg-tap-size);height:var(--fg-tap-size);
+ background:currentColor;border-radius:50%;pointer-events:none!important;
+ user-select:none!important;opacity:0;z-index:2;
+ animation:fg-tap-wave .5s ease-out forwards}
+@keyframes fg-tap-wave{
+ from{opacity:.15;transform:translate(-50%,-50%) scale(.1)}
+ to{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+@media(hover:hover) and (pointer:fine){
+ .tab:not([aria-pressed="true"]):hover{box-shadow:0 3px 12px rgba(0,0,0,.05)}
+ .filter-item:not([aria-pressed="true"]):hover{box-shadow:inset 2px 0 var(--orange)}
+ .filter-chip:hover,.pagination button:not(:disabled):hover{transform:translateY(-1px)}
+ .card:hover{transform:translateY(-4px);border-color:rgba(228,87,39,.58);
+ box-shadow:0 16px 36px rgba(0,0,0,.14)}
+ .card:hover .poster img{transform:scale(1.025)}
+ .card:hover .poster::after{opacity:1}
+ .buy:hover{box-shadow:0 5px 14px rgba(0,0,0,.10)}
+ .buy:hover span:last-child{transform:translate(2px,-2px)}
+ .hero-cta:hover svg{transform:translateX(3px)}
+ .navigation a:hover::after{opacity:.6;transform:scaleX(1)}
+}
+/* Small back-to-top button on the left; donation button stays on the right. */
+.fg-back-top{position:fixed;left:max(16px,env(safe-area-inset-left,0px));
+ bottom:max(22px,calc(env(safe-area-inset-bottom,0px) + 12px));z-index:175;
+ display:grid;place-items:center;width:43px;height:43px;
+ border:1px solid var(--line);border-radius:10px;
+ color:var(--ink);background:var(--fg-elevated,var(--white));
+ box-shadow:0 7px 24px rgba(0,0,0,.13);
+ opacity:0;visibility:hidden;pointer-events:none;transform:translateY(9px);
+ transition:opacity .22s,visibility .22s,transform .25s var(--fg-motion-ease),border-color .2s}
+.fg-back-top svg{width:19px;height:19px;fill:none;stroke:currentColor;
+ stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.fg-back-top.is-visible{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
+.fg-back-top:hover{border-color:var(--orange);color:var(--orange)}
+.fg-back-top:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+@media(max-width:640px){.fg-back-top{left:12px;
+ bottom:max(14px,calc(env(safe-area-inset-bottom,0px) + 10px));
+ width:41px;height:41px}}
+@media(hover:none),(pointer:coarse){
+ .card:hover,.card:hover .poster img,.filter-chip:hover,
+ .pagination button:not(:disabled):hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .fg-card-enter,.poster img,.fg-tap-wave{animation:none!important}
+ .tab::before,.filter-item::before,.navigation a::after,
+ .buy span:last-child,.hero-cta svg,.fg-back-top{transition:none!important}
+ .card:hover,.card:hover .poster img{transform:none!important}
+}

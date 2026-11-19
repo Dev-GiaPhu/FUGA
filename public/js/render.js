@@ -76,8 +76,17 @@ export function render(loadPage) {
   const fragment =
     document.createDocumentFragment();
 
+  const reduceMotion=typeof matchMedia==="function" &&
+    matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let revealIndex=0;
   for (const item of items) {
-    fragment.appendChild(drawCard(item));
+    const card=drawCard(item);
+    if(!reduceMotion){
+      card.classList.add("fg-card-enter");
+      card.style.setProperty("--fg-card-delay",Math.min(revealIndex,7)*32+"ms");
+    }
+    fragment.appendChild(card);
+    revealIndex++;
   }
 
   grid.appendChild(fragment);

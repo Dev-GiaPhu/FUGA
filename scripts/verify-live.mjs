@@ -225,6 +225,14 @@ assert.ok(feedbackCSS.includes(".interaction-feedback") &&
 assert.ok(liveCatalogSource.includes("signal:controller.signal"),
   "Overlapping requests must not leave obsolete results on screen");
 console.log("CATALOG_FEEDBACK_OK","instant click indicator, slow network message, retry, stale request cancellation");
+const motionJS=await(await get("/js/motion.js")).text();
+const motionCSS=await(await get("/css/motion.css")).text();
+assert.ok(html.includes('id="fg-back-top"'),"Missing back-to-top in live HTML");
+assert.ok(motionJS.includes("initMicroInteractions") &&
+  motionJS.includes("pointerdown"),"Missing live interaction module");
+assert.ok(motionCSS.includes("fg-card-enter") &&
+  motionCSS.includes("prefers-reduced-motion:reduce"),"Missing accessible motion CSS");
+console.log("UX_MOTION_OK","subtle card entry, active controls, tap feedback and back-to-top");
 
 assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>[^<]+<\/script>/i.test(html),"All executable scripts must be external");
 const secureHome=await get("/");

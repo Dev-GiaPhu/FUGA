@@ -12,6 +12,16 @@ export function setCategory(category, updateURL, trigger=null) {
 
   state.category = category;
   state.deal = "ALL";
+  // Reflect selection on click instead of waiting for the fetch to finish.
+  document.querySelectorAll(".tab").forEach(button=>{
+    button.setAttribute("aria-pressed",String(button.dataset.category===category));
+  });
+  document.querySelectorAll(".navigation [data-category]").forEach(link=>{
+    const active=link.dataset.category===category;
+    link.classList.toggle("is-active",active);
+    if(active)link.setAttribute("aria-current","page");
+    else link.removeAttribute("aria-current");
+  });
   // Keep Game/Asset filters while navigating discounts. Demo is only shown
   // in the "Tất cả" view, so reset that filter on an incompatible tab.
   if(category!=="ALL"&&state.productType==="DEMO"){

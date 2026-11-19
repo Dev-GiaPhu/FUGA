@@ -451,6 +451,10 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
   <button id="interaction-feedback-retry" type="button" hidden>Thử lại</button>
   <button id="interaction-feedback-dismiss" type="button" aria-label="Đóng thông báo">×</button>
 </div>
+<button id="fg-back-top" class="fg-back-top" type="button" tabindex="-1"
+  aria-hidden="true" aria-label="Lên đầu trang" title="Lên đầu trang">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+</button>
 <script type="module" src="/js/cursor-overlay.js?v=__FG_VERSION__"></script>
 <script type="module" src="/app.js?v=__FG_VERSION__"></script>
 

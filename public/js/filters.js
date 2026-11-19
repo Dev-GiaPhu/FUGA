@@ -11,7 +11,12 @@ export function drawChoiceGroup(containerId,items,selected,change,counts=null){
     button.setAttribute("aria-pressed",String(selected===key));
     button.appendChild(element("span",label));
     if(counts){button.appendChild(element("small",String(counts(key))));}
-    button.addEventListener("click",()=>change(key,button));
+    button.addEventListener("click",()=>{
+      container.querySelectorAll(".filter-item").forEach(item=>{
+        item.setAttribute("aria-pressed",String(item===button));
+      });
+      change(key,button);
+    });
     container.appendChild(button);
   }
 }
