@@ -42,6 +42,7 @@ function docSections(project){
 function coverParagraphs(project){
  const g=project.gdd||{},c=g.cover&&typeof g.cover==="object"?g.cover:{};
  let body="";
+ body+=paragraph("Trình soạn GDD bởi IdeaForge","CoverCredit");
  body+=imageParagraph();
  body+=paragraph("GAME DESIGN DOCUMENT","CoverType");
  body+=paragraph(g.title||project.title||"Untitled Game","Title");
@@ -76,12 +77,17 @@ export function headerXML(project){
 }
 export function footerXML(){
  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
-  '<w:ftr '+NS+'><w:p><w:pPr><w:jc w:val="right"/>'+
+  '<w:ftr '+NS+'><w:p><w:pPr><w:jc w:val="left"/>'+
+  '<w:tabs><w:tab w:val="right" w:pos="9500"/></w:tabs>'+
   '<w:pBdr><w:top w:val="single" w:sz="4" w:color="D8D1CA"/></w:pBdr>'+
-  '</w:pPr><w:fldSimple w:instr="PAGE"><w:r><w:rPr><w:b/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
+  '</w:pPr>'+
+  textRun("IdeaForge - ideaforge.fgassets.id.vn",'<w:sz w:val="16"/><w:color w:val="6B6460"/>')+
+  '<w:r><w:tab/></w:r>'+
+  '<w:fldSimple w:instr="PAGE"><w:r><w:rPr><w:b/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
 }
 const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles '+NS+'>'+
  '<w:style w:type="paragraph" w:styleId="Normal" w:default="1"><w:name w:val="Normal"/><w:pPr><w:spacing w:after="140" w:line="360" w:lineRule="auto"/></w:pPr><w:rPr><w:rFonts w:ascii="Be Vietnam Pro" w:hAnsi="Be Vietnam Pro" w:eastAsia="Arial"/><w:sz w:val="20"/><w:color w:val="252527"/></w:rPr></w:style>'+
+ '<w:style w:type="paragraph" w:styleId="CoverCredit"><w:name w:val="Cover Credit"/><w:pPr><w:jc w:val="center"/><w:spacing w:before="150" w:after="200"/></w:pPr><w:rPr><w:color w:val="6F6865"/><w:sz w:val="19"/></w:rPr></w:style>'+
  '<w:style w:type="paragraph" w:styleId="CoverLabel"><w:name w:val="Cover Label"/><w:rPr><w:b/><w:color w:val="8D7771"/><w:sz w:val="18"/></w:rPr></w:style>'+
  '<w:style w:type="paragraph" w:styleId="CoverImage"><w:name w:val="Cover Image"/><w:pPr><w:jc w:val="center"/><w:spacing w:before="1450" w:after="550"/></w:pPr></w:style>'+
  '<w:style w:type="paragraph" w:styleId="CoverType"><w:name w:val="Cover Type"/><w:pPr><w:jc w:val="center"/><w:spacing w:before="400" w:after="270"/></w:pPr><w:rPr><w:b/><w:color w:val="272326"/><w:sz w:val="60"/></w:rPr></w:style>'+
