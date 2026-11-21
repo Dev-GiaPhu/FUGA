@@ -119,9 +119,6 @@
 .gdd-document-editor .gdd-sheet-body .gdd-page-editor p{
  font-size:inherit;line-height:1.7;
 }
-.gdd-document-editor .gdd-sheet-body .gdd-page-editor [style*="font-size"]{
- font-size:inherit;
-}
 @media(max-width:750px){
  .gdd-pages-preview.gdd-document-editor{align-items:flex-start;overflow-x:auto}
  #gddFormatToolbar{position:relative;top:auto}
