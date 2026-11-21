@@ -7,6 +7,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#191919">
 <script src="/js/theme-init.js"></script>
+<script src="/js/theme-sync.js"></script>
 <meta name="description" content="FreeGames — khám phá game miễn phí, ưu đãi game, bản demo và asset từ các nền tảng chính thức.">
 <meta property="og:site_name" content="FreeGames">
 <meta property="og:title" content="FreeGames — Khám phá game và ưu đãi">
@@ -65,7 +66,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
         aria-label="Chuyển chế độ tối sáng" title="Đổi giao diện tối / sáng">
         <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 15.2A8.7 8.7 0 0 1 8.8 3.4 8.8 8.8 0 1 0 20.6 15.2Z"/></svg>
         <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-        <span class="theme-caption">Giao diện</span>
+        <span class="theme-caption">Giao diện tối</span>
       </button>
       <a
         class="messenger-link"

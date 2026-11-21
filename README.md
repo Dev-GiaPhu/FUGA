@@ -40,3 +40,12 @@ node --test tests/catalog.test.mjs
 - Nút Mời cà phê kéo-thả bằng pointer (chuột, cảm ứng, bút), tự hút vào cạnh gần nhất trong bốn cạnh và lưu vị trí bằng localStorage. Alt + phím mũi tên để đổi cạnh bằng bàn phím; kéo thả không vô tình mở popup.
 - Cùng mã nguồn UI dock ở CREATOR_IDEA (byte-identical), cùng token thiết kế ở public/css/fg-design-system.css. Các thẻ card giữ góc 12px, nút 9px, logo hiển thị vuông 46px, header 80px.
 - Không thay giá, nguồn ưu đãi, ảnh gốc, QR, thông tin chuyển khoản, Messenger hoặc nội dung chữ.
+
+
+## V18.05 — Cross-site audit
+- Dùng chung CSS quy chuẩn với IdeaForge và FG Assets Hub; không ép nghiêng mọi tiêu đề hoặc tên sản phẩm. Footer, header và khoảng lề đồng bộ màu, kích thước và nhịp khoảng cách.
+- Nút cà phê v4 tính vị trí kéo từ ô vuông nhỏ, không bị dịch khi đang hover mở rộng; tự bám cạnh và nhớ vị trí.
+- Nút giao diện hiển thị Giao diện sáng/tối theo trạng thái thực tế.
+- Không thay nội dung giới thiệu game, lọc, crawler hay dữ liệu ưu đãi.
+
+- Chế độ sáng/tối giờ dùng thêm cookie fg_ecosystem_theme (chỉ lưu light/dark), đồng bộ khi chuyển giữa fgassets.id.vn, freegames.fgassets.id.vn, creator.fgassets.id.vn. Tôn trọng lựa chọn trước đó ở localStorage khi cookie chưa tồn tại.

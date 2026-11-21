@@ -18,7 +18,7 @@ test("coffee dock drags and snaps to all four viewport edges",()=>{
   assert.ok(Math.abs(restored.x-loc.x)<2);
   assert.ok(Math.abs(restored.y-loc.y)<2);
  }
- assert.equal(DOCK_KEY,"fg-coffee-dock-v3");
+ assert.equal(DOCK_KEY,"fg-coffee-dock-v4");
  const js=read("public/js/coffee-dock.js");
  assert.match(js,/pointerdown/);
  assert.match(js,/pointermove/);
@@ -45,4 +45,51 @@ test("Free Games uses common Vietnamese typography and square logo",()=>{
  assert.match(dockCss,/--coffee-dock-left/);
  assert.match(dockCss,/data-coffee-align="right"/);
  assert.match(dockCss,/data-coffee-dragging="true"/);
+});
+
+
+test("drag anchor stays fixed when compact button is hovered and expanded",async()=>{
+ const {dragPosition}=await import("../public/js/coffee-dock.js");
+ // The pointer can start on the expanded label (x=750), while the compact
+ // square is anchored at x=838. Movement +24px must move the square by +24,
+ // not jump to the pointer or the widened button's left edge.
+ const base=dragPosition(838,200,750,215,774,224,1000,650,48,14);
+ assert.equal(base.x,862);
+ assert.equal(base.y,209);
+ const noMove=dragPosition(838,200,750,215,750,215,1000,650,48,14);
+ assert.equal(noMove.x,838);
+ assert.equal(noMove.y,200);
+ const source=read("public/js/coffee-dock.js");
+ assert.match(source,/originX:origin\.x/);
+ assert.match(source,/dragPosition\(drag\.originX,drag\.originY/);
+ assert.doesNotMatch(source,/button\.getBoundingClientRect\(/);
+});
+test("Free Games theme caption, margin and footer match ecosystem tokens",()=>{
+ const template=HTML_TEMPLATE;
+ const events=read("public/js/events.js");
+ const tokens=read("public/css/fg-design-system.css");
+ assert.match(template,/class="theme-caption">Giao diện tối/);
+ assert.match(events,/caption\.textContent=chosen==="dark"\?"Giao diện tối":"Giao diện sáng"/);
+ assert.match(tokens,/--fg-layout-width:1350px/);
+ assert.match(tokens,/--fg-layout-gutter:36px/);
+ assert.match(tokens,/--fg-footer-bg:#111115/);
+ assert.match(tokens,/font-style:normal!important/);
+ assert.match(tokens,/\.footer/);
+});
+
+
+test("shared theme cookie applies consistently across the three domain names",()=>{
+ const sync=read("public/js/theme-sync.js");
+ const markup=HTML_TEMPLATE;
+ const events=read("public/js/events.js");
+ assert.match(markup,/src="\/js\/theme-sync\.js"/);
+ assert.match(sync,/fg_ecosystem_theme/);
+ assert.match(sync,/Domain=fgassets\.id\.vn/);
+ assert.match(sync,/SameSite=Lax/);
+ assert.match(sync,/fgua-theme/);
+ assert.match(sync,/fg-idea-forge-theme/);
+ assert.match(sync,/fg-hub-theme/);
+ assert.match(sync,/window\.FGEcosystemTheme/);
+ assert.match(events,/FGEcosystemTheme\?\.save\(chosen\)/);
+ assert.match(markup,/class="theme-caption">Giao diện tối/);
 });

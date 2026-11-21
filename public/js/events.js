@@ -208,9 +208,12 @@ function setTheme(mode){
   document.querySelector?.('meta[name="theme-color"]')?.setAttribute("content",chosen==="dark"?"#101114":"#f5f2ef");
   const buttonTheme=$("theme-toggle");
   buttonTheme?.setAttribute("aria-pressed",String(chosen==="dark"));
+  const caption=buttonTheme?.querySelector?.(".theme-caption");
+  if(caption)caption.textContent=chosen==="dark"?"Giao diện tối":"Giao diện sáng";
   const button=$("theme-toggle");
   if(button)button.setAttribute("aria-label",chosen==="dark"?"Chuyển sang giao diện sáng":"Chuyển sang giao diện tối");
   try{localStorage.setItem("fgua-theme",chosen)}catch{}
+  window.FGEcosystemTheme?.save(chosen);
 }
 $("theme-toggle")?.addEventListener("click",()=>{
   setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
