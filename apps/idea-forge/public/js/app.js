@@ -1,7 +1,7 @@
 import {GROUPS,diversePick,validSelection,getKeywords} from "./keywords.js";
 import {generateOfflineConcept,generateOfflineGdd} from "./offline-engine.js";
 import {createDocx} from "./docx.js";
-import {createGddPDF} from "./gdd-pdf.js";
+import {createGddPDF,ensureGddPdfLibraries} from "./gdd-pdf.js";
 import {plainToRichHTML,sanitizeRichHTML,initGddRichToolbar} from "./gdd-richtext.js";
 import {runGddGeneration} from "./gdd-workflow.js";
 import {renderGddPages,fullPrintHTML,normalizeCover,EMPTY_COVER,DEFAULT_GAMEPAD_URI,coverRows} from "./gdd-document.js";
@@ -573,6 +573,7 @@ async function exportPDF(p,openForPrint=false,printTab=null){
  button.disabled=true;
  button.textContent="ĐANG TẠO PDF...";
  try{
+  await ensureGddPdfLibraries();
   const pdf=await createGddPDF(target,{
    onProgress:({page,total})=>{button.textContent="ĐANG XUẤT "+page+"/"+total+" TRANG";}
   });
