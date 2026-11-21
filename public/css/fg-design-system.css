@@ -159,3 +159,31 @@ html[data-site="hub"] .footer>span:last-child{letter-spacing:.08em;color:var(--f
  html[data-site="ideaforge"] .footer,
  html[data-site="hub"] .footer.frame{padding-top:24px;padding-bottom:24px}
 }
+
+
+/* Hero display typography — share IdeaForge's actual headline font with
+   Free Games without changing either website's heading text or body type. */
+:root{--fg-hero-display-font:"Be Vietnam Pro",Inter,Arial,system-ui,sans-serif}
+html[data-site="ideaforge"] .hero.hero-clean h1,
+html[data-site="freegames"] .hero .hero-copy h1{
+ font-family:var(--fg-hero-display-font)!important;
+ font-weight:850;
+ font-style:normal;
+ line-height:1.025;
+ letter-spacing:-.078em;
+}
+html[data-site="ideaforge"] .hero.hero-clean h1 em,
+html[data-site="freegames"] .hero .hero-copy h1 em{
+ font-family:inherit;
+ font-style:italic!important;
+ font-weight:800;
+}
+html[data-site="freegames"] .hero .hero-copy h1{
+ font-size:clamp(42px,5.2vw,76px);
+}
+@media(max-width:650px){
+ html[data-site="freegames"] .hero .hero-copy h1{
+  font-size:clamp(33px,9.3vw,52px);
+  letter-spacing:-.065em;
+ }
+}

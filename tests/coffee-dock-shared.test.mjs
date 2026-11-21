@@ -93,3 +93,17 @@ test("shared theme cookie applies consistently across the three domain names",()
  assert.match(events,/FGEcosystemTheme\?\.save\(chosen\)/);
  assert.match(markup,/class="theme-caption">Giao diện tối/);
 });
+
+
+test("Free Games hero uses the exact IdeaForge display typeface",()=>{
+ const css=read("public/css/fg-design-system.css");
+ const html=HTML_TEMPLATE;
+ assert.match(css,/--fg-hero-display-font:"Be Vietnam Pro"/);
+ assert.match(css,/html\[data-site="ideaforge"\] \.hero\.hero-clean h1/);
+ assert.match(css,/html\[data-site="freegames"\] \.hero \.hero-copy h1/);
+ assert.match(css,/font-family:var\(--fg-hero-display-font\)!important/);
+ assert.match(css,/font-weight:850/);
+ assert.match(css,/font-style:italic!important/);
+ assert.match(html,/KHÁM PHÁ GAME\./);
+ assert.match(html,/NHẬN ƯU ĐÃI\./);
+});

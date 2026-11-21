@@ -49,3 +49,7 @@ node --test tests/catalog.test.mjs
 - Không thay nội dung giới thiệu game, lọc, crawler hay dữ liệu ưu đãi.
 
 - Chế độ sáng/tối giờ dùng thêm cookie fg_ecosystem_theme (chỉ lưu light/dark), đồng bộ khi chuyển giữa fgassets.id.vn, freegames.fgassets.id.vn, creator.fgassets.id.vn. Tôn trọng lựa chọn trước đó ở localStorage khi cookie chưa tồn tại.
+
+
+## V18.06 — Hero headline matches IdeaForge
+- Tiêu đề KHÁM PHÁ GAME. / NHẬN ƯU ĐÃI. dùng font và thông số tiêu đề Be Vietnam Pro thống nhất với Ideas are everywhere. trên IdeaForge, chỉ điều chỉnh font-size trên điện thoại. Không sửa nội dung chữ.
