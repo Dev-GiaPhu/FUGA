@@ -43,3 +43,15 @@
 .idea-banner-github{color:var(--orange);font-weight:750}
 @media(max-width:700px){.idea-banner-grid{grid-template-columns:1fr}.idea-banner-poster{max-height:170px}}
 @media(prefers-reduced-motion:reduce){.hero.hero-clean #ideaBannerLayer{transition:none}}
+
+/* Published banner cross-fades share the exact same cover crop and overlay. */
+.hero.hero-clean #ideaBannerLayer .idea-banner-frame{
+ position:absolute;inset:0;display:block;
+ background-position:center 45%;background-size:cover;background-repeat:no-repeat;
+ opacity:0;transition:opacity 950ms ease;
+ will-change:opacity;pointer-events:none;
+}
+.hero.hero-clean #ideaBannerLayer .idea-banner-frame.is-visible{opacity:1}
+@media(prefers-reduced-motion:reduce){
+ .hero.hero-clean #ideaBannerLayer .idea-banner-frame{transition:none;will-change:auto}
+}
