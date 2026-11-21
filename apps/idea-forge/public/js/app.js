@@ -355,6 +355,26 @@ function getOrCreateProject(requireConcept=false){
  }
  persist();return p;
 }
+function createDirectManualGdd(){
+ if(state.spinning||state.gddJob||state.working)return;
+ if(!applyManualKeywordValues())return;
+ const keywords=getActiveKeywords();
+ const concept=generateOfflineConcept(keywords);
+ const title=String(concept.title||"Untitled Game Design").slice(0,160);
+ const project={
+  id:uid(),title,createdAt:now(),updatedAt:now(),
+  selection:null,keywordSource:"manual",keywords,
+  concept,gdd:blankGdd(title)
+ };
+ state.projects.unshift(project);
+ state.ideaProjectId=project.id;
+ state.projectId=project.id;
+ state.chapterIndex=0;
+ state.concept=concept;
+ persist();
+ openDocument(project.id);
+ generateGdd();
+}
 function saveIdea(){const p=getOrCreateProject(true);if(p)notify("Đã lưu vào Thư viện: "+p.title);}
 function renderLibrary(){const search=$("librarySearch").value.toLocaleLowerCase("vi");const list=state.projects.filter(p=>(p.title+" "+(p.keywords||[]).map(w=>w.en+" "+w.vi).join(" ")).toLocaleLowerCase("vi").includes(search)).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));$("libraryEmpty").hidden=!!list.length;$("libraryList").innerHTML=list.map(p=>{const tags=(p.keywords||[]).map(v=>v.en).join(" / ");return '<article class="library-card"><div class="card-top"><span>'+(p.gdd?"GDD DOCUMENT":"IDEA CONCEPT")+'</span><span>'+escapeHTML(formatDate(p.updatedAt))+'</span></div><h3>'+escapeHTML(p.title)+'</h3><p>'+escapeHTML(tags||"Tài liệu mới")+'</p><div class="card-actions"><button data-open="'+escapeHTML(p.id)+'">'+icon("external-link")+' MỞ Ý TƯỞNG</button><button data-document="'+escapeHTML(p.id)+'">'+icon("file-text")+' GDD STUDIO</button><button class="danger" data-delete="'+escapeHTML(p.id)+'">'+icon("trash-2")+'</button></div></article>';}).join("");}
 function openIdea(id){
@@ -976,7 +996,10 @@ function attachEvents(){
    invalidateConcept();$("translationPanel").hidden=true;
   }
  }));
- $("applyManualKeywords").addEventListener("click",applyManualKeywordValues);
+ $("applyManualKeywords").addEventListener("click",()=>{
+  if(applyManualKeywordValues())analyze($("analyzeButton"));
+ });
+ $("manualCreateGdd").addEventListener("click",createDirectManualGdd);
  $("saveGddKeywords").addEventListener("click",()=>{
   const p=currentProject();if(!p)return;
   if(saveGddKeywordValues(p))notify("Đã lưu bộ 3 từ khóa của GDD.");
