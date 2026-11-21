@@ -1,6 +1,7 @@
 import {GROUPS,diversePick,validSelection,getKeywords} from "./keywords.js";
 import {generateOfflineConcept,generateOfflineGdd} from "./offline-engine.js";
 import {createDocx} from "./docx.js";
+import {createGddPDF} from "./gdd-pdf.js";
 import {runGddGeneration} from "./gdd-workflow.js";
 import {renderGddPages,fullPrintHTML,normalizeCover,EMPTY_COVER,DEFAULT_GAMEPAD_URI,coverRows} from "./gdd-document.js";
 import {icon,applyIcons} from "./icons.js";
@@ -290,7 +291,7 @@ function syncCoverFields(project){
 function updateCoverField(key,value){
  const p=currentProject();if(!p||!Object.hasOwn(EMPTY_COVER,key))return;
  ensureGdd(p);
- p.gdd.cover[key]=String(value).slice(0,key==="contact"?160:130);
+ p.gdd.cover[key]=String(value).slice(0,key==="members"?550:key==="contact"?160:130);
  p.updatedAt=now();persist();refreshGddPreview();
 }
 async function loadCoverLogo(file){
@@ -327,33 +328,33 @@ async function loadCoverLogo(file){
 }
 function refreshGddPreview(){
  const p=currentProject(),target=$("gddPagesPreview");
- if(!p||!state.gddPreview||!target)return;
- const result=renderGddPages(p,target);
- $("toggleGddPreview").textContent="CHỈNH SỬA CHƯƠNG";
- $("toggleGddPreview").setAttribute("aria-pressed","true");
- $("gddEditorPaper").hidden=true;
- $("gddCoverSettings").hidden=true;
+ if(!p||!target)return;
+ // The A4 pages are always visible while editing. They are also the exact
+ // DOM captured for PDF, so printed appearance cannot drift from Studio.
+ if(target.clientWidth===0){
+  if($("studioView").classList.contains("active"))requestAnimationFrame(()=>{
+   if(currentProject()?.id===p.id&&target.clientWidth>0)refreshGddPreview();
+  });
+  return;
+ }
  target.hidden=false;
+ const result=renderGddPages(p,target);
+ $("gddEditorPanel").hidden=!!state.gddPreview;
+ $("toggleGddPreview").textContent=state.gddPreview?"HIỆN KHUNG CHỈNH SỬA":"ẨN KHUNG CHỈNH SỬA";
+ $("toggleGddPreview").setAttribute("aria-pressed",String(state.gddPreview));
  $("gddMeta").textContent="GAME DESIGN DOCUMENT / "+result.total+" TRANG / "+p.gdd.sections.length+" CHƯƠNG";
 }
 function toggleGddPreview(){
- const p=currentProject();if(!p)return;
+ if(!currentProject())return;
  if(!state.gddPreview)flushChapter();
  state.gddPreview=!state.gddPreview;
- if(state.gddPreview){$("gddPagesPreview").hidden=false;refreshGddPreview();}
- else{
-  $("gddPagesPreview").hidden=true;
-  $("gddEditorPaper").hidden=false;
-  $("gddCoverSettings").hidden=false;
-  $("toggleGddPreview").textContent="XEM TOÀN BỘ";
-  $("toggleGddPreview").setAttribute("aria-pressed","false");
-  renderChapter();
- }
+ refreshGddPreview();
+ if(!state.gddPreview)renderChapter();
 }
 function renderChapters(){const p=currentProject();if(!p)return;$("chapterList").innerHTML=p.gdd.sections.map((s,i)=>'<button class="chapter-link'+(i===state.chapterIndex?" active":"")+'" data-chapter="'+i+'"><span>'+String(i+1).padStart(2,"0")+'</span>'+escapeHTML(s.title)+'</button>').join("");}
 function renderChapter(){const p=currentProject();if(!p)return;const section=p.gdd.sections[state.chapterIndex];if(!section)return;$("chapterTitle").textContent=section.title;$("chapterHint").textContent=CHAPTERS.find(c=>c[0]===section.id)?.[2]||"Chương tùy chỉnh";$("chapterEditor").textContent=section.content||"";updateWordCount();}
 function updateWordCount(){const p=currentProject();if(!p)return;const text=p.gdd.sections.map(s=>s.content||"").join(" ");$("wordCount").textContent=(text.trim()?text.trim().split(/\s+/).length:0)+" TỪ";}
-function saveChapter(){const p=currentProject();if(!p)return;const chapter=p.gdd.sections[state.chapterIndex];if(!chapter)return;chapter.content=$("chapterEditor").innerText.replace(/\u00a0/g," ");p.updatedAt=now();$("saveStatus").textContent="ĐANG LƯU...";clearTimeout(state.saveTimer);state.saveTimer=setTimeout(()=>{persist();updateWordCount();},420);}
+function saveChapter(){const p=currentProject();if(!p)return;const chapter=p.gdd.sections[state.chapterIndex];if(!chapter)return;chapter.content=$("chapterEditor").innerText.replace(/\u00a0/g," ");p.updatedAt=now();$("saveStatus").textContent="ĐANG LƯU...";clearTimeout(state.saveTimer);state.saveTimer=setTimeout(()=>{persist();updateWordCount();refreshGddPreview();},520);}
 function flushChapter(){clearTimeout(state.saveTimer);saveChapter();clearTimeout(state.saveTimer);persist();}
 function switchChapter(i){const p=currentProject();if(!p||i<0||i>=p.gdd.sections.length)return;flushChapter();if(state.gddPreview)toggleGddPreview();state.chapterIndex=i;renderChapters();renderChapter();}
 async function modifyChapter(action){
@@ -534,46 +535,58 @@ function exportMarkdown(p){
   p.gdd.sections.map((section,i)=>"## "+(i+1)+". "+section.title+"\n\n"+(section.content||"")).join("\n\n---\n\n")+
   "\n\nIdea Forge - ideaforge.fgassets.id.vn\n";
 }
-function printGdd(p){
- const windowRef=window.open("","_blank");
- if(!windowRef){notify("Trình duyệt chặn cửa sổ in. Hãy cho phép popup.","error");return;}
+async function exportPDF(p,openForPrint=false,printTab=null){
  const target=$("gddPagesPreview");
- const hidden=target.hidden,previousStyle=target.getAttribute("style");
+ if(!target)throw Error("Không tìm thấy các trang GDD.");
+ // All pages must be rendered visibly before rasterization. Do not open
+ // about:blank or invoke window.print() on HTML; native browser headers
+ // (date, URL, about:blank) are not controllable from the website.
+ target.hidden=false;
+ renderGddPages(p,target);
+ const button=$("exportMenu");
+ const label=button.textContent;
+ button.disabled=true;
+ button.textContent="ĐANG TẠO PDF...";
  try{
-  if(hidden){
-   target.hidden=false;
-   target.style.cssText="position:absolute;left:-12000px;top:0;visibility:hidden;display:flex;width:230mm;";
+  const pdf=await createGddPDF(target,{
+   onProgress:({page,total})=>{button.textContent="ĐANG XUẤT "+page+"/"+total+" TRANG";}
+  });
+  const filename=slug(p.gdd.title)+".pdf";
+  if(openForPrint){
+   if(printTab&&!printTab.closed){
+    const url=URL.createObjectURL(pdf);
+    printTab.location.replace(url);
+    setTimeout(()=>URL.revokeObjectURL(url),120000);
+    notify("Đã mở tệp PDF A4. Chọn In trong trình đọc PDF.");
+   }else{
+    download(pdf,filename);
+    notify("Trình duyệt chặn tab PDF. Tệp đã được tải; mở tệp để in.");
+   }
+  }else{
+   download(pdf,filename);
+   notify("Đã xuất PDF A4 với trang bìa, đúng giao diện đã xem.");
   }
-  renderGddPages(p,target);
-  const html=fullPrintHTML(p,target.innerHTML);
-  // document.open() clears listeners from the about:blank window, so attach
-  // the load callback *after* opening its document.
-  windowRef.document.open();
-  windowRef.addEventListener("load",()=>{
-   Promise.resolve(windowRef.document.fonts?.ready)
-    .then(()=>setTimeout(()=>{if(!windowRef.closed)windowRef.print();},350))
-    .catch(()=>{if(!windowRef.closed)windowRef.print();});
-  },{once:true});
-  windowRef.document.write(html);windowRef.document.close();
- }catch(error){
-  windowRef.close();
-  notify("Không thể tạo bản in: "+error.message,"error");
  }finally{
-  if(previousStyle===null)target.removeAttribute("style");
-  else target.setAttribute("style",previousStyle);
-  target.hidden=hidden;
+  button.disabled=false;button.textContent=label;
  }
 }
-function exportDocument(type){
+async function exportDocument(type){
  const p=currentProject();if(!p)return;
+ // Reserve the PDF viewer tab synchronously from the click, before rasterizing.
+ const printTab=type==="print"?window.open("","_blank"):null;
  flushChapter();
  const name=slug(p.gdd.title);
- if(type==="markdown")download(new Blob([exportMarkdown(p)],{type:"text/markdown;charset=utf-8"}),name+".md");
- else if(type==="json")download(new Blob([JSON.stringify(p,null,2)],{type:"application/json"}),name+".json");
- else if(type==="docx")download(createDocx(p),name+".docx");
- else if(type==="pdf")printGdd(p);
  $("exportOptions").hidden=true;
- if(type!=="pdf")notify("Đã xuất "+type.toUpperCase()+" với nội dung GDD hiện tại.");
+ try{
+  if(type==="markdown")download(new Blob([exportMarkdown(p)],{type:"text/markdown;charset=utf-8"}),name+".md");
+  else if(type==="json")download(new Blob([JSON.stringify(p,null,2)],{type:"application/json"}),name+".json");
+  else if(type==="docx")download(createDocx(p),name+".docx");
+  else if(type==="pdf"||type==="print"){await exportPDF(p,type==="print",printTab);return}
+  if(type!=="pdf"&&type!=="print")notify("Đã xuất "+type.toUpperCase()+" với nội dung GDD hiện tại.");
+ }catch(e){
+  if(printTab&&!printTab.closed)printTab.close();
+  notify("Không thể xuất tài liệu: "+String(e.message||e),"error");
+ }
 }
 function backup(){download(new Blob([JSON.stringify({app:"fg-idea-forge",version:1,exportedAt:now(),projects:state.projects},null,2)],{type:"application/json"}),"fg-idea-forge-backup-"+new Date().toISOString().slice(0,10)+".json");notify("Đã tải bản sao lưu.");}
 async function importBackup(file){if(!file)return;if(file.size>5_000_000){notify("Tệp sao lưu quá lớn (tối đa 5 MB).","error");return;}try{const data=JSON.parse(await file.text());if(data.app!=="fg-idea-forge"||!Array.isArray(data.projects))throw Error("Đây không phải bản sao lưu IdeaForge.");let added=0;for(const p of data.projects.slice(0,200)){if(!p||typeof p.id!=="string"||typeof p.title!=="string")continue;if(state.projects.some(v=>v.id===p.id))continue;const sections=Array.isArray(p.gdd?.sections)?p.gdd.sections.slice(0,22).map(s=>({id:String(s.id||uid()).slice(0,60),title:String(s.title||"Untitled").slice(0,100),content:String(s.content||"").slice(0,14000)})):null;state.projects.push({id:p.id,title:p.title.slice(0,160),createdAt:p.createdAt||now(),updatedAt:p.updatedAt||now(),selection:validSelection(p.selection)?p.selection:null,keywords:Array.isArray(p.keywords)?p.keywords.slice(0,3):[],concept:p.concept&&typeof p.concept==="object"?p.concept:null,gdd:sections?{title:String(p.gdd.title||p.title).slice(0,160),sections,cover:normalizeCover(p.gdd.cover),revisions:[]}:null});added++;}persist();renderLibrary();notify("Đã nhập "+added+" dự án mới.");}catch(e){notify(e.message||"Không nhập được dữ liệu.","error");}finally{$("backupFile").value="";}}

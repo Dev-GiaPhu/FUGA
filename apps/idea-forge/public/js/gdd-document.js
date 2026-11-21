@@ -2,17 +2,17 @@
 export const GDD_FOOTER_URL="https://ideaforge.fgassets.id.vn";
 export const DEFAULT_GAMEPAD_SVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 170"><rect width="240" height="170" rx="24" fill="#241f23"/><path d="M56 62c-17 1-27 13-32 34l-8 33c-5 21 10 33 27 25l36-27h82l36 27c17 8 32-4 27-25l-8-33c-5-21-15-33-32-34H56Z" fill="#282327" stroke="#ec6935" stroke-width="8" stroke-linejoin="round"/><path d="M64 88v34M47 105h34" stroke="#f7e8dc" stroke-width="10" stroke-linecap="round"/><circle cx="166" cy="94" r="9" fill="#fa955f"/><circle cx="190" cy="116" r="9" fill="#fa955f"/><circle cx="115" cy="112" r="6" fill="#eec9ad"/></svg>';
 export const DEFAULT_GAMEPAD_URI="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(DEFAULT_GAMEPAD_SVG);
-export const EMPTY_COVER=Object.freeze({author:"",team:"",version:"1.0",date:"",contact:"",logoData:""});
+export const EMPTY_COVER=Object.freeze({author:"",team:"",members:"",version:"1.0",date:"",contact:"",logoData:""});
 export function normalizeCover(raw){
  const x=raw&&typeof raw==="object"?raw:{};
  const clean=(k,n)=>String(x[k]||"").slice(0,n);
  const logo=clean("logoData",520000);
- return {author:clean("author",130),team:clean("team",130),version:clean("version",40)||"1.0",date:clean("date",40),contact:clean("contact",160),
+ return {author:clean("author",130),team:clean("team",130),members:clean("members",550),version:clean("version",40)||"1.0",date:clean("date",40),contact:clean("contact",160),
   logoData:/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logo)?logo:""};
 }
 export function coverRows(cover){
  const c=normalizeCover(cover);
- return [["Người thực hiện",c.author],["Nhóm / Studio",c.team],["Phiên bản",c.version],["Ngày",c.date],["Liên hệ",c.contact]];
+ return [["Người thực hiện",c.author],["Nhóm / Studio",c.team],["Thành viên dự án",c.members],["Phiên bản",c.version],["Ngày",c.date],["Liên hệ",c.contact]];
 }
 export function contentBlocks(content){
  const result=[];
@@ -39,10 +39,8 @@ function makePage(host,title,number){
  const header=element(doc,"header","gdd-sheet-header","GAME DESIGN DOCUMENT - "+title);
  const content=element(doc,"div","gdd-sheet-body");
  const footer=element(doc,"footer","gdd-sheet-footer");
- const link=element(doc,"a","gdd-footer-link","Idea Forge - ideaforge.fgassets.id.vn");
- link.href=GDD_FOOTER_URL;link.target="_blank";link.rel="noopener noreferrer";
  const pageNo=element(doc,"span","gdd-page-number",String(number).padStart(2,"0"));
- footer.append(link,pageNo);
+ footer.append(pageNo);
  page.append(header,content,footer);
  host.appendChild(page);
  return {node:page,body:content,number};
@@ -52,24 +50,23 @@ function overflow(body){
  // made visible temporarily by callers before calculating page breaks.
  return body.clientHeight>0&&body.scrollHeight>body.clientHeight+1;
 }
-function buildCover(host,project){
+export function buildCover(host,project){
  const doc=host.ownerDocument,cover=normalizeCover(project.gdd?.cover);
  const page=element(doc,"section","gdd-sheet gdd-cover-sheet");
- const branding=element(doc,"div","gdd-cover-eyebrow","IDEAFORGE  /  DESIGN DOCUMENT");
- const emblem=element(doc,"img","gdd-cover-logo");
- emblem.src=cover.logoData||DEFAULT_GAMEPAD_URI;
- emblem.alt="Logo dự án";
- const band=element(doc,"div","gdd-cover-rule");
- const label=element(doc,"p","gdd-cover-type","GAME DESIGN DOCUMENT");
+ page.dataset.page="cover";
+ const logo=element(doc,"img","gdd-cover-logo");
+ logo.src=cover.logoData||DEFAULT_GAMEPAD_URI;
+ logo.alt="Logo game — tay cầm console";
+ const label=element(doc,"h2","gdd-cover-type","GAME DESIGN DOCUMENT");
  const title=element(doc,"h1","gdd-cover-title",project.gdd?.title||project.title||"Untitled Game");
  const details=element(doc,"dl","gdd-cover-details");
  for(const [caption,value] of coverRows(cover)){
-  if(!value)continue;
+  if(!String(value||"").trim())continue;
   details.append(element(doc,"dt","",caption),element(doc,"dd","",value));
  }
- const stamp=element(doc,"p","gdd-cover-stamp","IDEA FORGE  /  GAME DESIGN WORKSPACE");
- page.append(branding,emblem,band,label,title,details,stamp);
+ page.append(logo,label,title,details);
  host.appendChild(page);
+ return page;
 }
 function addTextNode(page,block){
  const doc=page.body.ownerDocument;

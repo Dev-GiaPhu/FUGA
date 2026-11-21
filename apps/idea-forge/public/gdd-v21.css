@@ -1,0 +1,98 @@
+/* GDD V2.1 — same A4 pages in the editor and generated PDF.
+   Light paper is intentional in both app themes: it is the actual printed sheet.
+ */
+.gdd-sheet{background:#faf9f6;color:#282529;font-family:"Be Vietnam Pro",Arial,sans-serif}
+.gdd-cover-sheet{
+  background:#faf9f6;
+  padding:28mm 22mm 22mm;
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+}
+.gdd-cover-sheet::after{display:none}
+.gdd-cover-logo{
+  display:block;align-self:center;
+  width:56mm;height:48mm;object-fit:contain;object-position:center;
+  margin:23mm 0 15mm;background:transparent;
+}
+.gdd-cover-type{
+  color:#272326;font:850 29pt/1.26 "Be Vietnam Pro",Arial,sans-serif;
+  letter-spacing:-.055em;text-align:center;
+  margin:0 0 11mm;max-width:170mm;
+}
+.gdd-cover-title{
+  font:850 41pt/1.20 "Be Vietnam Pro",Arial,sans-serif;
+  letter-spacing:-.062em;color:#e45727;text-align:center;
+  margin:0;max-width:170mm;overflow-wrap:anywhere;
+}
+.gdd-cover-details{
+  display:grid;grid-template-columns:51mm 1fr;gap:4mm 7mm;
+  width:100%;align-self:stretch;
+  margin:auto 0 13mm;padding:8mm 4mm 5mm;
+  border-top:1px solid #d9d0c8;
+  text-align:left;font-size:10pt;line-height:1.6;
+}
+.gdd-cover-details dt{color:#77716e;font-weight:700}
+.gdd-cover-details dd{color:#282529;font-weight:700;white-space:pre-line}
+.gdd-cover-eyebrow,.gdd-cover-stamp,.gdd-cover-rule{display:none!important}
+.gdd-sheet-footer{justify-content:flex-end}
+.gdd-sheet-footer .gdd-page-number{margin-left:auto}
+.gdd-sheet-header{font-style:normal}
+.gdd-content-sheet .gdd-sheet-body{overflow:hidden}
+.gdd-paper-cover-editor{
+  display:flex;justify-content:center;
+  padding:20px 0 6px;overflow-x:auto;
+  background:var(--bg);min-width:0;
+}
+.gdd-paper-cover-editor .gdd-sheet{
+  box-shadow:0 14px 48px rgba(0,0,0,.19);
+  flex-shrink:0;
+}
+.gdd-cover-settings{
+  border:1px solid var(--line);background:var(--panel);margin-top:14px;
+}
+.gdd-cover-settings .gdd-cover-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gdd-cover-field.full-span{grid-column:1/-1}
+.gdd-cover-field textarea{
+  width:100%;min-height:80px;resize:vertical;
+  background:var(--panel2,var(--panel));border:1px solid var(--line);
+  padding:9px 10px;border-radius:7px;color:var(--ink);
+  font:500 12px/1.6 "Be Vietnam Pro",sans-serif;
+}
+.gdd-pages-preview{scroll-behavior:smooth;overflow:visible}
+.gdd-pages-preview .gdd-sheet{max-width:none}
+.gdd-editor-panel{
+  background:var(--panel);border:1px solid var(--line);
+  padding:16px 18px;margin-top:24px;
+}
+.gdd-editor-panel-title{
+  font:800 13px/1.4 "Be Vietnam Pro",sans-serif;
+  color:var(--ink);padding-bottom:13px;
+  border-bottom:1px solid var(--line);margin-bottom:14px;
+}
+.gdd-editor-panel .document-paper{
+  background:#faf9f6;box-shadow:none;margin:0;min-height:330px;
+  padding:30px clamp(18px,3vw,42px);
+}
+.gdd-editor-panel .doc-topline,.gdd-editor-panel .doc-edition,
+.gdd-editor-panel .doc-bottomline{display:none}
+.gdd-editor-panel .chapter-editor{min-height:280px}
+.gdd-editor-panel[hidden]{display:none!important}
+.gdd-pages-preview[hidden]{display:none!important}
+.gdd-cover-edit-hint{font-size:11px;color:var(--muted);line-height:1.6}
+@media(max-width:900px){
+ .gdd-paper-cover-editor .gdd-sheet{zoom:.78}
+ .gdd-pages-preview .gdd-sheet{zoom:.78}
+}
+@media(max-width:680px){
+ .gdd-paper-cover-editor .gdd-sheet{zoom:.52}
+ .gdd-pages-preview .gdd-sheet{zoom:.52}
+ .gdd-cover-settings .gdd-cover-grid{grid-template-columns:1fr}
+ .gdd-cover-field.full-span{grid-column:1}
+}
+@media(max-width:480px){
+ .gdd-paper-cover-editor .gdd-sheet{zoom:.40}
+ .gdd-pages-preview .gdd-sheet{zoom:.40}
+}
+@media print{
+ .gdd-sheet{zoom:1!important;box-shadow:none!important}
+ .gdd-cover-sheet{padding:28mm 22mm 22mm!important}
+}

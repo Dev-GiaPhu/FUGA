@@ -41,15 +41,15 @@ function docSections(project){
 }
 function coverParagraphs(project){
  const g=project.gdd||{},c=g.cover&&typeof g.cover==="object"?g.cover:{};
- let body=paragraph("IDEAFORGE  /  DESIGN DOCUMENT","CoverLabel");
+ let body="";
  body+=imageParagraph();
  body+=paragraph("GAME DESIGN DOCUMENT","CoverType");
  body+=paragraph(g.title||project.title||"Untitled Game","Title");
  for(const [name,value] of [
-  ["Người thực hiện",c.author],["Nhóm / Studio",c.team],
+  ["Người thực hiện",c.author],["Nhóm / Studio",c.team],["Thành viên dự án",c.members],
   ["Phiên bản",c.version||"1.0"],["Ngày",c.date],["Liên hệ",c.contact]
  ])if(String(value||"").trim())body+=paragraph(name+"    "+String(value).slice(0,150),"CoverMeta");
- body+=paragraph("IDEA FORGE  /  GAME DESIGN WORKSPACE","CoverStamp");
+
  return body;
 }
 export function documentXML(project){
@@ -73,19 +73,16 @@ export function headerXML(project){
 }
 export function footerXML(){
  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
- '<w:ftr '+NS+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="D8D1CA"/></w:tblBorders></w:tblPr>'+
- '<w:tblGrid><w:gridCol w:w="8000"/><w:gridCol w:w="1638"/></w:tblGrid>'+
- '<w:tr><w:tc><w:tcPr><w:tcW w:w="8000" w:type="dxa"/></w:tcPr><w:p><w:hyperlink r:id="rId1">'+textRun("Idea Forge - ideaforge.fgassets.id.vn",'<w:color w:val="B75B33"/><w:u w:val="single"/><w:sz w:val="15"/>')+'</w:hyperlink></w:p></w:tc>'+
- '<w:tc><w:tcPr><w:tcW w:w="1638" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:jc w:val="right"/></w:pPr>'+
- '<w:fldSimple w:instr="PAGE"><w:r><w:rPr><w:b/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>'+
- '</w:p></w:tc></w:tr></w:tbl></w:ftr>';
+  '<w:ftr '+NS+'><w:p><w:pPr><w:jc w:val="right"/>'+
+  '<w:pBdr><w:top w:val="single" w:sz="4" w:color="D8D1CA"/></w:pBdr>'+
+  '</w:pPr><w:fldSimple w:instr="PAGE"><w:r><w:rPr><w:b/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
 }
 const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles '+NS+'>'+
  '<w:style w:type="paragraph" w:styleId="Normal" w:default="1"><w:name w:val="Normal"/><w:pPr><w:spacing w:after="140" w:line="360" w:lineRule="auto"/></w:pPr><w:rPr><w:rFonts w:ascii="Be Vietnam Pro" w:hAnsi="Be Vietnam Pro" w:eastAsia="Arial"/><w:sz w:val="20"/><w:color w:val="252527"/></w:rPr></w:style>'+
  '<w:style w:type="paragraph" w:styleId="CoverLabel"><w:name w:val="Cover Label"/><w:rPr><w:b/><w:color w:val="8D7771"/><w:sz w:val="18"/></w:rPr></w:style>'+
- '<w:style w:type="paragraph" w:styleId="CoverImage"><w:name w:val="Cover Image"/><w:pPr><w:spacing w:before="620" w:after="520"/></w:pPr></w:style>'+
- '<w:style w:type="paragraph" w:styleId="CoverType"><w:name w:val="Cover Type"/><w:pPr><w:spacing w:before="300" w:after="150"/></w:pPr><w:rPr><w:b/><w:color w:val="E06834"/><w:sz w:val="48"/></w:rPr></w:style>'+
- '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:pPr><w:spacing w:after="580"/></w:pPr><w:rPr><w:b/><w:color w:val="211E20"/><w:sz w:val="72"/></w:rPr></w:style>'+
+ '<w:style w:type="paragraph" w:styleId="CoverImage"><w:name w:val="Cover Image"/><w:pPr><w:jc w:val="center"/><w:spacing w:before="1450" w:after="550"/></w:pPr></w:style>'+
+ '<w:style w:type="paragraph" w:styleId="CoverType"><w:name w:val="Cover Type"/><w:pPr><w:jc w:val="center"/><w:spacing w:before="400" w:after="270"/></w:pPr><w:rPr><w:b/><w:color w:val="272326"/><w:sz w:val="60"/></w:rPr></w:style>'+
+ '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:pPr><w:jc w:val="center"/><w:spacing w:after="1150"/></w:pPr><w:rPr><w:b/><w:color w:val="E45727"/><w:sz w:val="82"/></w:rPr></w:style>'+
  '<w:style w:type="paragraph" w:styleId="CoverMeta"><w:name w:val="Cover Meta"/><w:pPr><w:spacing w:after="160"/></w:pPr><w:rPr><w:sz w:val="20"/></w:rPr></w:style>'+
  '<w:style w:type="paragraph" w:styleId="CoverStamp"><w:name w:val="Cover Stamp"/><w:pPr><w:spacing w:before="800"/></w:pPr><w:rPr><w:color w:val="9A8B85"/><w:sz w:val="16"/></w:rPr></w:style>'+
  '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:keepWithNext/><w:pageBreakBefore/><w:spacing w:after="380"/></w:pPr><w:rPr><w:b/><w:color w:val="242227"/><w:sz w:val="42"/></w:rPr></w:style>'+
@@ -103,8 +100,6 @@ const types='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns
  '</Types>';
 const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
-const footerRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
- '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://ideaforge.fgassets.id.vn" TargetMode="External"/></Relationships>';
 const docRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>'+
  '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>'+
@@ -157,6 +152,6 @@ export function createDocx(project){
   ["word/document.xml",documentXML(project)],
   ["word/_rels/document.xml.rels",docRels],
   ["word/styles.xml",styles],["word/header1.xml",headerXML(project)],
-  ["word/footer1.xml",footerXML()],["word/_rels/footer1.xml.rels",footerRels],["word/media/cover.png",logo(project)]
+  ["word/footer1.xml",footerXML()],["word/media/cover.png",logo(project)]
  ]);
 }

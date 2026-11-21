@@ -221,3 +221,14 @@ Cloudflare Static Assets mặc định dùng auto-trailing-slash; có thể chuy
 ## Ảnh đại diện 4:3 cho hai card trên trang chủ FG Assets
 
 Hai đường dẫn ảnh đã được cấu hình sẵn: `public/ecosystem/covers/free-games.png` và `public/ecosystem/covers/idea-forge.png`. Chỉ cần tải hai file PNG vào thư mục này từ GitHub, không phải sửa mã nguồn. Thiết kế card dùng tỷ lệ 4:3 và có fallback nếu ảnh chưa tồn tại. Chi tiết tại `public/ecosystem/covers/README.md`.
+
+
+## V2.1.0 — Sửa lại trang bìa, bản in/PDF và ảnh banner
+
+- **GDD Studio**: bản xem A4 luôn hiển thị ngay trong khu vực chỉnh GDD (trang bìa đầu tiên, sau đó các trang nội dung) và dùng cùng DOM khi xuất PDF. Khung sửa chương là bảng riêng ở dưới, có thể ẩn/hiện. Nội dung A4 tự cập nhật khi nhập.
+- **Trang bìa**: logo tay cầm console mặc định ở giữa, GAME DESIGN DOCUMENT to và căn giữa, xuống dòng tên game lớn. Tự điền người thực hiện, nhóm/studio, thành viên dự án, phiên bản, ngày (chỉ khi nhập) và liên hệ. Trang bìa không có header/footer/số trang.
+- **Trang nội dung**: header GAME DESIGN DOCUMENT - {Tên game}, footer chỉ có đường kẻ và số trang bên phải. Không có tên website, ngày giờ hay liên kết trang trí tự thêm.
+- **PDF**: Không gọi window.print() trên about:blank. Dùng html2canvas và jsPDF cài cố định, chuẩn bị qua npm run vendor, chụp trực tiếp từng trang .gdd-sheet giống bản đang xem. Tải .pdf hoặc mở PDF để in; không có phần ngày giờ/about:blank do trình duyệt tự thêm. PDF dạng ảnh theo trang nên không chọn/copy chữ như file Word.
+- **Word**: .docx chỉnh sửa được, bìa có logo và tiêu đề căn giữa cùng thành viên; trang nội dung có header/số trang. Word phụ thuộc trình xem, không bảo đảm pixel-perfect như PDF.
+- **Banner IdeaForge**: nút QUẢN LÝ BANNER ngay trên trang tạo ý tưởng; 3 file công khai public/banners/idea-01.png, idea-02.png, idea-03.png. Ảnh chọn trên website lưu IndexedDB cục bộ theo trình duyệt. Muốn mọi người thấy thì tải 3 file lên GitHub FUGA, commit nhánh main. Tỷ lệ banner 1916x821, nền mặc định giữ nếu chưa upload. Xem public/banners/README.md.
+- Không đổi từ khóa, nội dung GDD, hệ thống Gemini, Free Games hoặc Hub.

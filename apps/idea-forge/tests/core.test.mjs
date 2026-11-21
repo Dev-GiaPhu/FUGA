@@ -5,6 +5,7 @@ import {generateOfflineConcept,generateOfflineGdd} from "../public/js/offline-en
 import hubWorker,{resolveAssetPath} from "../src/ecosystem.js";
 import {SITES} from "../public/ecosystem/sites.js";
 import {createDocx} from "../public/js/docx.js";
+import {createGddPDF} from "../public/js/gdd-pdf.js";
 import {gddBatches,runGddGeneration} from "../public/js/gdd-workflow.js";
 import {normalizeCover,coverRows,contentBlocks,fullPrintHTML,GDD_FOOTER_URL,DEFAULT_GAMEPAD_URI} from "../public/js/gdd-document.js";
 import {documentXML,headerXML,footerXML} from "../public/js/docx.js";
@@ -595,8 +596,9 @@ test("print and in-app preview share A4 layout and keep all paragraphs",()=>{
  assert.doesNotMatch(printable,/<script>/);
  assert.match(printable,/gdd-print-pages/);
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
- assert.match(app,/windowRef\.addEventListener\("load"/);
- assert.match(app,/windowRef\.print\(\)/);
+ assert.doesNotMatch(app,/windowRef\.addEventListener\("load"/);
+ assert.match(app,/createGddPDF\(target/);
+ assert.doesNotMatch(app,/window\.print\(\)/);
  assert.match(printable,/Be\+Vietnam\+Pro/);
 });
 
@@ -608,12 +610,9 @@ test("DOCX has cover, editable logo, running header/footer and page field",async
  const all=new TextDecoder().decode(bytes);
  assert.match(all,/word\/header1\.xml/);
  assert.match(all,/word\/footer1\.xml/);
- assert.match(all,/word\/_rels\/footer1\.xml\.rels/);
- assert.match(all,/TargetMode="External"/);
- assert.match(all,/https:\/\/ideaforge\.fgassets\.id\.vn/);
  assert.match(all,/word\/media\/cover\.png/);
  assert.match(all,/GAME DESIGN DOCUMENT - Demo/);
- assert.match(all,/Idea Forge - ideaforge\.fgassets\.id\.vn/);
+ assert.doesNotMatch(all,/Idea Forge - ideaforge\.fgassets\.id\.vn/);
  assert.match(all,/w:titlePg/);
  assert.match(all,/w:pgNumType w:start="0"/);
  assert.match(all,/w:fldSimple w:instr="PAGE"/);
@@ -631,7 +630,7 @@ test("GDD generation no longer locks other UI actions and print persists the cov
  assert.match(app,/onBatch:/);
  assert.match(app,/onProgress:/);
  assert.match(app,/if\(document\.activeElement!==\$\("chapterEditor"\)\)/);
- assert.match(app,/fullPrintHTML\(p,target\.innerHTML\)/);
+ assert.match(app,/createGddPDF\(target/);
  assert.match(app,/renderGddPages\(p,target\)/);
  assert.match(app,/cover:normalizeCover\(p\.gdd\.cover\)/);
  assert.match(app,/state\.gddPreview/);
@@ -662,4 +661,100 @@ test("two ecosystem homepage cards have ready-to-upload 4:3 PNG image slots",asy
   assert.deepEqual(requests,[path]);
  }
  assert.equal(resolveAssetPath("/ecosystem/covers/README.md"),null);
+});
+
+
+test("banner uploader is visible on IdeaForge, with three GitHub slots and private preview",()=>{
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const js=readFileSync(new URL("../public/js/idea-banners.js",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/idea-banners.css",import.meta.url),"utf8");
+ assert.match(html,/id="ideaBannerManage"/);
+ assert.match(html,/id="ideaBannerPanel"/);
+ assert.match(html,/id="ideaBannerLayer"/);
+ assert.equal((html.match(/data-banner-slot="/g)||[]).length,3);
+ assert.match(js,/\/banners\/idea-01\.png/);
+ assert.match(js,/\/banners\/idea-02\.png/);
+ assert.match(js,/\/banners\/idea-03\.png/);
+ assert.match(js,/indexedDB\.open/);
+ assert.match(js,/new Image\(\)/);
+ assert.match(js,/new Image\(\)/);
+ assert.match(js,/7400/);
+ assert.match(css,/hero-clean/);
+ assert.equal(resolveAssetPath("/banners/idea-01.png"),"/banners/idea-01.png");
+ assert.ok(readFileSync(new URL("../public/banners/README.md",import.meta.url),"utf8").includes("idea-03.png"));
+});
+
+test("GDD editing view includes a real cover and all A4 pages BEFORE chapter input",()=>{
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const body=html.slice(html.indexOf('id="studioView"'));
+ const css=readFileSync(new URL("../public/gdd-v21.css",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ assert.ok(body.indexOf('id="gddCoverSettings"')<body.indexOf('id="gddPagesPreview"'));
+ assert.ok(body.indexOf('id="gddPagesPreview"')<body.indexOf('id="gddEditorPanel"'));
+ assert.match(body,/data-gdd-cover="members"/);
+ assert.match(body,/id="gddCoverLogoFile"/);
+ assert.match(body,/id="gddChooseLogo"/);
+ assert.match(body,/id="gddResetLogo"/);
+ assert.doesNotMatch(body,/id="gddPagesPreview"[^>]*hidden/);
+ assert.match(css,/gdd-cover-sheet/);
+ assert.match(css,/text-align:center/);
+ assert.match(app,/target\.hidden=false;\s*const result=renderGddPages/);
+ assert.match(app,/gddEditorPanel/);
+});
+
+test("print generation creates a real multipage PDF from the on-screen A4 sheets",async()=>{
+ const calls=[];
+ class MockPdf{
+  constructor(opts){calls.push(["init",opts])}
+  addPage(...args){calls.push(["addPage",...args])}
+  addImage(...args){calls.push(["image",...args])}
+  output(type){assert.equal(type,"arraybuffer");return new Uint8Array([37,80,68,70,45,49,46,55]).buffer}
+ }
+ const pages=Array.from({length:3},()=>({style:{zoom:".5"}}));
+ const root={querySelectorAll:()=>pages,ownerDocument:{fonts:{ready:Promise.resolve()}}};
+ const blob=await createGddPDF(root,{
+  PDF:MockPdf,
+  rasterize:async p=>{
+   calls.push(["render",p.style.zoom]);
+   return {toDataURL:()=>("data:image/jpeg;base64,aGVsbG8="),width:100,height:100};
+  }
+ });
+ assert.equal(blob.type,"application/pdf");
+ assert.equal(blob.size,8);
+ assert.equal(calls.filter(x=>x[0]==="image").length,3);
+ assert.equal(calls.filter(x=>x[0]==="addPage").length,2);
+ assert.ok(calls.filter(x=>x[0]==="image").every(x=>x[3]===0&&x[4]===0&&x[5]===210&&x[6]===297));
+ assert.deepEqual(pages.map(x=>x.style.zoom),[".5",".5",".5"]);
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ assert.doesNotMatch(app,/window\.open\("","_blank"\)/);
+ assert.match(app,/download\(pdf,filename\)/);
+ assert.match(app,/window\.URL|URL\.createObjectURL/);
+});
+
+test("cover: centered console logo, GAME DESIGN DOCUMENT then game name, project members; no running header/footer",()=>{
+ const src=readFileSync(new URL("../public/js/gdd-document.js",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/gdd-v21.css",import.meta.url),"utf8");
+ assert.match(src,/const label=element\(doc,"h2","gdd-cover-type","GAME DESIGN DOCUMENT"\)/);
+ assert.match(src,/const title=element\(doc,"h1","gdd-cover-title"/);
+ assert.match(src,/page\.append\(logo,label,title,details\)/);
+ assert.match(src,/gamepad|Game controller|tay cầm console/i);
+ assert.match(src,/Thành viên dự án/);
+ assert.match(css,/align-items:center;text-align:center/);
+ const start=src.indexOf("export function buildCover");
+ const finish=src.indexOf("function addTextNode",start);
+ const cover=src.slice(start,finish);
+ assert.doesNotMatch(cover,/gdd-sheet-header|gdd-sheet-footer|gdd-page-number/);
+ assert.doesNotMatch(cover,/gdd-cover-stamp|gdd-cover-eyebrow/);
+ const footerStart=src.indexOf("function makePage");
+ const footerEnd=src.indexOf("function overflow");
+ const page=src.slice(footerStart,footerEnd);
+ assert.match(page,/GAME DESIGN DOCUMENT - /);
+ assert.match(page,/gdd-sheet-footer/);
+ assert.match(page,/gdd-page-number/);
+ assert.doesNotMatch(page,/Idea Forge - ideaforge/);
+ const word=readFileSync(new URL("../public/js/docx.js",import.meta.url),"utf8");
+ assert.match(word,/w:titlePg/);
+ assert.match(word,/Thành viên dự án/);
+ assert.match(word,/w:jc w:val="center"/);
+ assert.doesNotMatch(word,/Idea Forge - ideaforge\.fgassets/);
 });
