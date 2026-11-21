@@ -1,6 +1,6 @@
 /* Convert IdeaForge's safely formatted chapter HTML into editable Word runs. */
 import {sanitizeRichHTML} from "./gdd-richtext.js";
-const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,'"',"&quot;");
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 function color(value){
  const v=String(value||"").trim();
  if(/^#[a-f0-9]{6}$/i.test(v))return v.slice(1).toUpperCase();
