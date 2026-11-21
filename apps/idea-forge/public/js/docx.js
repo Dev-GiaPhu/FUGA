@@ -10,12 +10,13 @@ const textRun=(s,format="")=>'<w:r>'+(format?'<w:rPr>'+format+'</w:rPr>':"")+'<w
 function runProperties(style){
  if(!style||typeof style!=="object")return "";
  let result="";
- if(Number(style.fontSize)>=8&&Number(style.fontSize)<=144)
-  result+='<w:sz w:val="'+Math.round(Number(style.fontSize)*1.5)+'"/>';
- if(/^#[a-f0-9]{6}$/i.test(style.color||""))
-  result+='<w:color w:val="'+style.color.slice(1).toUpperCase()+'"/>';
+ // OOXML w:rPr is sequence-sensitive. rFonts MUST precede color and sz.
  if(typeof style.fontFamily==="string"&&/^[\w -]{2,42}$/.test(style.fontFamily))
   result+='<w:rFonts w:ascii="'+esc(style.fontFamily)+'" w:hAnsi="'+esc(style.fontFamily)+'"/>';
+ if(/^#[a-f0-9]{6}$/i.test(style.color||""))
+  result+='<w:color w:val="'+style.color.slice(1).toUpperCase()+'"/>';
+ if(Number(style.fontSize)>=8&&Number(style.fontSize)<=144)
+  result+='<w:sz w:val="'+Math.round(Number(style.fontSize)*1.5)+'"/>';
  return result;
 }
 function styledParagraph(text,paragraphStyle,format={}){
@@ -72,9 +73,9 @@ function coverMetaTable(cover){
   ["members","Thành viên dự án",cover.members],["version","Phiên bản",cover.version||"1.0"],
   ["date","Ngày",cover.date],["contact","Liên hệ",cover.contact]];
  let table='<w:tbl><w:tblPr><w:tblW w:w="9200" w:type="dxa"/>'+
-  '<w:tblInd w:w="0" w:type="dxa"/><w:tblLayout w:type="fixed"/>'+
+  '<w:tblInd w:w="0" w:type="dxa"/>'+
   '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/>'+
-  '<w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>'+
+  '<w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/>'+
   '<w:tblCellMar><w:top w:w="85" w:type="dxa"/><w:bottom w:w="85" w:type="dxa"/>'+
   '<w:left w:w="0" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr>'+
   '<w:tblGrid><w:gridCol w:w="2500"/><w:gridCol w:w="6700"/></w:tblGrid>';
@@ -108,16 +109,16 @@ export function documentXML(project){
   body+'<w:sectPr>'+
   '<w:headerReference w:type="default" r:id="rId1"/>'+
   '<w:footerReference w:type="default" r:id="rId2"/>'+
-  '<w:titlePg/><w:pgNumType w:start="0"/>'+
   '<w:pgSz w:w="11906" w:h="16838"/>'+
-  '<w:pgMar w:top="1701" w:right="1134" w:bottom="1417" w:left="1134" w:header="708" w:footer="708"/>'+
+  '<w:pgMar w:top="1701" w:right="1134" w:bottom="1417" w:left="1134" w:header="708" w:footer="708"/>'+ 
+  '<w:pgNumType w:start="0"/><w:titlePg/>'+
   '</w:sectPr></w:body></w:document>';
 }
 export function headerXML(project){
  const title=String(project.gdd?.pageDecor?.header||"GAME DESIGN DOCUMENT - "+String(project.gdd?.title||project.title||"Untitled Game"));
  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
  '<w:hdr '+NS+'><w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="4" w:color="D8D1CA"/></w:pBdr></w:pPr>'+
- textRun(title,'<w:b/><w:sz w:val="16"/><w:color w:val="393338"/>')+
+ textRun(title,'<w:b/><w:color w:val="393338"/><w:sz w:val="16"/>')+
  '</w:p></w:hdr>';
 }
 export function footerXML(project={}){
@@ -126,7 +127,7 @@ export function footerXML(project={}){
   '<w:tabs><w:tab w:val="right" w:pos="9500"/></w:tabs>'+
   '<w:pBdr><w:top w:val="single" w:sz="4" w:color="D8D1CA"/></w:pBdr>'+
   '</w:pPr>'+
-  textRun(String(project.gdd?.pageDecor?.footer||"IdeaForge - ideaforge.fgassets.id.vn"),'<w:sz w:val="16"/><w:color w:val="6B6460"/>')+
+  textRun(String(project.gdd?.pageDecor?.footer||"IdeaForge - ideaforge.fgassets.id.vn"),'<w:color w:val="6B6460"/><w:sz w:val="16"/>')+
   '<w:r><w:tab/></w:r>'+
   '<w:fldSimple w:instr="PAGE"><w:r><w:rPr><w:b/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
 }
