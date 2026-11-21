@@ -1,9 +1,10 @@
-name: Activate IdeaForge V2.4.1 on its existing domain
+name: Deploy IdeaForge V2.4.1 to its existing domain
 on:
   push:
+    branches: [main]
     paths:
-      - '.github/workflows/activate-ideaforge-v230.yml'
-      - 'apps/idea-forge/tests/core.test.mjs'
+      - '.github/workflows/activate-ideaforge-v211.yml'
+      - 'apps/idea-forge/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,11 +37,16 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const host="https://creator-idea.robloxphu113.workers.dev";
-          const page=await fetch(host+"/?verify=v230");
+          const page=await fetch(host+"/?verify=v241");
           const html=await page.text();
-          if(page.status!==200||!html.includes("© IdeaForge · V2.4.1")||!html.includes("gddFormatToolbar")||!html.includes("ideaBannerLayer")||html.includes("ideaBannerManage")||html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
+          if(page.status!==200||!html.includes("© IdeaForge · V2.4.1")||!html.includes("keywordModeManual")||!html.includes("manualCreateGdd")||!html.includes("gddKeywordSetup")||!html.includes("gddFormatToolbar")||!html.includes("ideaBannerLayer")||html.includes("ideaBannerManage")||html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
             throw Error("The deployed Worker did not return the expected banner-only V2.4.1 app.");
           }
+          const manual=await fetch(host+"/js/manual-keywords.js?v=2.4.1");
+          const manualSource=await manual.text();
+          if(!manual.ok||!manualSource.includes("manualKeywordsFromValues"))
+            throw Error("Manual three-keyword module was not published.");
+          console.log("MANUAL_KEYWORD_MODULE_OK");
           for(const file of ["idea-01.png","idea-02.png","idea-03.png"]){
             const res=await fetch(host+"/banners/"+file,{method:"HEAD"});
             if(res.status!==200||!res.headers.get("content-type")?.includes("image/png"))
@@ -106,7 +112,7 @@ jobs:
             try{
               const r=await fetch(url,{headers:{"Cache-Control":"no-cache"}});
               const html=await r.text();
-              if(r.ok&&html.includes("© IdeaForge · V2.4.1")&&html.includes("gddFormatToolbar")&&html.includes("gdd-document-editor")&&!html.includes('id="gddEditorPanel"')&&html.includes("ideaBannerLayer")&&!html.includes("ideaBannerManage")&&!html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
+              if(r.ok&&html.includes("© IdeaForge · V2.4.1")&&html.includes("keywordModeManual")&&html.includes("manualCreateGdd")&&html.includes("gddKeywordSetup")&&html.includes("gddFormatToolbar")&&html.includes("gdd-document-editor")&&!html.includes('id="gddEditorPanel"')&&html.includes("ideaBannerLayer")&&!html.includes("ideaBannerManage")&&!html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
                 const api=await fetch("https://ideaforge.fgassets.id.vn/api/status",{headers:{"Cache-Control":"no-cache"}});
                 const status=await api.json();
                 if(!api.ok||!status.ok||status.aiConfigured!==true){
