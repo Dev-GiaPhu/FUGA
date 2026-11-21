@@ -1,3 +1,4 @@
+import {richHtmlToWordXML} from "./docx-rich.js";
 /* IdeaForge DOCX (Office Open XML): A4 cover, running header/footer, logo,
  * page number field, and full chapter text. Independent of external libraries.
  */
@@ -27,6 +28,10 @@ function docSections(project){
  let result="";
  content.forEach((s,i)=>{
   result+=paragraph(String(i+1).padStart(2,"0")+" / "+String(s.title||"Chương"),"Heading1");
+  if(s.html&&typeof document!=="undefined"){
+   result+=richHtmlToWordXML(s.html,document);
+   continue;
+  }
   for(const line of String(s.content||"").replace(/\r/g,"").split("\n")){
    const t=line.trim();
    if(!t)continue;
