@@ -11,6 +11,61 @@ import {gddBatches,runGddGeneration} from "../public/js/gdd-workflow.js";
 import {normalizeCover,coverRows,contentBlocks,fullPrintHTML,GDD_FOOTER_URL,DEFAULT_GAMEPAD_URI} from "../public/js/gdd-document.js";
 import {documentXML,headerXML,footerXML} from "../public/js/docx.js";
 import worker,{prompt,normalize,CHAPTERS} from "../src/index.js";
+test("DOCX cover and running sections respect schema-sensitive OOXML element order",async()=>{
+ const p={title:"Puzzle Adventure",gdd:{title:"Puzzle Adventure",cover:{
+  author:"Nguyễn Gia Phú",members:"Nguyễn Gia Phú\\nDr.Doom",
+  styles:{title:{fontSize:64,fontFamily:"Arial",color:"#e45727"}}
+ },sections:[{id:"overview",title:"Tổng quan",content:"Thiết kế game"}]}};
+ const xml=documentXML(p);
+ const section=xml.slice(xml.indexOf("<w:sectPr>"));
+ const parts=["<w:pgSz","<w:pgMar","<w:pgNumType","<w:titlePg"];
+ const positions=parts.map(part=>section.indexOf(part));
+ assert.ok(positions.every((v,i)=>v>=0&&(i===0||v>positions[i-1])));
+ assert.ok(xml.indexOf("<w:tblBorders")<xml.indexOf("<w:tblLayout"));
+ assert.ok(xml.indexOf("<w:tblLayout")<xml.indexOf("<w:tblCellMar"));
+ assert.match(xml,/<w:rFonts w:ascii="Arial"[^>]*\/><w:color w:val="E45727"\/><w:sz w:val="96"\/>/);
+ assert.match(xml,/<w:br\/>/);
+ const image=xml.match(/<wp:extent cx="(\d+)" cy="(\d+)"\/>/);
+ assert.ok(image);
+ assert.ok(Math.abs(Number(image[1])/Number(image[2])-1.4)<.01);
+ const blob=createDocx(p);
+ assert.ok(blob.size>2500);
+});
+test("A4 toolbar reads selection settings and stays below measured header",()=>{
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/gdd-richtext.css",import.meta.url),"utf8");
+ const rich=readFileSync(new URL("../public/js/gdd-richtext.js",import.meta.url),"utf8");
+ const editor=readFileSync(new URL("../public/js/gdd-inline-editor.js",import.meta.url),"utf8");
+ assert.match(html,/id="gddSelectionStatus"/);
+ assert.match(app,/--if-header-height/);
+ assert.match(css,/top:calc\(var\(--if-header-height/);
+ assert.match(css,/z-index:65/);
+ assert.match(rich,/selectionNode=sel\?\.focusNode/);
+ assert.match(rich,/getComputedStyle\(element\)/);
+ assert.match(editor,/range\.insertNode\(node\)/);
+ assert.match(editor,/event\.preventDefault\(\)/);
+ assert.match(css,/footer>div:first-child>strong>span/);
+});
+test("AI groups for one GDD run with at most two concurrent requests",async()=>{
+ const sections=CHAPTERS.map(([id,title])=>({id,title,content:""}));
+ let active=0,peak=0,requests=0;
+ const outcome=await runGddGeneration({
+  project:{gdd:{sections}},keywords:getKeywords([0,1,2]),concept:{},
+  fetcher:async (_url,init)=>{
+   requests++;active++;peak=Math.max(peak,active);
+   await Promise.resolve();
+   active--;
+   const targets=JSON.parse(init.body).targets;
+   return new Response(JSON.stringify({result:{sections:targets.map(x=>({...x,content:"Chi tiết "+x.title}))}}),{status:200});
+  }
+ });
+ assert.equal(requests,4);
+ assert.equal(peak,2);
+ assert.equal(outcome.done,11);
+ assert.equal(outcome.failed.length,0);
+ assert.deepEqual(outcome.completed.map(x=>x.id),CHAPTERS.map(x=>x[0]));
+});
 test("three large bilingual categories",()=>{
  assert.equal(GROUPS.length,3);
  for(const group of GROUPS){assert.ok(group.items.length>=45);assert.ok(group.items.every(pair=>pair[0]&&pair[1]));assert.equal(new Set(group.items.map(x=>x[0])).size,group.items.length);}
