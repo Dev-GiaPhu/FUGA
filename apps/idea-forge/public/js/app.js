@@ -645,11 +645,11 @@ function updateGddPdfProgress(page,total){
   page,total
  });
 }
-function showGddPdfReady(){
+function showGddPdfReady(total){
  setGddPdfOverlay({
   title:"PDF ĐÃ SẴN SÀNG",
   message:"Tài liệu đã được kết xuất hoàn tất. Trình duyệt đang chặn tab tự mở; chọn cách mở hoặc tải PDF bên dưới.",
-  page:1,total:1,ready:true,actions:true
+  page:total,total,ready:true,actions:true
  });
 }
 function retainOpenedPdfUrl(url){
@@ -718,7 +718,7 @@ async function exportPDF(p,openForPrint=false){
     notify("Đã mở PDF hoàn chỉnh trong tab mới. Chọn In trong trình đọc PDF.");
    }else{
     state.gddPdfUrl=url;state.gddPdfBlob=pdf;state.gddPdfFilename=filename;
-    showGddPdfReady();
+    showGddPdfReady(target.querySelectorAll(".gdd-sheet").length);
    }
   }else{
    setGddPdfOverlay({
