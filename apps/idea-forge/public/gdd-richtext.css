@@ -285,3 +285,10 @@ html[data-site="ideaforge"] .footer>div:first-child>strong{
  html[data-site="ideaforge"] #gddFormatToolbar,
  html[data-site="ideaforge"] .gdd-ai-rail{display:none!important}
 }
+
+.gdd-selection-status{
+ flex:1 1 190px;min-width:170px;align-self:center;
+ padding:7px 10px;color:var(--muted);font:650 11px/1.5 "Be Vietnam Pro",Arial,sans-serif;
+ text-align:right;white-space:normal;
+}
+@media(max-width:800px){.gdd-selection-status{flex-basis:100%;text-align:left;padding-left:0}}
