@@ -45,18 +45,37 @@ export function bindGddInlinePages(root,{onChapterFocus,onChapterInput,onChapter
   el.addEventListener("input",()=>onPageDecorInput?.(key,el.textContent||"",el));
   el.addEventListener("blur",()=>onPageDecorBlur?.(key,el));
  }
- // In an actual word processor, Tab inserts an indent instead of moving focus.
- // Keep the indentation visible and part of the saved rich/plain document data.
+ // Tab inserts an actual indentation in any editable part of the A4 paper,
+ // including cover labels, running headers, chapter headings and body text.
+ // Range insertion works in browsers where execCommand('insertText') is disabled.
  root.onkeydown=event=>{
   if(event.key!=="Tab"||event.altKey||event.ctrlKey||event.metaKey)return;
-  const editor=event.target.closest('[contenteditable="true"]');
+  const editor=event.target?.closest?.('[contenteditable="true"]');
   if(!editor||!root.contains(editor))return;
   event.preventDefault();
+  event.stopPropagation();
+  const win=root.ownerDocument.defaultView,sel=win?.getSelection();
+  if(!sel?.rangeCount)return;
+  const range=sel.getRangeAt(0);
+  if(!editor.contains(range.commonAncestorContainer))return;
+  const indentation="\u00a0\u00a0\u00a0\u00a0";
   if(event.shiftKey){
-   document.execCommand("outdent",false);
+   // Shift+Tab removes one indentation unit at the current line when present.
+   const textNode=range.startContainer;
+   const previous=textNode?.nodeType===3?textNode.nodeValue||"":"";
+   const offset=range.startOffset;
+   const prefix=previous.slice(Math.max(0,offset-4),offset);
+   if(prefix===indentation){
+    textNode.deleteData(offset-4,4);
+    range.setStart(textNode,offset-4);range.collapse(true);
+   }
   }else{
-   document.execCommand("insertText",false,"\u00a0\u00a0\u00a0\u00a0");
+   range.deleteContents();
+   const node=root.ownerDocument.createTextNode(indentation);
+   range.insertNode(node);
+   range.setStart(node,node.length);range.collapse(true);
   }
+  sel.removeAllRanges();sel.addRange(range);
   editor.dispatchEvent(new Event("input",{bubbles:true}));
  };
  const cover=root.querySelector(".gdd-cover-sheet");
