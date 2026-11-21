@@ -11,6 +11,8 @@ on:
       - 'apps/idea-forge/public/gdd-richtext.css'
       - 'apps/idea-forge/public/ecosystem/hub.css'
       - 'apps/idea-forge/public/ecosystem/index.html'
+      - 'apps/idea-forge/public/js/manual-keywords.js'
+      - 'apps/idea-forge/public/manual-keywords.css'
       - 'apps/idea-forge/tests/core.test.mjs'
   workflow_dispatch:
 permissions:
@@ -33,7 +35,7 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund
           npm install --no-save --no-audit --no-fund playwright@1.56.1
           npx playwright install --with-deps chromium
-      - name: Wait until V2.4.0 is live and ensure no separate editing panel exists
+      - name: Wait until V2.4.1 is live and ensure no separate editing panel exists
         shell: bash
         run: |
           node --input-type=module <<'NODE'
@@ -41,8 +43,8 @@ jobs:
             const r=await fetch("https://ideaforge.fgassets.id.vn/?inline_gdd=230",{headers:{"Cache-Control":"no-cache"}});
             const html=await r.text();
             const [appResponse,documentResponse]=await Promise.all([
-              fetch("https://ideaforge.fgassets.id.vn/js/app.js?v=2.4.0",{headers:{"Cache-Control":"no-cache"}}),
-              fetch("https://ideaforge.fgassets.id.vn/js/gdd-document.js?v=2.4.0",{headers:{"Cache-Control":"no-cache"}})
+              fetch("https://ideaforge.fgassets.id.vn/js/app.js?v=2.4.1",{headers:{"Cache-Control":"no-cache"}}),
+              fetch("https://ideaforge.fgassets.id.vn/js/gdd-document.js?v=2.4.1",{headers:{"Cache-Control":"no-cache"}})
             ]);
             const app=await appResponse.text();
             const document=await documentResponse.text();
@@ -51,14 +53,14 @@ jobs:
             const paginationReady=documentResponse.ok
               &&document.includes('dataset.chapterContinuation="true"')
               &&!document.includes("heading(true)");
-            if(r.ok&&html.includes("© IdeaForge · V2.4.0")&&html.includes("gdd-document-editor")
+            if(r.ok&&html.includes("© IdeaForge · V2.4.1")&&html.includes("gdd-document-editor")
               &&!html.includes('id="gddEditorPanel"')&&appReady&&paginationReady){
               console.log("PUBLISHED_DIRECT_A4_EDITOR_OK",JSON.stringify({appReady,paginationReady}));
               process.exit(0);
             }
             await new Promise(resolve=>setTimeout(resolve,2500));
           }
-          throw Error("V2.4.0 direct A4 editor, deferred PDF tab, or Word-like pagination not live on custom domain");
+          throw Error("V2.4.1 direct A4 editor, deferred PDF tab, or Word-like pagination not live on custom domain");
           NODE
       - name: Execute real-browser editing and PDF test
         run: node scripts/verify-inline-editor.mjs
