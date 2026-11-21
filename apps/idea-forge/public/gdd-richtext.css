@@ -66,3 +66,64 @@
  .gdd-format-separator{display:none}
  .gdd-editor-panel .gdd-rich-editor{min-height:260px}
 }
+
+/* V2.3: the A4 paper itself is the only editing surface. */
+.gdd-inline-topbar{
+ display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;
+ padding:12px 0 10px;
+ border-bottom:1px solid var(--line);
+ font:600 11px/1.6 "Be Vietnam Pro",Arial,sans-serif;color:var(--muted);
+}
+.gdd-inline-topbar strong{font-weight:850;font-size:12px;color:var(--ink);letter-spacing:.035em}
+.gdd-inline-logo-actions{display:flex;gap:7px;align-items:center;margin-left:auto}
+.gdd-inline-logo-actions button{
+ border:1px solid var(--line);background:var(--panel);color:var(--ink);
+ font:750 10px "Be Vietnam Pro",sans-serif;padding:8px 11px;cursor:pointer;border-radius:5px;
+}
+.gdd-inline-logo-actions button:hover{border-color:var(--orange)}
+.gdd-inline-logo-actions input{display:none}
+#gddFormatToolbar{position:sticky;top:0;z-index:15;box-shadow:0 7px 20px rgba(0,0,0,.1);margin-top:12px}
+.gdd-pages-preview.gdd-document-editor{
+ background:transparent;border:0;padding:0 5px 42px;margin-top:14px;gap:26px;
+ scroll-behavior:smooth;align-items:center;
+}
+.gdd-document-editor .gdd-sheet{scroll-margin-top:110px}
+.gdd-document-editor [contenteditable="true"]{cursor:text;outline:0;min-width:0}
+.gdd-document-editor [contenteditable="true"]:focus-visible{
+ outline:2px solid rgba(228,87,39,.62);outline-offset:4px;border-radius:2px;
+}
+.gdd-document-editor .gdd-page-editor{
+ display:block;min-height:20mm;max-width:100%;
+ line-height:1.7;outline-offset:2px;white-space:normal;
+ overflow-wrap:anywhere;
+}
+.gdd-document-editor .gdd-page-editor:empty:before{
+ content:attr(data-placeholder);display:block;color:#aaa19b;
+ font:italic 10pt/1.7 "Be Vietnam Pro",sans-serif;
+ pointer-events:none;
+}
+.gdd-document-editor [data-gdd-cover][contenteditable="true"]:empty:before{
+ content:attr(data-placeholder);color:#aaa19b;font-weight:500;font-style:italic;pointer-events:none;
+}
+.gdd-document-editor .gdd-chapter-name[contenteditable="true"]{display:inline;min-width:15mm}
+.gdd-document-editor .gdd-chapter-name[contenteditable="true"]:empty:before{
+ content:"Tên chương";color:#a49a91;font-style:italic;
+}
+.gdd-document-editor .gdd-cover-logo{cursor:pointer}
+.gdd-document-editor .gdd-cover-logo:hover,.gdd-document-editor .gdd-cover-logo:focus-visible{
+ outline:2px dashed #e45727;outline-offset:5px;
+}
+.gdd-document-editor .gdd-sheet-body .gdd-page-editor>.gdd-content-paragraph{
+ font-family:inherit;overflow-wrap:anywhere;
+}
+.gdd-document-editor .gdd-sheet-body .gdd-page-editor p{
+ font-size:inherit;line-height:1.7;
+}
+.gdd-document-editor .gdd-sheet-body .gdd-page-editor [style*="font-size"]{
+ font-size:inherit;
+}
+@media(max-width:750px){
+ .gdd-pages-preview.gdd-document-editor{align-items:flex-start;overflow-x:auto}
+ #gddFormatToolbar{position:relative;top:auto}
+ .gdd-inline-logo-actions{margin-left:0}
+}
