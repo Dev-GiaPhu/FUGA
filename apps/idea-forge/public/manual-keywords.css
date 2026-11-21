@@ -45,6 +45,8 @@
  display:flex;align-items:center;justify-content:space-between;gap:15px;
  margin-top:19px;flex-wrap:wrap;
 }
+.manual-keyword-buttons{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.manual-keyword-buttons button{min-width:180px}
 .manual-keyword-actions>span{
  color:var(--muted,#b2b2b2);font:500 11px/1.6 "Be Vietnam Pro",Arial,sans-serif
 }
@@ -83,5 +85,6 @@
  .gdd-keyword-setup-body{padding:12px}
  .manual-keyword-actions{align-items:stretch}
  .manual-keyword-actions button{width:100%}
+ .manual-keyword-buttons{width:100%}
 }
 @media print{.keyword-mode-switch,.manual-keyword-panel,.gdd-keyword-setup{display:none!important}}
