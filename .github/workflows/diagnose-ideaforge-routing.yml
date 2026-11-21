@@ -41,3 +41,16 @@ jobs:
             }
           }
           NODE
+      - name: Verify IdeaForge API configuration after domain cutover
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const url="https://ideaforge.fgassets.id.vn/api/status";
+          const response=await fetch(url,{headers:{"cache-control":"no-cache"}});
+          const body=await response.json().catch(()=>({}));
+          console.log("IDEAFORGE_API_STATUS",JSON.stringify({
+            http:response.status,ok:body.ok,aiConfigured:body.aiConfigured,
+            model:body.model,ideaModel:body.ideaModel
+          }));
+          if(!response.ok||!body.ok)throw Error("IdeaForge API is not healthy");
+          NODE
