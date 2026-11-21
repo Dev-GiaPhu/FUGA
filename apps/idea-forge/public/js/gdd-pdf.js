@@ -53,8 +53,10 @@ export async function createGddPDF(pagesRoot,{
   const logoStyle=logo?.getAttribute?.("style");
   if(logo?.naturalWidth&&logo?.naturalHeight){
    const ratio=logo.naturalWidth/logo.naturalHeight;
-   logo.style.width=Math.min(56,48*ratio)+"mm";
-   logo.style.height=Math.min(48,56/ratio)+"mm";
+   const maxW=Math.max(25,Math.min(85,Number(logo.dataset.gddLogoWidth)||56));
+   const maxH=55;
+   logo.style.width=Math.min(maxW,maxH*ratio)+"mm";
+   logo.style.height=Math.min(maxH,maxW/ratio)+"mm";
    logo.style.objectFit="contain";
   }
   page.style.zoom="1";
