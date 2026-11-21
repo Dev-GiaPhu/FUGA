@@ -7,6 +7,23 @@ const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>
 const DEFAULT_LOGO="iVBORw0KGgoAAAANSUhEUgAAAIwAAABkCAYAAABU19jRAAACnElEQVR42u3cO24TURSAYXuUMhULsdIgFIkFwBrYQeosg9o7YA2wgEgRokFeCBW9qZB4zDh3knvua76/i7ESZ/hy7jw83p/P552U2mQTCBgBI2AEjICRgBEwAkbACBgBIwEjYASMgBEwAkYCRsAIGAEjYCRgBIyAETDqs6uWXsyPu9du9F7o1fHbvoXXsa99Mz4kfeGpAgaSfvFMsPRd6e1ZbMKAMsa0KQImFcubLz/9ry/09d11E2jCwTyFBZL8eCLRhIK5hAWUWDhRaCZY+u3SdozaZwyZMJFYvj9+Tnreze17kyZg0kyt/EWoj+2aHczSdIGlDprcS9MECzRNLUmwjLU8eXuD6oCZG3umSztTJteydGXz5ut0d/jr68PxNNzvCEwAlH8fHwlOliVpy8vREpa1z+llWWpmwqSewc39/bZ0RniYo6TcWEr97DWTo8aUcVgtYASMgNFcaw6XRzm0BkbAtDZlRjpx50xvRjQuDWy0h08f/3vs7Yf7TU0SYF6A5ffjKWhy1PKkamIfpubp+T9/9hKW1H/PAWXujPDS4zXKctdAyYuPUdeI1mCImDSpINZMm7m7CV56F4GjJJUHM6c29V5gxVzEjJguJswzlplSO75DT5itoNk6lqxgRlmWllD0hCVqOdrtnIdpAsfheAo5SupySbLzW3+6NAtmaexBk2dyPPWcpe2c8xMcin7cR46TeVt4c/dzLg2UwFIcTC40Sp/gXXw+zKUXaXnqF0voTi8042EJW5JSlydLVMyRULefopmKBp58h8vdf07vWjSK2Q3oDgw4fUMJ3+lt4ZeDZYAJY+L0/UdXHQw8fU3mpsCo/byBSsAIGAEjYASMBIyAETACRsAIGAkYASNgBIyAETASMAJGdfsFrrNKtJF/KXQAAAAASUVORK5CYII=";
 const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const textRun=(s,format="")=>'<w:r>'+(format?'<w:rPr>'+format+'</w:rPr>':"")+'<w:t xml:space="preserve">'+esc(s)+'</w:t></w:r>';
+function runProperties(style){
+ if(!style||typeof style!=="object")return "";
+ let result="";
+ if(Number(style.fontSize)>=8&&Number(style.fontSize)<=144)
+  result+='<w:sz w:val="'+Math.round(Number(style.fontSize)*1.5)+'"/>';
+ if(/^#[a-f0-9]{6}$/i.test(style.color||""))
+  result+='<w:color w:val="'+style.color.slice(1).toUpperCase()+'"/>';
+ if(typeof style.fontFamily==="string"&&/^[\w -]{2,42}$/.test(style.fontFamily))
+  result+='<w:rFonts w:ascii="'+esc(style.fontFamily)+'" w:hAnsi="'+esc(style.fontFamily)+'"/>';
+ return result;
+}
+function styledParagraph(text,paragraphStyle,format={}){
+ const aligned=["left","center","right","justify"].includes(format.textAlign)?
+  '<w:jc w:val="'+(format.textAlign==="justify"?"both":format.textAlign)+'"/>':"";
+ return '<w:p><w:pPr><w:pStyle w:val="'+esc(paragraphStyle)+'"/>'+aligned+'</w:pPr>'+
+  textRun(text,runProperties(format))+'</w:p>';
+}
 function paragraph(s,style="Normal"){
  return '<w:p><w:pPr><w:pStyle w:val="'+esc(style)+'"/></w:pPr>'+textRun(s)+'</w:p>';
 }
@@ -51,6 +68,7 @@ function docSections(project){
  return result;
 }
 function coverMetaTable(cover){
+ const keys={"Người thực hiện":"author","Nhóm / Studio":"team","Thành viên dự án":"members","Phiên bản":"version","Ngày":"date","Liên hệ":"contact"};
  const rows=[["Người thực hiện",cover.author],["Nhóm / Studio",cover.team],
   ["Thành viên dự án",cover.members],["Phiên bản",cover.version||"1.0"],
   ["Ngày",cover.date],["Liên hệ",cover.contact]];
@@ -70,16 +88,17 @@ function coverMetaTable(cover){
    '<w:t>'+esc(caption)+'</w:t></w:r></w:p></w:tc>'+
    '<w:tc><w:tcPr><w:tcW w:w="6700" w:type="dxa"/></w:tcPr><w:p>'+
    '<w:pPr><w:pStyle w:val="CoverMeta"/></w:pPr>'+
-   '<w:r><w:t xml:space="preserve">'+txt+'</w:t></w:r></w:p></w:tc></w:tr>';
+   '<w:r>'+(runProperties(cover.styles?.[keys[caption]])?'<w:rPr>'+runProperties(cover.styles?.[keys[caption]])+'</w:rPr>':"")+
+   '<w:t xml:space="preserve">'+txt+'</w:t></w:r></w:p></w:tc></w:tr>';
  }
  return table+'</w:tbl>';
 }
 function coverParagraphs(project,logoBytes){
  const g=project.gdd||{},c=g.cover&&typeof g.cover==="object"?g.cover:{};
- return paragraph(c.credit||"Trình soạn GDD bởi IdeaForge","CoverCredit")+
+ return styledParagraph(c.credit||"Trình soạn GDD bởi IdeaForge","CoverCredit",c.styles?.credit)+
   imageParagraph(logoBytes)+
-  paragraph(c.documentLabel||"GAME DESIGN DOCUMENT","CoverType")+
-  paragraph(g.title||project.title||"Untitled Game","Title")+
+  styledParagraph(c.documentLabel||"GAME DESIGN DOCUMENT","CoverType",c.styles?.documentLabel)+
+  styledParagraph(g.title||project.title||"Untitled Game","Title",c.styles?.title)+
   coverMetaTable(c);
 }
 export function documentXML(project){
@@ -95,19 +114,19 @@ export function documentXML(project){
   '</w:sectPr></w:body></w:document>';
 }
 export function headerXML(project){
- const title=String(project.gdd?.title||project.title||"Untitled Game");
+ const title=String(project.gdd?.pageDecor?.header||"GAME DESIGN DOCUMENT - "+String(project.gdd?.title||project.title||"Untitled Game"));
  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
  '<w:hdr '+NS+'><w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="4" w:color="D8D1CA"/></w:pBdr></w:pPr>'+
- textRun("GAME DESIGN DOCUMENT - "+title,'<w:b/><w:sz w:val="16"/><w:color w:val="393338"/>')+
+ textRun(title,'<w:b/><w:sz w:val="16"/><w:color w:val="393338"/>')+
  '</w:p></w:hdr>';
 }
-export function footerXML(){
+export function footerXML(project={}){
  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
   '<w:ftr '+NS+'><w:p><w:pPr><w:jc w:val="left"/>'+
   '<w:tabs><w:tab w:val="right" w:pos="9500"/></w:tabs>'+
   '<w:pBdr><w:top w:val="single" w:sz="4" w:color="D8D1CA"/></w:pBdr>'+
   '</w:pPr>'+
-  textRun("IdeaForge - ideaforge.fgassets.id.vn",'<w:sz w:val="16"/><w:color w:val="6B6460"/>')+
+  textRun(String(project.gdd?.pageDecor?.footer||"IdeaForge - ideaforge.fgassets.id.vn"),'<w:sz w:val="16"/><w:color w:val="6B6460"/>')+
   '<w:r><w:tab/></w:r>'+
   '<w:fldSimple w:instr="PAGE"><w:r><w:rPr><w:b/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
 }
@@ -195,6 +214,6 @@ export function createDocx(project){
   ["word/document.xml",documentXML(project)],
   ["word/_rels/document.xml.rels",docRels],
   ["word/styles.xml",styles],["word/header1.xml",headerXML(project)],
-  ["word/footer1.xml",footerXML()],["word/media/cover.png",logo(project)]
+  ["word/footer1.xml",footerXML(project)],["word/media/cover.png",logo(project)]
  ]);
 }
