@@ -9,7 +9,41 @@ export function normalizeCover(raw){
  const clean=(k,n)=>String(x[k]||"").slice(0,n);
  const logo=clean("logoData",520000);
  return {author:clean("author",130),team:clean("team",130),members:clean("members",550),version:clean("version",40)||"1.0",date:clean("date",40),contact:clean("contact",160),credit:clean("credit",140)||EMPTY_COVER.credit,documentLabel:clean("documentLabel",110)||EMPTY_COVER.documentLabel,
+  rich:normalizeRichEntries(x.rich),styles:normalizeEditorStyles(x.styles),
   logoData:/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logo)?logo:""};
+}
+const RICH_FIELDS=["title","credit","documentLabel","author","team","members","version","date","contact"];
+function normalizeRichEntries(raw){
+ const out={},src=raw&&typeof raw==="object"?raw:{};
+ for(const key of RICH_FIELDS)if(typeof src[key]==="string")out[key]=src[key].slice(0,6000);
+ return out;
+}
+function normalizeEditorStyles(raw){
+ const out={},src=raw&&typeof raw==="object"?raw:{};
+ for(const key of RICH_FIELDS){
+  const v=src[key];if(!v||typeof v!=="object")continue;
+  const x={};
+  if(Number(v.fontSize)>=8&&Number(v.fontSize)<=144)x.fontSize=Number(v.fontSize);
+  if(["left","right","center","justify"].includes(v.textAlign))x.textAlign=v.textAlign;
+  if(/^#[0-9a-fA-F]{6}$/.test(v.color||""))x.color=v.color;
+  if(typeof v.fontFamily==="string"&&/^[\\w -]{2,42}$/.test(v.fontFamily))x.fontFamily=v.fontFamily;
+  if(Object.keys(x).length)out[key]=x;
+ }
+ return out;
+}
+function populateRich(el,markup,plain){
+ if(!markup)return;
+ const html=sanitizeRichHTML(markup,el.ownerDocument);
+ const check=el.ownerDocument.createElement("div");check.innerHTML=html;
+ const canonical=x=>String(x||"").replace(/\\s+/g," ").trim();
+ if(html&&canonical(check.textContent)===canonical(plain))el.innerHTML=html;
+}
+function applyTextStyle(el,style){
+ if(!style||typeof style!=="object")return;
+ if(Number(style.fontSize)>=8&&Number(style.fontSize)<=144)el.style.fontSize=Number(style.fontSize)+"px";
+ if(["left","right","center","justify"].includes(style.textAlign))el.style.textAlign=style.textAlign;
+ if(/^#[0-9a-f]{6}$/i.test(style.color||""))el.style.color=style.color;
+ if(typeof style.fontFamily==="string"&&/^[\\w -]{2,42}$/.test(style.fontFamily))el.style.fontFamily=style.fontFamily;
 }
 export function coverRows(cover){
  const c=normalizeCover(cover);
@@ -33,15 +67,24 @@ function element(doc,tag,cls,text){
  if(text!=null)n.textContent=String(text);
  return n;
 }
-function makePage(host,title,number){
+function makePage(host,title,number,decor={}){
  const doc=host.ownerDocument;
  const page=element(doc,"section","gdd-sheet gdd-content-sheet");
  page.dataset.page=String(number);
- const header=element(doc,"header","gdd-sheet-header","GAME DESIGN DOCUMENT - "+title);
+ const headerText=String(decor.header||"GAME DESIGN DOCUMENT - "+title);
+ const header=element(doc,"header","gdd-sheet-header",headerText);
+ header.dataset.gddHeader="true";
+ populateRich(header,decor.rich?.header,headerText);
+ applyTextStyle(header,decor.styles?.header);
  const content=element(doc,"div","gdd-sheet-body");
  const footer=element(doc,"footer","gdd-sheet-footer");
- const brand=element(doc,"span","gdd-footer-brand","IdeaForge - ideaforge.fgassets.id.vn");
- const pageNo=element(doc,"span","gdd-page-number",String(number).padStart(2,"0"));
+ const footerText=String(decor.footer||"IdeaForge - ideaforge.fgassets.id.vn");
+ const brand=element(doc,"span","gdd-footer-brand",footerText);
+ brand.dataset.gddFooter="true";
+ populateRich(brand,decor.rich?.footer,footerText);
+ applyTextStyle(brand,decor.styles?.footer);
+ const pageNo=element(doc,"span","gdd-page-number",String(decor.pageNumbers?.[number]||String(number).padStart(2,"0")));
+ pageNo.dataset.gddPageNumber=String(number);
  footer.append(brand,pageNo);
  page.append(header,content,footer);
  host.appendChild(page);
@@ -60,10 +103,14 @@ export function buildCover(host,project){
  logo.src=cover.logoData||DEFAULT_GAMEPAD_URI;
  logo.alt="Logo game — tay cầm console";
  const credit=element(doc,"div","gdd-cover-credit",cover.credit);
+ populateRich(credit,cover.rich?.credit,cover.credit);applyTextStyle(credit,cover.styles?.credit);
  credit.dataset.gddCover="credit";
  const label=element(doc,"h2","gdd-cover-type",cover.documentLabel);
+ populateRich(label,cover.rich?.documentLabel,cover.documentLabel);applyTextStyle(label,cover.styles?.documentLabel);
  label.dataset.gddCover="documentLabel";
- const title=element(doc,"h1","gdd-cover-title",project.gdd?.title||project.title||"Untitled Game");
+ const name=project.gdd?.title||project.title||"Untitled Game";
+ const title=element(doc,"h1","gdd-cover-title",name);
+ populateRich(title,cover.rich?.title,name);applyTextStyle(title,cover.styles?.title);
  title.dataset.gddTitle="true";
  const details=element(doc,"dl","gdd-cover-details");
  for(const [caption,value] of coverRows(cover)){
@@ -71,6 +118,8 @@ export function buildCover(host,project){
   const label=element(doc,"dt","",caption);
   const field=element(doc,"dd","",value);
   field.dataset.gddCover=keys[caption];
+  populateRich(field,cover.rich?.[keys[caption]],value);
+  applyTextStyle(field,cover.styles?.[keys[caption]]);
   details.append(label,field);
  }
  page.append(credit,logo,label,title,details);
@@ -214,7 +263,7 @@ export function renderGddPages(project,host){
  buildCover(host,project);
  let pageNumber=0;
  const all=Array.isArray(project.gdd.sections)?project.gdd.sections:[];
- const make=()=>makePage(host,title,++pageNumber);
+ const make=()=>makePage(host,title,++pageNumber,project.gdd.pageDecor||{});
  for(let i=0;i<all.length;i++){
   const section=all[i];
   let page=make();
