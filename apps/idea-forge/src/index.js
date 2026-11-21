@@ -67,6 +67,7 @@ async function gemini(type,data,env){
    if(controller.signal.aborted)throw Object.assign(Error("Quá thời gian yêu cầu AI."),{status:504});
    if(attempt>0)await wait(attempt===1?1100+Math.floor(Math.random()*400):3100+Math.floor(Math.random()*700));
    const candidate=useBackup?backup:model;
+   const startedAt=Date.now();
    let res;
    try{
     res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+candidate+":generateContent",{
@@ -89,7 +90,7 @@ async function gemini(type,data,env){
     throw Object.assign(Error("Không thể kết nối dịch vụ Gemini. Hãy thử lại sau."),{status:502});
    }
    const body=await res.json().catch(()=>null);
-   aiLog("response",{id:diagnosticId,type,attempt:attempt+1,model:candidate,status:res.status,finishReason:String(body?.candidates?.[0]?.finishReason||"").slice(0,32)});
+   aiLog("response",{id:diagnosticId,type,attempt:attempt+1,model:candidate,status:res.status,elapsedMs:Date.now()-startedAt,finishReason:String(body?.candidates?.[0]?.finishReason||"").slice(0,32)});
    if(res.ok){result=body;success=true;break;}
    if([503,429].includes(res.status)){
     if(backup&&backup!==model)useBackup=true;
