@@ -375,6 +375,8 @@ function refreshGddPreview(bookmark=null){
  }
  target.hidden=false;
  const result=renderGddPages(p,target);
+ const logoSize=$("gddLogoSize");
+ if(logoSize){logoSize.value=String(p.gdd.cover.logoWidth||56);$("gddLogoSizeValue").textContent=logoSize.value+" mm";}
  bindGddInlinePages(target,{
   onChapterFocus:(index,editor)=>{
    state.chapterIndex=index;
@@ -817,6 +819,16 @@ function attachEvents(){
   notify("Đã khôi phục logo tay cầm mặc định.");
  });
  $("gddCoverLogoFile").addEventListener("change",e=>loadCoverLogo(e.target.files?.[0]));
+ $("gddLogoSize").addEventListener("input",e=>{
+  const n=Number(e.target.value);
+  $("gddLogoSizeValue").textContent=n+" mm";
+  const logo=$("gddPagesPreview").querySelector(".gdd-cover-logo");
+  if(logo){logo.style.width=n+"mm";logo.style.height="auto";logo.dataset.gddLogoWidth=String(n);}
+ });
+ $("gddLogoSize").addEventListener("change",e=>{
+  const p=currentProject();if(!p)return;
+  p.gdd.cover.logoWidth=Number(e.target.value);p.updatedAt=now();persist();schedulePageLayout();
+ });
  $("gddExportOpen").addEventListener("click",openPendingGddPdf);
  $("gddExportDownload").addEventListener("click",downloadPendingGddPdf);
  $("gddExportClose").addEventListener("click",()=>hideGddPdfOverlay(true));
