@@ -587,7 +587,7 @@ test("hub footer uses a right-aligned version instead of an invented slogan",()=
  const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  assert.doesNotMatch(hub,/ONE ECOSYSTEM\. DISTINCT IDEAS\./);
  assert.match(hub,/<span class="footer-version">FG&amp;UA <strong>V1\.8\.2<\/strong><\/span>/);
- assert.match(idea,/© IdeaForge · V2\.4\.1/);
+ assert.match(idea,/© IdeaForge · V2\.4\.2/);
  const css=readFileSync(new URL("../public/fg-design-system.css",import.meta.url),"utf8");
  assert.match(css,/--fg-hero-display-font:"Be Vietnam Pro"/);
  assert.match(css,/html\[data-site="ideaforge"\] \.hero\.hero-clean h1/);
@@ -857,10 +857,10 @@ test("GDD and ecosystem cache-bust the changed editor modules and styles",()=>{
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  const hub=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
- assert.match(html,/src="\/js\/app\.js\?v=2\.4\.1"/);
- assert.match(html,/href="\/gdd-richtext\.css\?v=2\.4\.1"/);
+ assert.match(html,/src="\/js\/app\.js\?v=2\.4\.2"/);
+ assert.match(html,/href="\/gdd-richtext\.css\?v=2\.4\.2"/);
  assert.match(hub,/href="\/ecosystem\/hub\.css\?v=2\.3\.1"/);
- assert.match(app,/from "\.\/gdd-document\.js\?v=2\.4\.1"/);
+ assert.match(app,/from "\.\/gdd-document\.js\?v=2\.4\.2"/);
 });
 test("PDF progress overlay exists and provides a popup-blocked fallback",()=>{
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
