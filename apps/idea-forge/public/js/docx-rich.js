@@ -1,5 +1,5 @@
 /* Convert IdeaForge's safely formatted chapter HTML into editable Word runs. */
-import {sanitizeRichHTML} from "./gdd-richtext.js";
+import {sanitizeRichHTML} from "./gdd-richtext.js?v=2.4.0";
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 function color(value){
  const v=String(value||"").trim();
