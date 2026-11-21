@@ -88,7 +88,7 @@ function coverMetaTable(cover){
    '<w:t>'+esc(caption)+'</w:t></w:r></w:p></w:tc>'+
    '<w:tc><w:tcPr><w:tcW w:w="6700" w:type="dxa"/></w:tcPr><w:p>'+
    '<w:pPr><w:pStyle w:val="CoverMeta"/></w:pPr>'+
-   '<w:r>'+(runProperties(cover.styles?.[key])?'<w:rPr>'+runProperties(cover.styles?.[keys[caption]])+'</w:rPr>':"")+
+   '<w:r>'+(runProperties(cover.styles?.[key])?'<w:rPr>'+runProperties(cover.styles?.[key])+'</w:rPr>':"")+
    '<w:t xml:space="preserve">'+txt+'</w:t></w:r></w:p></w:tc></w:tr>';
  }
  return table+'</w:tbl>';
