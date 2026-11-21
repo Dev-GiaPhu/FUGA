@@ -1,0 +1,185 @@
+/* Shared coffee widget V2 — Free Games, IdeaForge and FG Assets Hub.
+ * Scoped styles intentionally bind to data-theme on the html root, not site-specific
+ * variable names. Keep QR white for scan reliability in both appearances.
+ */
+:root{
+  --coffee-panel-bg:#fffdfa;
+  --coffee-panel-ink:#252226;
+  --coffee-panel-muted:#716d71;
+  --coffee-panel-border:#e1dad3;
+  --coffee-panel-elevated:#f4f0ec;
+  --coffee-panel-accent:#e45727;
+  --coffee-panel-accent-soft:rgba(228,87,39,.08);
+  --coffee-widget-shadow:0 12px 34px rgba(32,23,17,.15);
+  --coffee-panel-shadow:0 28px 95px rgba(22,18,17,.30);
+  --coffee-ui-scheme:light;
+}
+html[data-theme="dark"]{
+  --coffee-panel-bg:#1d1e22;
+  --coffee-panel-ink:#f2eee9;
+  --coffee-panel-muted:#aaa6a7;
+  --coffee-panel-border:#464249;
+  --coffee-panel-elevated:#2a282e;
+  --coffee-panel-accent:#ff9160;
+  --coffee-panel-accent-soft:rgba(255,145,96,.12);
+  --coffee-widget-shadow:0 13px 36px rgba(0,0,0,.36);
+  --coffee-panel-shadow:0 30px 105px rgba(0,0,0,.65);
+  --coffee-ui-scheme:dark;
+}
+/* A compact, single-position utility dock: always below the top navigation.
+   It never overlaps IdeaForge's bottom-right AI progress or FreeGames' back-top. */
+html body .coffee-float,
+html body .coffee-float.coffee-idea{
+  box-sizing:border-box;
+  position:fixed;
+  z-index:190;
+  top:clamp(118px,19vh,198px);
+  right:max(14px,env(safe-area-inset-right,0px) + 10px);
+  bottom:auto;
+  left:auto;
+  display:inline-flex;
+  align-items:center;
+  justify-content:flex-start;
+  width:48px;
+  min-width:48px;
+  max-width:178px;
+  height:48px;
+  min-height:48px;
+  margin:0;
+  padding:0;
+  gap:0;
+  overflow:hidden;
+  white-space:nowrap;
+  border-radius:10px;
+  border:1px solid var(--coffee-panel-border);
+  color:var(--coffee-panel-ink);
+  background:var(--coffee-panel-bg);
+  box-shadow:var(--coffee-widget-shadow);
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:width .27s cubic-bezier(.22,1,.36,1),
+    background-color .2s,color .2s,border-color .2s,box-shadow .27s;
+}
+html body .coffee-float svg{
+  box-sizing:content-box;
+  display:block;
+  width:20px;
+  height:20px;
+  flex:0 0 20px;
+  margin:0 13px;
+  color:var(--coffee-panel-accent);
+  stroke:currentColor;
+  transition:transform .25s ease;
+}
+html body .coffee-float > span{
+  display:block;
+  flex:0 0 auto;
+  width:0;
+  max-width:0;
+  opacity:0;
+  overflow:hidden;
+  font:800 12px/1.2 Inter,Arial,system-ui,sans-serif;
+  letter-spacing:.005em;
+  color:var(--coffee-panel-ink);
+  text-align:left;
+  white-space:nowrap;
+  transition:opacity .12s ease,max-width .27s ease;
+}
+@media(hover:hover) and (pointer:fine){
+  html body .coffee-float:hover{
+    width:161px;
+    border-color:var(--coffee-panel-accent);
+    box-shadow:var(--coffee-widget-shadow),0 0 0 3px var(--coffee-panel-accent-soft);
+    background:var(--coffee-panel-elevated);
+  }
+  html body .coffee-float:hover svg{transform:rotate(-8deg)}
+  html body .coffee-float:hover > span{width:auto;max-width:112px;opacity:1}
+}
+html body .coffee-float:focus-visible{
+  outline:2px solid var(--coffee-panel-accent);
+  outline-offset:3px;
+  width:161px;
+  border-color:var(--coffee-panel-accent);
+  background:var(--coffee-panel-elevated);
+}
+html body .coffee-float:focus-visible > span{width:auto;max-width:112px;opacity:1}
+html body .coffee-float:active{background:var(--coffee-panel-accent-soft)}
+/* Explicitly theme every popup surface and text element, including the source
+   component's legacy FreeGames variables. */
+html body .coffee-dialog{
+  z-index:300;
+  color-scheme:var(--coffee-ui-scheme);
+  color:var(--coffee-panel-ink);
+  background:var(--coffee-panel-bg);
+  border:1px solid var(--coffee-panel-border);
+  border-radius:13px;
+  box-shadow:var(--coffee-panel-shadow);
+}
+html body .coffee-dialog:not([open]){display:none}
+html body .coffee-dialog::backdrop{background:rgba(9,9,12,.72);backdrop-filter:blur(5px)}
+html body .coffee-dialog .coffee-panel{color:var(--coffee-panel-ink);background:var(--coffee-panel-bg)}
+html body .coffee-dialog h2,
+html body .coffee-dialog .coffee-bank-row dd{color:var(--coffee-panel-ink)}
+html body .coffee-dialog p,
+html body .coffee-dialog .coffee-bank-row dt,
+html body .coffee-dialog .coffee-footnote{color:var(--coffee-panel-muted)}
+html body .coffee-dialog .coffee-eyebrow{color:var(--coffee-panel-accent)}
+html body .coffee-dialog .coffee-close{
+  color:var(--coffee-panel-ink);
+  background:var(--coffee-panel-elevated);
+  border:1px solid var(--coffee-panel-border);
+}
+html body .coffee-dialog .coffee-close:hover,
+html body .coffee-dialog .coffee-close:focus-visible{
+  border-color:var(--coffee-panel-accent);
+  color:var(--coffee-panel-accent);
+}
+html body .coffee-dialog .coffee-loading,
+html body .coffee-dialog .coffee-empty{
+  background:var(--coffee-panel-elevated);
+  border-color:var(--coffee-panel-border);
+  color:var(--coffee-panel-muted);
+}
+html body .coffee-dialog .coffee-qr{
+  background:#fff;
+  border:1px solid #ddd8d2;
+  padding:12px;
+  object-fit:contain;
+  image-rendering:auto;
+}
+html body .coffee-dialog .coffee-bank-row{border-bottom:1px solid var(--coffee-panel-border)}
+html body .coffee-dialog .coffee-bank-copy{
+  border:1px solid var(--coffee-panel-accent);
+  background:var(--coffee-panel-accent-soft);
+  color:var(--coffee-panel-accent);
+  border-radius:8px;
+}
+html body .coffee-dialog .coffee-bank-copy:hover{
+  background:var(--coffee-panel-elevated);
+}
+html body .coffee-dialog .coffee-footnote{border-top:1px solid var(--coffee-panel-border)}
+@media(max-width:760px){
+  html body .coffee-float,
+  html body .coffee-float.coffee-idea{
+    top:max(113px,env(safe-area-inset-top,0px) + 95px);
+    right:max(11px,env(safe-area-inset-right,0px) + 9px);
+    left:auto;
+    bottom:auto;
+    width:44px;
+    min-width:44px;
+    height:44px;
+    min-height:44px;
+    border-radius:9px;
+  }
+  html body .coffee-float svg{margin:0 11px}
+}
+@media(hover:none),(pointer:coarse){
+  html body .coffee-float:hover,
+  html body .coffee-float.coffee-idea:hover{width:44px}
+  html body .coffee-float:hover > span{width:0;max-width:0;opacity:0}
+}
+@media(prefers-reduced-motion:reduce){
+  html body .coffee-float,
+  html body .coffee-float svg,
+  html body .coffee-float > span{transition:none!important}
+}

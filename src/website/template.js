@@ -423,7 +423,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 
 <!-- Support panel: public details come only from /donate/config.json after upload. -->
 <button id="coffee-open" class="coffee-float" type="button"
-  aria-haspopup="dialog" aria-controls="coffee-dialog" title="Ủng hộ FreeGames">
+  aria-haspopup="dialog" aria-controls="coffee-dialog" aria-label="Mời cà phê" title="Mời cà phê">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M4 8h12v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/>
