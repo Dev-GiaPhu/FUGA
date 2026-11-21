@@ -484,7 +484,7 @@ test("hub footer uses a right-aligned version instead of an invented slogan",()=
  const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  assert.doesNotMatch(hub,/ONE ECOSYSTEM\. DISTINCT IDEAS\./);
  assert.match(hub,/<span class="footer-version">FG&amp;UA <strong>V1\.8\.2<\/strong><\/span>/);
- assert.match(idea,/© IdeaForge · V2\.1\.1/);
+ assert.match(idea,/© IdeaForge · V2\.2\.0/);
  const css=readFileSync(new URL("../public/fg-design-system.css",import.meta.url),"utf8");
  assert.match(css,/--fg-hero-display-font:"Be Vietnam Pro"/);
  assert.match(css,/html\[data-site="ideaforge"\] \.hero\.hero-clean h1/);
@@ -612,7 +612,7 @@ test("DOCX has cover, editable logo, running header/footer and page field",async
  assert.match(all,/word\/footer1\.xml/);
  assert.match(all,/word\/media\/cover\.png/);
  assert.match(all,/GAME DESIGN DOCUMENT - Demo/);
- assert.doesNotMatch(all,/Idea Forge - ideaforge\.fgassets\.id\.vn/);
+ assert.match(all,/IdeaForge - ideaforge\.fgassets\.id\.vn/);
  assert.match(all,/w:titlePg/);
  assert.match(all,/w:pgNumType w:start="0"/);
  assert.match(all,/w:fldSimple w:instr="PAGE"/);
@@ -682,13 +682,13 @@ test("three published IdeaForge banners load and crossfade automatically without
  assert.doesNotMatch(js,/indexedDB|ideaBannerPanel|ideaBannerManage/);
 });
 
-test("GDD editing view includes a real cover and all A4 pages BEFORE chapter input",()=>{
+test("GDD editing view exposes the editor above its live A4 preview",()=>{
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  const body=html.slice(html.indexOf('id="studioView"'));
  const css=readFileSync(new URL("../public/gdd-v21.css",import.meta.url),"utf8");
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
  assert.ok(body.indexOf('id="gddCoverSettings"')<body.indexOf('id="gddPagesPreview"'));
- assert.ok(body.indexOf('id="gddPagesPreview"')<body.indexOf('id="gddEditorPanel"'));
+ assert.ok(body.indexOf('id="gddEditorPanel"')<body.indexOf('id="gddPagesPreview"'));
  assert.match(body,/data-gdd-cover="members"/);
  assert.match(body,/id="gddCoverLogoFile"/);
  assert.match(body,/id="gddChooseLogo"/);
@@ -735,7 +735,7 @@ test("cover: centered console logo, GAME DESIGN DOCUMENT then game name, project
  const css=readFileSync(new URL("../public/gdd-v21.css",import.meta.url),"utf8");
  assert.match(src,/const label=element\(doc,"h2","gdd-cover-type","GAME DESIGN DOCUMENT"\)/);
  assert.match(src,/const title=element\(doc,"h1","gdd-cover-title"/);
- assert.match(src,/page\.append\(logo,label,title,details\)/);
+ assert.match(src,/page\.append\(credit,logo,label,title,details\)/);
  assert.match(src,/gamepad|Game controller|tay cầm console/i);
  assert.match(src,/Thành viên dự án/);
  assert.match(css,/align-items:center;text-align:center/);
@@ -750,10 +750,50 @@ test("cover: centered console logo, GAME DESIGN DOCUMENT then game name, project
  assert.match(page,/GAME DESIGN DOCUMENT - /);
  assert.match(page,/gdd-sheet-footer/);
  assert.match(page,/gdd-page-number/);
- assert.doesNotMatch(page,/Idea Forge - ideaforge/);
+ assert.match(page,/IdeaForge - ideaforge\.fgassets\.id\.vn/);
  const word=readFileSync(new URL("../public/js/docx.js",import.meta.url),"utf8");
  assert.match(word,/w:titlePg/);
  assert.match(word,/Thành viên dự án/);
  assert.match(word,/w:jc w:val="center"/);
- assert.doesNotMatch(word,/Idea Forge - ideaforge\.fgassets/);
+ assert.match(word,/IdeaForge - ideaforge\.fgassets/);
+});
+
+
+test("GDD V2.2 has accessible rich text controls and matching Word/PDF typography",()=>{
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const page=readFileSync(new URL("../public/js/gdd-document.js",import.meta.url),"utf8");
+ const word=readFileSync(new URL("../public/js/docx-rich.js",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ const toolbar=readFileSync(new URL("../public/js/gdd-richtext.js",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/gdd-richtext.css",import.meta.url),"utf8");
+ assert.doesNotMatch(html,/DESIGNED FOR GAME MAKERS · V1\.7\.0/);
+ assert.match(html,/id="gddFormatToolbar"/);
+ for(const cmd of ["bold","italic","underline","strikeThrough","justifyLeft","justifyCenter","justifyRight","justifyFull","insertUnorderedList","insertOrderedList","removeFormat","undo","redo"])
+  assert.match(html,new RegExp('data-command="'+cmd+'"'));
+ for(const field of ["font","size","color","highlight"])assert.match(html,new RegExp('data-rich="'+field+'"'));
+ assert.match(html,/aria-controls="gddEditorPanel"/);
+ assert.match(app,/chapter\.html=sanitizeRichHTML/);
+ assert.match(app,/initGddRichToolbar/);
+ assert.match(app,/aria-expanded/);
+ assert.match(page,/Trình soạn GDD bởi IdeaForge/);
+ assert.match(page,/gdd-footer-brand/);
+ assert.match(page,/IdeaForge - ideaforge\.fgassets\.id\.vn/);
+ assert.match(word,/w:jc/);
+ assert.match(word,/w:rPr/);
+ assert.match(css,/gdd-rich-editor/);
+ assert.match(toolbar,/sanitizeRichHTML/);
+});
+test("PDF exporter ships both required scripts with every Worker deploy",()=>{
+ const workflow=readFileSync(new URL("../../../.github/workflows/deploy-ecosystem.yml",import.meta.url),"utf8");
+ const oneOff=readFileSync(new URL("../../../.github/workflows/activate-ideaforge-v211.yml",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ const pdf=readFileSync(new URL("../public/js/gdd-pdf.js",import.meta.url),"utf8");
+ assert.match(workflow,/Bundle PDF libraries into deployed static assets/);
+ assert.match(workflow,/run: npm run vendor/);
+ assert.match(oneOff,/run: npm run vendor/);
+ assert.match(oneOff,/PDF_LIBRARY_OK/);
+ assert.match(pdf,/ensureGddPdfLibraries/);
+ assert.match(app,/await ensureGddPdfLibraries\(\)/);
+ assert.match(pdf,/html2canvas\.min\.js/);
+ assert.match(pdf,/jspdf\.umd\.min\.js/);
 });
