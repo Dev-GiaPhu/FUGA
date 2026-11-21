@@ -24,6 +24,7 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
+      # Applies to the current live V2.2 release; also validates PDF vendor URLs.
       - name: Verify IdeaForge and the published PNG files
         run: npm run check
       - name: Bundle PDF libraries into deployed static assets
@@ -37,7 +38,7 @@ jobs:
           const host="https://creator-idea.robloxphu113.workers.dev";
           const page=await fetch(host+"/?verify=v220");
           const html=await page.text();
-          if(page.status!==200||!html.includes("© IdeaForge · V2.2.0")||!html.includes("ideaBannerLayer")||html.includes("ideaBannerManage")){
+          if(page.status!==200||!html.includes("© IdeaForge · V2.2.0")||!html.includes("gddFormatToolbar")||!html.includes("ideaBannerLayer")||html.includes("ideaBannerManage")||html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
             throw Error("The deployed Worker did not return the expected banner-only V2.2.0 app.");
           }
           for(const file of ["idea-01.png","idea-02.png","idea-03.png"]){
@@ -105,7 +106,7 @@ jobs:
             try{
               const r=await fetch(url,{headers:{"Cache-Control":"no-cache"}});
               const html=await r.text();
-              if(r.ok&&html.includes("© IdeaForge · V2.2.0")&&html.includes("ideaBannerLayer")&&!html.includes("ideaBannerManage")){
+              if(r.ok&&html.includes("© IdeaForge · V2.2.0")&&html.includes("gddFormatToolbar")&&html.includes("ideaBannerLayer")&&!html.includes("ideaBannerManage")&&!html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
                 const api=await fetch("https://ideaforge.fgassets.id.vn/api/status",{headers:{"Cache-Control":"no-cache"}});
                 const status=await api.json();
                 if(!api.ok||!status.ok||status.aiConfigured!==true){
