@@ -11,14 +11,15 @@ function color(value){
 function inline(node,flags={}){
  if(node.nodeType===3){
   if(!node.nodeValue)return "";
+  // The w:rPr child order is prescribed by OOXML; Word can reject bad order.
   const pr=[];
+  if(flags.font)pr.push('<w:rFonts w:ascii="'+esc(flags.font)+'" w:hAnsi="'+esc(flags.font)+'"/>');
   if(flags.bold)pr.push("<w:b/>");
   if(flags.italic)pr.push("<w:i/>");
-  if(flags.underline)pr.push('<w:u w:val="single"/>');
   if(flags.strike)pr.push("<w:strike/>");
-  if(flags.font)pr.push('<w:rFonts w:ascii="'+esc(flags.font)+'" w:hAnsi="'+esc(flags.font)+'"/>');
-  if(flags.size)pr.push('<w:sz w:val="'+flags.size+'"/>');
   if(flags.color)pr.push('<w:color w:val="'+flags.color+'"/>');
+  if(flags.size)pr.push('<w:sz w:val="'+flags.size+'"/>');
+  if(flags.underline)pr.push('<w:u w:val="single"/>');
   if(flags.background)pr.push('<w:shd w:val="clear" w:color="auto" w:fill="'+flags.background+'"/>');
   return '<w:r>'+(pr.length?"<w:rPr>"+pr.join("")+"</w:rPr>":"")+'<w:t xml:space="preserve">'+esc(node.nodeValue)+'</w:t></w:r>';
  }
