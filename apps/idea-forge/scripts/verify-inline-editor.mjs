@@ -37,6 +37,8 @@ try{
  await page.waitForTimeout(900);
  const firstHTML=await root.locator('.gdd-page-editor[data-chapter-index="0"]').first().innerHTML();
  assert(/<(?:strong|b)\b|font-weight:\s*(?:bold|700)/i.test(firstHTML),"Bold did not modify selected text on the A4 page");
+ const secondContent="CHƯƠNG HAI CŨNG CHỈNH SỬA TRỰC TIẾP TRÊN TRANG A4.";
+ await root.locator('.gdd-page-editor[data-chapter-index="1"]').first().fill(secondContent);
  await root.locator(".gdd-cover-title").click();
  await page.waitForTimeout(1200);
  const textSaved=await root.locator('.gdd-page-editor[data-chapter-index="0"]').first().innerText();
@@ -49,6 +51,7 @@ try{
  assert((await root.locator(".gdd-cover-title").innerText()).includes("KIỂM THỬ GDD TRỰC TIẾP"),"Edited cover title was not persisted");
  assert((await root.locator('[data-gdd-cover="author"]').innerText()).includes("Người kiểm thử"),"Edited cover metadata was not persisted");
  assert((await root.locator('.gdd-page-editor[data-chapter-index="0"]').first().innerText()).includes(richText),"Edited chapter text was not persisted");
+ assert((await root.locator('.gdd-page-editor[data-chapter-index="1"]').first().innerText()).includes(secondContent),"Second chapter was not editable or persisted");
  assert(await root.locator(".gdd-sheet").first().getAttribute("data-page")==="cover","Document order changed on reload");
  await page.screenshot({path:join(proof,"gdd-inline-editor.png"),fullPage:false});
  const [download]=await Promise.all([
@@ -62,9 +65,13 @@ try{
  const bytes=await readFile(path);
  assert(bytes.subarray(0,4).toString()==="%PDF","Export is not a valid PDF file");
  assert(bytes.length>15000,"PDF export unexpectedly empty");
+ await page.waitForFunction(()=>document.querySelector(".gdd-page-editor")?.contentEditable==="true",{timeout:15000});
+ const lastPage=root.locator(".gdd-page-editor").last();
+ await lastPage.fill("VẪN CHỈNH SỬA ĐƯỢC SAU KHI XUẤT PDF.");
+ assert((await lastPage.innerText()).includes("VẪN CHỈNH SỬA ĐƯỢC"),"PDF export left paper pages read-only");
  console.log("GDD_REAL_BROWSER_OK",JSON.stringify({
   coverFirst:true,editablePages:true,persistedTitle:true,persistedChapter:true,
-  formattedText:true,pdfBytes:bytes.length,initialPages,jsErrors:errors
+  formattedText:true,secondChapterEditable:true,editableAfterPDF:true,pdfBytes:bytes.length,initialPages,jsErrors:errors
  }));
  assert(errors.length===0,"Uncaught browser error: "+errors.join("; "));
 }catch(error){
