@@ -47,9 +47,9 @@ function docSections(project){
 function coverParagraphs(project){
  const g=project.gdd||{},c=g.cover&&typeof g.cover==="object"?g.cover:{};
  let body="";
- body+=paragraph("Trình soạn GDD bởi IdeaForge","CoverCredit");
+ body+=paragraph(c.credit||"Trình soạn GDD bởi IdeaForge","CoverCredit");
  body+=imageParagraph();
- body+=paragraph("GAME DESIGN DOCUMENT","CoverType");
+ body+=paragraph(c.documentLabel||"GAME DESIGN DOCUMENT","CoverType");
  body+=paragraph(g.title||project.title||"Untitled Game","Title");
  for(const [name,value] of [
   ["Người thực hiện",c.author],["Nhóm / Studio",c.team],["Thành viên dự án",c.members],
