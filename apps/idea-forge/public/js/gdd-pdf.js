@@ -41,11 +41,22 @@ export async function createGddPDF(pagesRoot,{
  const pages=[...pagesRoot.querySelectorAll(".gdd-sheet")];
  if(!pages.length)throw Error("GDD chưa có trang để xuất.");
  try{await pagesRoot.ownerDocument.fonts?.ready}catch{}
+ // Wait until images actually decode before capturing the A4 sheets.
+ for(const image of pagesRoot.querySelectorAll("img")){
+  try{await image.decode?.()}catch{}
+ }
  const doc=new PDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
  for(let i=0;i<pages.length;i++){
   const page=pages[i];
   const zoom=page.style.zoom;
-  // Prevent mobile preview zoom from reducing the PDF quality.
+  const logo=page.querySelector?.(".gdd-cover-logo");
+  const logoStyle=logo?.getAttribute?.("style");
+  if(logo?.naturalWidth&&logo?.naturalHeight){
+   const ratio=logo.naturalWidth/logo.naturalHeight;
+   logo.style.width=Math.min(56,48*ratio)+"mm";
+   logo.style.height=Math.min(48,56/ratio)+"mm";
+   logo.style.objectFit="contain";
+  }
   page.style.zoom="1";
   try{
    onProgress({page:i+1,total:pages.length});
@@ -56,7 +67,13 @@ export async function createGddPDF(pagesRoot,{
    if(i)doc.addPage("a4","portrait");
    doc.addImage(canvas.toDataURL("image/jpeg",.92),"JPEG",0,0,210,297,undefined,"FAST");
    canvas.width=0;canvas.height=0;
-  }finally{page.style.zoom=zoom}
+  }finally{
+   page.style.zoom=zoom;
+   if(logo){
+    if(logoStyle===null)logo.removeAttribute("style");
+    else if(logoStyle!==undefined)logo.setAttribute("style",logoStyle);
+   }
+  }
  }
  return new Blob([doc.output("arraybuffer")],{type:"application/pdf"});
 }
