@@ -1,4 +1,5 @@
 import {GROUPS,diversePick,validSelection,getKeywords} from "./keywords.js";
+import {manualKeywordsFromValues,validProjectKeywords,keywordValues,sameKeywordValues} from "./manual-keywords.js?v=2.4.1";
 import {generateOfflineConcept,generateOfflineGdd} from "./offline-engine.js";
 import {createDocx} from "./docx.js?v=2.4.0";
 import {createGddPDF,ensureGddPdfLibraries} from "./gdd-pdf.js?v=2.4.0";
@@ -12,7 +13,7 @@ const $=id=>document.getElementById(id);
 const escapeHTML=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const STORE="fg-idea-forge-projects-v1";
 const CHAPTERS=[["overview","Tổng quan","Ý tưởng tổng quát, tầm nhìn, đối tượng người chơi."],["gameplay","Gameplay cốt lõi","Core loop, thao tác và cảm giác chơi."],["mechanics","Cơ chế gameplay","Quy tắc, điều khiển, các hệ thống tương tác."],["progression","Tiến trình","Khó dần, nâng cấp và phần thưởng."],["world","Thế giới & cốt truyện","Bối cảnh, sự kiện, nhân vật."],["levels","Thiết kế màn chơi","Cấu trúc và nhịp trải nghiệm."],["art","Hình ảnh & giao diện","Art direction, camera, UI, UX."],["audio","Âm thanh","Nhạc nền, SFX và phản hồi."],["technical","Kỹ thuật","Nền tảng, engine và hệ thống."],["production","Kế hoạch sản xuất","MVP, milestone, phạm vi và rủi ro."],["testing","Kiểm thử","Test, tiêu chí chấp nhận và playtest."]];
-const state={selection:[0,1,2],locks:[false,false,false],recentPicks:[[],[],[]],lastAiError:"",spinCount:0,spinning:false,concept:null,ideaProjectId:null,projectId:null,chapterIndex:0,projects:[],toastTimer:null,saveTimer:null,modalAction:null,modalResolver:null,operationTimer:null,operationStart:0,operationHidden:false,aiReady:false,working:false,ideaRevision:0,activeIdeaController:null,gddJob:null,activeSheetEditor:null,dirtyChapters:new Set(),paginateTimer:null,gddPdfUrl:null,gddPdfBlob:null,gddPdfFilename:""};
+const state={selection:[0,1,2],keywordMode:"spin",manualKeywords:["","",""],studioKeywordsProjectId:null,locks:[false,false,false],recentPicks:[[],[],[]],lastAiError:"",spinCount:0,spinning:false,concept:null,ideaProjectId:null,projectId:null,chapterIndex:0,projects:[],toastTimer:null,saveTimer:null,modalAction:null,modalResolver:null,operationTimer:null,operationStart:0,operationHidden:false,aiReady:false,working:false,ideaRevision:0,activeIdeaController:null,gddJob:null,activeSheetEditor:null,dirtyChapters:new Set(),paginateTimer:null,gddPdfUrl:null,gddPdfBlob:null,gddPdfFilename:""};
 function uid(){return typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"fg-"+Date.now()+"-"+Math.floor(Math.random()*100000);}
 function read(){try{const data=JSON.parse(localStorage.getItem(STORE)||"[]");return Array.isArray(data)?data.filter(v=>v&&typeof v==="object"&&typeof v.id==="string").slice(0,200):[];}catch{return []}}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(state.projects));$("saveStatus").textContent="ĐÃ LƯU";return true;}catch{notify("Bộ nhớ trình duyệt đã đầy. Hãy xuất bản sao lưu ngay.","error");$("saveStatus").textContent="LỖI LƯU";return false;}}
@@ -78,7 +79,67 @@ function syncReels(){
  for(let i=0;i<3;i++)resetRotor(i,GROUPS[i].items,state.selection[i]);
  if($("keywordCount"))$("keywordCount").textContent=GROUPS.reduce((sum,g)=>sum+g.items.length,0)+" TỪ KHÓA EN / VI";
 }
-function translate(){const keywords=getKeywords(state.selection);$("translations").innerHTML=keywords.map((v,i)=>'<div class="translation-card"><small>'+String(i+1).padStart(2,"0")+' / '+escapeHTML(v.label)+'</small><strong>'+escapeHTML(v.en)+'</strong><span>'+escapeHTML(v.vi)+'</span></div>').join("");$("translationPanel").hidden=false;}
+function getManualFieldValues(){
+ return [...document.querySelectorAll("[data-manual-keyword]")]
+  .sort((a,b)=>Number(a.dataset.manualKeyword)-Number(b.dataset.manualKeyword))
+  .map(field=>field.value);
+}
+function getActiveKeywords(){
+ return state.keywordMode==="manual"?
+  manualKeywordsFromValues(getManualFieldValues()):getKeywords(state.selection);
+}
+function renderKeywordMode(){
+ const manual=state.keywordMode==="manual";
+ const shell=document.querySelector(".generator-shell");
+ if(shell)shell.dataset.keywordMode=manual?"manual":"spin";
+ $("manualKeywordsPanel").hidden=!manual;
+ for(const [mode,id] of [["spin","keywordModeSpin"],["manual","keywordModeManual"]]){
+  const button=$(id),selected=state.keywordMode===mode;
+  button.classList.toggle("is-active",selected);
+  button.setAttribute("aria-pressed",String(selected));
+ }
+ for(const field of document.querySelectorAll("[data-manual-keyword]")){
+  const index=Number(field.dataset.manualKeyword);
+  if(document.activeElement!==field)field.value=state.manualKeywords[index]||"";
+ }
+}
+function setKeywordMode(mode){
+ if(state.spinning||!["spin","manual"].includes(mode)||mode===state.keywordMode)return;
+ if(state.activeIdeaController){
+  state.activeIdeaController.cancelledBySpin=true;
+  state.activeIdeaController.abort();
+ }
+ state.keywordMode=mode;
+ invalidateConcept();
+ $("translationPanel").hidden=true;
+ renderKeywordMode();
+}
+function applyManualKeywordValues(){
+ let keywords;
+ try{keywords=manualKeywordsFromValues(getManualFieldValues());}
+ catch(error){
+  notify(error.message,"error");
+  const fields=[...document.querySelectorAll("[data-manual-keyword]")];
+  const missing=fields.find(field=>!field.value.trim());
+  (missing||fields[0])?.focus();return false;
+ }
+ state.manualKeywords=keywords.map(keyword=>keyword.en);
+ renderKeywordMode();
+ translate();
+ notify("Đã áp dụng 3 từ khóa tự nhập. Bạn có thể phân tích và chuyển thành GDD.");
+ return true;
+}
+function translate(){
+ let keywords;
+ try{keywords=getActiveKeywords();}catch{$("translationPanel").hidden=true;return;}
+ const isManual=state.keywordMode==="manual";
+ $("translations").innerHTML=keywords.map((v,i)=>
+  '<div class="translation-card"><small>'+String(i+1).padStart(2,"0")+' / '+escapeHTML(v.label)+'</small><strong>'+
+  escapeHTML(v.en)+'</strong><span>'+escapeHTML(isManual?"TỪ KHÓA DO BẠN NHẬP":v.vi)+'</span></div>'
+ ).join("");
+ $("translationPanel").querySelector(".translation-title>span:last-child").textContent=isManual?"CUSTOM INPUT":"EN → VI";
+ $("translationPanel").hidden=false;
+}
 function invalidateConcept(){state.ideaRevision++;state.concept=null;state.ideaProjectId=null;$("analysisPanel").hidden=true;$("analysisNotice").hidden=true;}
 async function spin(indices=[0,1,2]){
  if(state.spinning)return;
@@ -232,7 +293,7 @@ function analysisCard(index,title,value,wide=false){
  const content=Array.isArray(value)?'<ul>'+value.map(item=>"<li>"+escapeHTML(item)+"</li>").join("")+"</ul>":"<p>"+escapeHTML(value)+"</p>";
  return '<article class="analysis-card'+(wide?" wide":"")+'"><div class="card-index">'+icon(icons[n])+escapeHTML(index)+'</div><h4>'+escapeHTML(title)+'</h4>'+content+"</article>";
 }
-function renderAnalysis(){const c=state.concept;if(!c){$("analysisPanel").hidden=true;return;}const k=getKeywords(state.selection);$("analysisPanel").hidden=false;$("analysisState").textContent=c.source==="offline"?"Bản phác thảo từ bộ quy tắc, chưa phải phân tích AI.":"Ý tưởng được AI phát triển từ ba từ khóa.";let html='<div class="concept-cover"><div class="tag">'+(c.source==="offline"?"RULE-BASED DRAFT / NO AI":"AI GAME CONCEPT / IDEAFORGE")+'</div><h3>'+escapeHTML(c.title||"Untitled Concept")+'</h3><p>'+escapeHTML(c.pitch||"")+'</p><div class="concept-pills">'+k.map(v=>"<span>"+escapeHTML(v.en)+"</span>").join("")+"</div></div>";html+='<div class="analysis-grid">'+analysisCard("01 / ANALYSIS","Phân tích từ khóa",c.keywordAnalysis,true)+analysisCard("02 / CORE LOOP","Vòng lặp gameplay",c.coreLoop)+analysisCard("03 / GAME SYSTEMS","Cơ chế gameplay",c.mechanics)+analysisCard("04 / THE HOOK","Điểm khác biệt",c.uniqueHook)+analysisCard("05 / PROGRESSION","Tiến trình",c.progression)+analysisCard("06 / VERTICAL SLICE","Bản thử nghiệm MVP",c.mvp)+analysisCard("07 / PRODUCTION RISKS","Rủi ro phát triển",c.risks)+analysisCard("08 / SCOPE","Đánh giá phạm vi",c.scope)+"</div>";$("analysisContent").innerHTML=html;}
+function renderAnalysis(){const c=state.concept;if(!c){$("analysisPanel").hidden=true;return;}const k=getActiveKeywords();$("analysisPanel").hidden=false;$("analysisState").textContent=c.source==="offline"?"Bản phác thảo từ bộ quy tắc, chưa phải phân tích AI.":"Ý tưởng được AI phát triển từ ba từ khóa.";let html='<div class="concept-cover"><div class="tag">'+(c.source==="offline"?"RULE-BASED DRAFT / NO AI":"AI GAME CONCEPT / IDEAFORGE")+'</div><h3>'+escapeHTML(c.title||"Untitled Concept")+'</h3><p>'+escapeHTML(c.pitch||"")+'</p><div class="concept-pills">'+k.map(v=>"<span>"+escapeHTML(v.en)+"</span>").join("")+"</div></div>";html+='<div class="analysis-grid">'+analysisCard("01 / ANALYSIS","Phân tích từ khóa",c.keywordAnalysis,true)+analysisCard("02 / CORE LOOP","Vòng lặp gameplay",c.coreLoop)+analysisCard("03 / GAME SYSTEMS","Cơ chế gameplay",c.mechanics)+analysisCard("04 / THE HOOK","Điểm khác biệt",c.uniqueHook)+analysisCard("05 / PROGRESSION","Tiến trình",c.progression)+analysisCard("06 / VERTICAL SLICE","Bản thử nghiệm MVP",c.mvp)+analysisCard("07 / PRODUCTION RISKS","Rủi ro phát triển",c.risks)+analysisCard("08 / SCOPE","Đánh giá phạm vi",c.scope)+"</div>";$("analysisContent").innerHTML=html;}
 function thoughtMarkup(){
  const waves=Array.from({length:17},()=>"<i></i>").join("");
  return '<div class="thinking-panel"><div class="thinking-head"><div class="thinking-orbit" aria-hidden="true"><span class="thinking-core">'+icon("brain-circuit")+'</span></div><div><div class="thinking-header"><span class="thinking-kicker">IDEAFORGE · ANALYSIS ENGINE</span><span class="thinking-phase">ĐANG XỬ LÝ</span></div><strong>Đang phát triển ý tưởng game</strong><p id="thinkingMessage">Đã tạo bản nháp. Đang kết nối Gemini để phân tích chuyên sâu...</p></div></div><div class="thinking-stages"><div class="thinking-stage is-done">'+icon("check-circle")+' Chuẩn bị từ khóa</div><div class="thinking-stage is-active">'+icon("brain-circuit")+' Đợi AI phản hồi</div><div class="thinking-stage">'+icon("file-check-2")+' Kiểm tra kết quả</div></div><div class="thinking-bottom"><span class="thinking-wave" aria-hidden="true">'+waves+'</span><span class="thinking-time" id="thinkingElapsed">00:00 · ĐANG PHÂN TÍCH</span></div></div>';
@@ -240,7 +301,8 @@ function thoughtMarkup(){
 async function analyze(button=$("analyzeButton")){
  if(state.spinning||state.working)return;
  const revision=state.ideaRevision;
- const keywords=getKeywords(state.selection);
+ let keywords;
+ try{keywords=getActiveKeywords();}catch(error){notify(error.message,"error");return;}
  const existing=state.concept;
  // Preserve an existing manually saved concept during AI retries; otherwise show a fresh draft.
  if(!existing||existing.source!=="offline"){state.concept=generateOfflineConcept(keywords);state.ideaProjectId=null;}
@@ -275,16 +337,78 @@ async function analyze(button=$("analyzeButton")){
   }
  }finally{clearInterval(ticker);}
 }
-function getOrCreateProject(requireConcept=false){if(requireConcept&&!state.concept){notify("Hãy phân tích ý tưởng trước.","error");return null;}let p=state.projects.find(v=>v.id===state.ideaProjectId);if(!p){p={id:uid(),title:state.concept?.title||"Untitled Game",createdAt:now(),updatedAt:now(),selection:state.selection.slice(),keywords:getKeywords(state.selection),concept:state.concept,gdd:null};state.projects.unshift(p);state.ideaProjectId=p.id;}else{p.title=state.concept?.title||p.title;p.selection=state.selection.slice();p.keywords=getKeywords(state.selection);p.concept=state.concept;p.updatedAt=now();}persist();return p;}
+function getOrCreateProject(requireConcept=false){
+ if(requireConcept&&!state.concept){notify("Hãy phân tích ý tưởng trước.","error");return null;}
+ let keywords;
+ try{keywords=getActiveKeywords();}catch(error){notify(error.message,"error");return null;}
+ const source=state.keywordMode==="manual"?"manual":"spin";
+ const selection=source==="spin"?state.selection.slice():null;
+ let p=state.projects.find(v=>v.id===state.ideaProjectId);
+ if(!p){
+  p={id:uid(),title:state.concept?.title||"Untitled Game",createdAt:now(),updatedAt:now(),
+   selection,keywordSource:source,keywords,concept:state.concept,gdd:null};
+  state.projects.unshift(p);state.ideaProjectId=p.id;
+ }else{
+  p.title=state.concept?.title||p.title;
+  p.selection=selection;p.keywordSource=source;p.keywords=keywords;
+  p.concept=state.concept;p.updatedAt=now();
+ }
+ persist();return p;
+}
 function saveIdea(){const p=getOrCreateProject(true);if(p)notify("Đã lưu vào Thư viện: "+p.title);}
 function renderLibrary(){const search=$("librarySearch").value.toLocaleLowerCase("vi");const list=state.projects.filter(p=>(p.title+" "+(p.keywords||[]).map(w=>w.en+" "+w.vi).join(" ")).toLocaleLowerCase("vi").includes(search)).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));$("libraryEmpty").hidden=!!list.length;$("libraryList").innerHTML=list.map(p=>{const tags=(p.keywords||[]).map(v=>v.en).join(" / ");return '<article class="library-card"><div class="card-top"><span>'+(p.gdd?"GDD DOCUMENT":"IDEA CONCEPT")+'</span><span>'+escapeHTML(formatDate(p.updatedAt))+'</span></div><h3>'+escapeHTML(p.title)+'</h3><p>'+escapeHTML(tags||"Tài liệu mới")+'</p><div class="card-actions"><button data-open="'+escapeHTML(p.id)+'">'+icon("external-link")+' MỞ Ý TƯỞNG</button><button data-document="'+escapeHTML(p.id)+'">'+icon("file-text")+' GDD STUDIO</button><button class="danger" data-delete="'+escapeHTML(p.id)+'">'+icon("trash-2")+'</button></div></article>';}).join("");}
-function openIdea(id){const p=state.projects.find(v=>v.id===id);if(!p)return;state.ideaProjectId=p.id;state.selection=validSelection(p.selection)?p.selection.slice():[0,1,2];state.locks=[false,false,false];state.concept=p.concept||null;syncReels();translate();renderAnalysis();$("analysisNotice").hidden=true;setView("forge");}
+function openIdea(id){
+ const p=state.projects.find(v=>v.id===id);if(!p)return;
+ state.ideaProjectId=p.id;
+ state.selection=validSelection(p.selection)?p.selection.slice():[0,1,2];
+ state.keywordMode=p.keywordSource==="manual"?"manual":"spin";
+ state.manualKeywords=keywordValues(p.keywords);
+ state.locks=[false,false,false];state.concept=p.concept||null;
+ syncReels();renderKeywordMode();translate();renderAnalysis();
+ $("analysisNotice").hidden=true;setView("forge");
+}
 function removeProject(id){const p=state.projects.find(v=>v.id===id);if(!p)return;showModal("Xóa dự án?",'<p>Bạn sắp xóa <strong>'+escapeHTML(p.title)+'</strong> cùng GDD và lịch sử phiên bản. Hành động này không thể hoàn tác.</p>',()=>{state.projects=state.projects.filter(v=>v.id!==id);if(state.projectId===id)state.projectId=null;if(state.ideaProjectId===id)state.ideaProjectId=null;persist();renderLibrary();notify("Đã xóa dự án.");},"XÓA DỰ ÁN");}
 function blankGdd(title){return {title:title||"Untitled Game Design",sections:CHAPTERS.map(s=>({id:s[0],title:s[1],content:""})),revisions:[],cover:{...EMPTY_COVER}};}
 function ensureGdd(p){if(!p.gdd)p.gdd=blankGdd(p.title);if(!Array.isArray(p.gdd.revisions))p.gdd.revisions=[];p.gdd.cover=normalizeCover(p.gdd.cover);}
 function newDocument(){const p={id:uid(),title:"Untitled Game Design",createdAt:now(),updatedAt:now(),selection:null,keywords:[],concept:null,gdd:blankGdd("Untitled Game Design")};state.projects.unshift(p);state.projectId=p.id;state.chapterIndex=0;persist();renderStudio();notify("Đã tạo GDD mới.");}
 function openDocument(id){const p=state.projects.find(v=>v.id===id);if(!p)return;ensureGdd(p);state.projectId=id;state.chapterIndex=0;persist();setView("studio");}
-function renderStudio(){const p=currentProject();$("studioEmpty").hidden=!!p;$("studioWorkspace").hidden=!p;if(!p)return;ensureGdd(p);const sections=p.gdd.sections;if(!sections.length)p.gdd.sections=blankGdd(p.title).sections;if(state.chapterIndex>=p.gdd.sections.length)state.chapterIndex=0;$("gddTitle").value=p.gdd.title||p.title;$("gddMeta").textContent="GAME DESIGN DOCUMENT / "+p.gdd.sections.length+" SECTIONS / "+p.gdd.revisions.length+" REVISIONS";renderChapters();updateWordCount();refreshGddPreview();}
+function renderStudio(){const p=currentProject();$("studioEmpty").hidden=!!p;$("studioWorkspace").hidden=!p;if(!p)return;ensureGdd(p);syncGddKeywordSetup(p);const sections=p.gdd.sections;if(!sections.length)p.gdd.sections=blankGdd(p.title).sections;if(state.chapterIndex>=p.gdd.sections.length)state.chapterIndex=0;$("gddTitle").value=p.gdd.title||p.title;$("gddMeta").textContent="GAME DESIGN DOCUMENT / "+p.gdd.sections.length+" SECTIONS / "+p.gdd.revisions.length+" REVISIONS";renderChapters();updateWordCount();refreshGddPreview();}
+function readGddKeywordValues(){
+ return [...document.querySelectorAll("[data-gdd-keyword]")]
+  .sort((a,b)=>Number(a.dataset.gddKeyword)-Number(b.dataset.gddKeyword))
+  .map(field=>field.value);
+}
+function syncGddKeywordSetup(project,force=false){
+ const setup=$("gddKeywordSetup"),valid=validProjectKeywords(project.keywords);
+ if(force||state.studioKeywordsProjectId!==project.id){
+  const values=keywordValues(project.keywords);
+  for(const field of document.querySelectorAll("[data-gdd-keyword]"))
+   field.value=values[Number(field.dataset.gddKeyword)]||"";
+  state.studioKeywordsProjectId=project.id;
+  if(!valid)setup.open=true;
+  else if(force)setup.open=false;
+ }
+ $("gddKeywordStatus").textContent=valid?
+  project.keywords.map(keyword=>keyword.en).join(" / ")+
+   (project.keywordSource==="manual"?" · TỰ NHẬP":" · VÒNG QUAY"):
+  "Chưa có từ khóa — nhập 3 ý tưởng để tạo GDD";
+}
+function saveGddKeywordValues(project){
+ let proposed;
+ const values=readGddKeywordValues();
+ if(sameKeywordValues(project.keywords,values)){syncGddKeywordSetup(project);return true;}
+ try{proposed=manualKeywordsFromValues(values);}
+ catch(error){
+  $("gddKeywordSetup").open=true;notify(error.message,"error");
+  [...document.querySelectorAll("[data-gdd-keyword]")].find(field=>!field.value.trim())?.focus();
+  return false;
+ }
+ project.keywords=proposed;
+ project.keywordSource="manual";project.selection=null;project.concept=null;
+ project.updatedAt=now();persist();
+ syncGddKeywordSetup(project,true);
+ return true;
+}
 function syncCoverFields(project){
  const img=$("gddPagesPreview")?.querySelector(".gdd-cover-logo");
  if(img)img.src=normalizeCover(project.gdd.cover).logoData||DEFAULT_GAMEPAD_URI;
@@ -503,9 +627,25 @@ function restoreRevision(index){const p=currentProject(),rev=p?.gdd?.revisions[i
 async function generateGdd(){
  if(state.gddJob){notify("AI đang soạn GDD. Bạn vẫn có thể chuyển trang và làm việc khác.");return;}
  let p=currentProject();
- if(!p)p=getOrCreateProject(false);
- if(!p)return;
+ if(!p){
+  newDocument();
+  $("gddKeywordSetup").open=true;
+  notify("Nhập 3 từ khóa để AI tạo GDD, hoặc chuyển một concept từ IdeaForge.","error");
+  return;
+ }
  ensureGdd(p);
+ let pendingKeywords,changedKeywords=false;
+ try{
+  const values=readGddKeywordValues();
+  changedKeywords=!sameKeywordValues(p.keywords,values);
+  pendingKeywords=changedKeywords?manualKeywordsFromValues(values):p.keywords;
+  if(!validProjectKeywords(pendingKeywords))throw Error("Hãy nhập 3 từ khóa trước khi tạo GDD.");
+ }catch(error){
+  $("gddKeywordSetup").open=true;
+  notify(error.message,"error");
+  [...document.querySelectorAll("[data-gdd-keyword]")].find(field=>!field.value.trim())?.focus();
+  return;
+ }
  const projectId=p.id;
  const existing=p.gdd.sections.some(s=>String(s.content||"").trim());
  if(existing){
@@ -515,6 +655,10 @@ async function generateGdd(){
   if(!yes)return;
  }
  if(state.gddJob)return;
+ if(changedKeywords){
+  p.keywords=pendingKeywords;p.keywordSource="manual";p.selection=null;p.concept=null;
+  p.updatedAt=now();persist();syncGddKeywordSetup(p,true);
+ }
  if(existing){
   p.gdd.revisions.push({id:uid(),date:now(),title:p.gdd.title,cover:structuredClone(p.gdd.cover),pageDecor:structuredClone(p.gdd.pageDecor||{}),sections:structuredClone(p.gdd.sections)});
   p.gdd.revisions=p.gdd.revisions.slice(-20);
@@ -527,7 +671,7 @@ async function generateGdd(){
  state.gddJob=job;
  busy(button,true,"ĐANG SOẠN TOÀN BỘ GDD...");
  beginOperation("gdd");
- const keywords=p.keywords?.length===3?p.keywords:getKeywords(state.selection);
+ const keywords=p.keywords;
  const concept=p.concept||generateOfflineConcept(keywords);
  let changedByAI=0;
  let skippedEdits=0;
@@ -816,9 +960,27 @@ function attachEvents(){
  $("menuToggle").addEventListener("click",()=>{const opened=document.querySelector(".nav").classList.toggle("mobile-open");$("menuToggle").setAttribute("aria-expanded",String(opened));});
  document.querySelectorAll("[data-lock]").forEach(btn=>btn.addEventListener("click",()=>{const i=Number(btn.dataset.lock);state.locks[i]=!state.locks[i];syncReels();}));
  document.querySelectorAll("[data-reroll]").forEach(btn=>btn.addEventListener("click",()=>spin([Number(btn.dataset.reroll)])));
+ $("keywordModeSpin").addEventListener("click",()=>setKeywordMode("spin"));
+ $("keywordModeManual").addEventListener("click",()=>setKeywordMode("manual"));
+ document.querySelectorAll("[data-manual-keyword]").forEach(input=>input.addEventListener("input",()=>{
+  const index=Number(input.dataset.manualKeyword);
+  if(state.manualKeywords[index]===input.value)return;
+  state.manualKeywords[index]=input.value;
+  if(state.keywordMode==="manual"){
+   if(state.activeIdeaController){
+    state.activeIdeaController.cancelledBySpin=true;state.activeIdeaController.abort();
+   }
+   invalidateConcept();$("translationPanel").hidden=true;
+  }
+ }));
+ $("applyManualKeywords").addEventListener("click",applyManualKeywordValues);
+ $("saveGddKeywords").addEventListener("click",()=>{
+  const p=currentProject();if(!p)return;
+  if(saveGddKeywordValues(p))notify("Đã lưu bộ 3 từ khóa của GDD.");
+ });
  $("spinButton").addEventListener("click",()=>spin());$("randomizeAll").addEventListener("click",()=>{state.locks=[false,false,false];syncReels();notify("Đã mở khóa cả ba ô.");});
  $("analyzeButton").addEventListener("click",()=>analyze($("analyzeButton")));$("retryAnalysis").addEventListener("click",()=>analyze($("retryAnalysis")));$("saveIdea").addEventListener("click",saveIdea);
- $("copyKeywords").addEventListener("click",async()=>{const k=getKeywords(state.selection);try{await navigator.clipboard.writeText(k.map(x=>x.en+" — "+x.vi).join("\n"));notify("Đã sao chép bộ từ khóa.");}catch{notify("Không thể truy cập clipboard.","error");}});
+ $("copyKeywords").addEventListener("click",async()=>{const k=getActiveKeywords();try{await navigator.clipboard.writeText(k.map(x=>x.en+" — "+x.vi).join("\n"));notify("Đã sao chép bộ từ khóa.");}catch{notify("Không thể truy cập clipboard.","error");}});
  $("createGdd").addEventListener("click",()=>{const p=getOrCreateProject(true);if(p){openDocument(p.id);generateGdd();}});
  $("librarySearch").addEventListener("input",renderLibrary);
  $("libraryList").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.open)openIdea(b.dataset.open);if(b.dataset.document)openDocument(b.dataset.document);if(b.dataset.delete)removeProject(b.dataset.delete);});
@@ -898,7 +1060,7 @@ function attachEvents(){
  $("operationChip").addEventListener("click",()=>setOperationMinimized(false));
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("modal").hidden)closeModal();if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="s"&&currentProject()&&$("studioView").classList.contains("active")){e.preventDefault();flushChapter();notify("Đã lưu GDD.");}});
 }
-async function init(){state.projects=read();applyIcons(document);attachEvents();syncReels();
+async function init(){state.projects=read();applyIcons(document);attachEvents();syncReels();renderKeywordMode();
  let resizeFrame=0;
  window.addEventListener("resize",()=>{
   if(resizeFrame||state.spinning)return;
