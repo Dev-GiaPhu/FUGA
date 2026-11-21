@@ -124,3 +124,66 @@
  #gddFormatToolbar{position:relative;top:auto}
  .gdd-inline-logo-actions{margin-left:0}
 }
+
+/* PDF export: keep the user on the document until every A4 page is ready. */
+.gdd-export-overlay{
+ position:fixed;inset:0;z-index:10050;display:grid;place-items:center;
+ padding:22px;background:rgba(17,15,14,.66);
+ -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
+}
+.gdd-export-overlay[hidden]{display:none!important}
+.gdd-export-dialog{
+ width:min(470px,100%);padding:34px 32px 29px;
+ background:var(--panel,#fff);color:var(--ink,#282529);
+ border:1px solid var(--line,#ddd5ce);border-radius:9px;
+ box-shadow:0 28px 90px rgba(0,0,0,.3);
+}
+.gdd-export-spinner{
+ width:43px;height:43px;margin:0 auto 22px;
+ border:3px solid color-mix(in srgb,var(--orange,#e45727) 18%,transparent);
+ border-top-color:var(--orange,#e45727);border-radius:50%;
+ animation:gdd-export-spin .8s linear infinite;
+}
+@keyframes gdd-export-spin{to{transform:rotate(360deg)}}
+.gdd-export-eyebrow{
+ color:var(--muted);font:800 9px/1.4 "Be Vietnam Pro",Arial,sans-serif;
+ letter-spacing:.17em;text-align:center;
+}
+.gdd-export-dialog h2{
+ margin:9px 0 8px;color:var(--ink);font:850 19px/1.35 "Be Vietnam Pro",Arial,sans-serif;
+ letter-spacing:-.035em;text-align:center;
+}
+.gdd-export-dialog p{
+ min-height:42px;margin:0 auto 21px;max-width:360px;
+ color:var(--muted);font:500 12px/1.75 "Be Vietnam Pro",Arial,sans-serif;text-align:center;
+}
+.gdd-export-progress{
+ height:6px;overflow:hidden;border-radius:20px;
+ background:var(--line,#e7e1dc);
+}
+.gdd-export-progress span{
+ display:block;width:0;height:100%;border-radius:inherit;
+ background:var(--orange,#e45727);
+ transition:width .18s ease;
+}
+.gdd-export-progress-text{
+ margin-top:10px;color:var(--muted);
+ font:700 10px/1.5 "Be Vietnam Pro",Arial,sans-serif;
+ text-align:center;font-variant-numeric:tabular-nums;
+}
+.gdd-export-actions{
+ display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:9px;
+ margin-top:22px;
+}
+.gdd-export-actions button{min-height:39px}
+.gdd-export-overlay.is-ready .gdd-export-spinner{display:none}
+.gdd-export-overlay.is-ready .gdd-export-dialog h2{color:var(--orange,#e45727)}
+@media(max-width:520px){
+ .gdd-export-dialog{padding:28px 20px 23px}
+ .gdd-export-actions{flex-direction:column;align-items:stretch}
+ .gdd-export-actions button{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .gdd-export-spinner{animation:none}
+ .gdd-export-progress span{transition:none}
+}
