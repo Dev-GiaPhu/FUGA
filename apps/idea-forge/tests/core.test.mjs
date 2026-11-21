@@ -607,6 +607,9 @@ test("DOCX has cover, editable logo, running header/footer and page field",async
  const all=new TextDecoder().decode(bytes);
  assert.match(all,/word\/header1\.xml/);
  assert.match(all,/word\/footer1\.xml/);
+ assert.match(all,/word\/_rels\/footer1\.xml\.rels/);
+ assert.match(all,/TargetMode="External"/);
+ assert.match(all,/https:\/\/ideaforge\.fgassets\.id\.vn/);
  assert.match(all,/word\/media\/cover\.png/);
  assert.match(all,/GAME DESIGN DOCUMENT - Demo/);
  assert.match(all,/Idea Forge - ideaforge\.fgassets\.id\.vn/);

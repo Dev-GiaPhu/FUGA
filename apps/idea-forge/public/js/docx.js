@@ -73,9 +73,9 @@ export function headerXML(project){
 }
 export function footerXML(){
  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
- '<w:ftr '+NS+'><w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="D8D1CA"/></w:tblBorders></w:tblPr>'+
+ '<w:ftr '+NS+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="D8D1CA"/></w:tblBorders></w:tblPr>'+
  '<w:tblGrid><w:gridCol w:w="8000"/><w:gridCol w:w="1638"/></w:tblGrid>'+
- '<w:tr><w:tc><w:tcPr><w:tcW w:w="8000" w:type="dxa"/></w:tcPr><w:p>'+textRun("Idea Forge - ideaforge.fgassets.id.vn",'<w:color w:val="B75B33"/><w:sz w:val="15"/>')+'</w:p></w:tc>'+
+ '<w:tr><w:tc><w:tcPr><w:tcW w:w="8000" w:type="dxa"/></w:tcPr><w:p><w:hyperlink r:id="rId1">'+textRun("Idea Forge - ideaforge.fgassets.id.vn",'<w:color w:val="B75B33"/><w:u w:val="single"/><w:sz w:val="15"/>')+'</w:hyperlink></w:p></w:tc>'+
  '<w:tc><w:tcPr><w:tcW w:w="1638" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:jc w:val="right"/></w:pPr>'+
  '<w:fldSimple w:instr="PAGE"><w:r><w:rPr><w:b/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>'+
  '</w:p></w:tc></w:tr></w:tbl></w:ftr>';
@@ -103,6 +103,8 @@ const types='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns
  '</Types>';
 const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+const footerRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+ '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://ideaforge.fgassets.id.vn" TargetMode="External"/></Relationships>';
 const docRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>'+
  '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>'+
@@ -155,6 +157,6 @@ export function createDocx(project){
   ["word/document.xml",documentXML(project)],
   ["word/_rels/document.xml.rels",docRels],
   ["word/styles.xml",styles],["word/header1.xml",headerXML(project)],
-  ["word/footer1.xml",footerXML()],["word/media/cover.png",logo(project)]
+  ["word/footer1.xml",footerXML()],["word/_rels/footer1.xml.rels",footerRels],["word/media/cover.png",logo(project)]
  ]);
 }
