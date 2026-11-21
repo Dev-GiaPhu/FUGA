@@ -26,13 +26,13 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Verify IdeaForge and the published PNG files
         run: npm run check
-      - name: Deploy the existing fg-idea-forge Worker
+      - name: Deploy the original creator-idea Worker (preserves Gemini secret)
         run: npx wrangler deploy --config wrangler.jsonc
-      - name: Confirm deployed Worker serves release and all three images
+      - name: Confirm original Worker serves the updated release and images
         shell: bash
         run: |
           node --input-type=module <<'NODE'
-          const host="https://fg-idea-forge.robloxphu113.workers.dev";
+          const host="https://creator-idea.robloxphu113.workers.dev";
           const page=await fetch(host+"/?verify=v211");
           const html=await page.text();
           if(page.status!==200||!html.includes("© IdeaForge · V2.1.1")||!html.includes("ideaBannerLayer")||html.includes("ideaBannerManage")){
@@ -46,7 +46,7 @@ jobs:
           }
           console.log("DEPLOYED_APP_OK","V2.1.1 no banner manager");
           NODE
-      - name: Move the EXISTING IdeaForge domain from the legacy Worker to the deployed app
+      - name: Reattach the domain to the original Gemini-enabled Worker with updated app
         shell: bash
         run: |
           node --input-type=module <<'NODE'
@@ -54,7 +54,7 @@ jobs:
           const token=process.env.CLOUDFLARE_API_TOKEN;
           if(!account||!token)throw Error("Cloudflare credentials not configured");
           const hostname="ideaforge.fgassets.id.vn";
-          const service="fg-idea-forge";
+          const service="creator-idea";
           const url="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/workers/domains";
           const headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"};
           const list=async()=>{
@@ -67,7 +67,7 @@ jobs:
           };
           const before=await list();
           console.log("IDEAFORGE_BEFORE",JSON.stringify({hostname:before.hostname,service:before.service}));
-          if(!["creator-idea",service].includes(before.service))throw Error("Unexpected existing owner; refusing domain transfer");
+          if(!["fg-idea-forge",service].includes(before.service))throw Error("Unexpected existing owner; refusing domain transfer");
           if(before.zone_name!=="fgassets.id.vn"||!before.zone_id)throw Error("Unexpected Cloudflare zone");
           if(before.service!==service){
             const res=await fetch(url,{
@@ -84,7 +84,7 @@ jobs:
           }
           const after=await list();
           console.log("IDEAFORGE_AFTER",JSON.stringify({hostname:after.hostname,service:after.service,enabled:after.enabled}));
-          if(after.service!==service||after.enabled!==true)throw Error("New domain binding not confirmed");
+          if(after.service!==service||after.enabled!==true)throw Error("Original Worker domain binding not confirmed");
           console.log("UNRELATED_DOMAINS_UNCHANGED: only "+hostname+" was modified");
           NODE
       - name: Verify the public custom domain renders the new app
@@ -97,6 +97,17 @@ jobs:
               const r=await fetch(url,{headers:{"Cache-Control":"no-cache"}});
               const html=await r.text();
               if(r.ok&&html.includes("© IdeaForge · V2.1.1")&&html.includes("ideaBannerLayer")&&!html.includes("ideaBannerManage")){
+                const api=await fetch("https://ideaforge.fgassets.id.vn/api/status",{headers:{"Cache-Control":"no-cache"}});
+                const status=await api.json();
+                if(!api.ok||!status.ok||status.aiConfigured!==true){
+                  console.log("AI_CONFIGURATION",JSON.stringify({http:api.status,ok:status.ok,aiConfigured:status.aiConfigured}));
+                  throw Error("Gemini is not ready on the custom domain");
+                }
+                for(const file of ["idea-01.png","idea-02.png","idea-03.png"]){
+                  const image=await fetch("https://ideaforge.fgassets.id.vn/banners/"+file,{method:"HEAD"});
+                  if(image.status!==200)throw Error("Public domain missing banner: "+file);
+                }
+                console.log("GEMINI_AND_BANNERS_OK");
                 console.log("PUBLIC_IDEAFORGE_OK","V2.1.1 on ideaforge.fgassets.id.vn");
                 process.exit(0);
               }
