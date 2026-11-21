@@ -546,12 +546,15 @@ function printGdd(p){
   }
   renderGddPages(p,target);
   const html=fullPrintHTML(p,target.innerHTML);
+  // document.open() clears listeners from the about:blank window, so attach
+  // the load callback *after* opening its document.
+  windowRef.document.open();
   windowRef.addEventListener("load",()=>{
    Promise.resolve(windowRef.document.fonts?.ready)
     .then(()=>setTimeout(()=>{if(!windowRef.closed)windowRef.print();},350))
     .catch(()=>{if(!windowRef.closed)windowRef.print();});
   },{once:true});
-  windowRef.document.open();windowRef.document.write(html);windowRef.document.close();
+  windowRef.document.write(html);windowRef.document.close();
  }catch(error){
   windowRef.close();
   notify("Không thể tạo bản in: "+error.message,"error");
