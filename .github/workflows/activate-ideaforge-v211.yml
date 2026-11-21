@@ -1,8 +1,8 @@
-name: Activate IdeaForge V2.2.0 on its existing domain
+name: Activate IdeaForge V2.3.0 on its existing domain
 on:
   push:
     paths:
-      - '.github/workflows/activate-ideaforge-v220.yml'
+      - '.github/workflows/activate-ideaforge-v230.yml'
       - 'apps/idea-forge/tests/core.test.mjs'
   workflow_dispatch:
 permissions:
@@ -36,10 +36,10 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const host="https://creator-idea.robloxphu113.workers.dev";
-          const page=await fetch(host+"/?verify=v220");
+          const page=await fetch(host+"/?verify=v230");
           const html=await page.text();
-          if(page.status!==200||!html.includes("© IdeaForge · V2.2.0")||!html.includes("gddFormatToolbar")||!html.includes("ideaBannerLayer")||html.includes("ideaBannerManage")||html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
-            throw Error("The deployed Worker did not return the expected banner-only V2.2.0 app.");
+          if(page.status!==200||!html.includes("© IdeaForge · V2.3.0")||!html.includes("gddFormatToolbar")||!html.includes("ideaBannerLayer")||html.includes("ideaBannerManage")||html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
+            throw Error("The deployed Worker did not return the expected banner-only V2.3.0 app.");
           }
           for(const file of ["idea-01.png","idea-02.png","idea-03.png"]){
             const res=await fetch(host+"/banners/"+file,{method:"HEAD"});
@@ -54,7 +54,7 @@ jobs:
               throw Error("Missing PDF library in published Worker: "+vendor);
             console.log("PDF_LIBRARY_OK",vendor,src.length);
           }
-          console.log("DEPLOYED_APP_OK","V2.2.0 no banner manager");
+          console.log("DEPLOYED_APP_OK","V2.3.0 no banner manager");
           NODE
       - name: Reattach the domain to the original Gemini-enabled Worker with updated app
         shell: bash
@@ -101,12 +101,12 @@ jobs:
         shell: bash
         run: |
           node --input-type=module <<'NODE'
-          const url="https://ideaforge.fgassets.id.vn/?if_version=220";
+          const url="https://ideaforge.fgassets.id.vn/?if_version=230";
           for(let i=0;i<8;i++){
             try{
               const r=await fetch(url,{headers:{"Cache-Control":"no-cache"}});
               const html=await r.text();
-              if(r.ok&&html.includes("© IdeaForge · V2.2.0")&&html.includes("gddFormatToolbar")&&html.includes("ideaBannerLayer")&&!html.includes("ideaBannerManage")&&!html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
+              if(r.ok&&html.includes("© IdeaForge · V2.3.0")&&html.includes("gddFormatToolbar")&&html.includes("gdd-document-editor")&&!html.includes('id="gddEditorPanel"')&&html.includes("ideaBannerLayer")&&!html.includes("ideaBannerManage")&&!html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
                 const api=await fetch("https://ideaforge.fgassets.id.vn/api/status",{headers:{"Cache-Control":"no-cache"}});
                 const status=await api.json();
                 if(!api.ok||!status.ok||status.aiConfigured!==true){
@@ -118,7 +118,7 @@ jobs:
                   if(image.status!==200)throw Error("Public domain missing banner: "+file);
                 }
                 console.log("GEMINI_AND_BANNERS_OK");
-                console.log("PUBLIC_IDEAFORGE_OK","V2.2.0 on ideaforge.fgassets.id.vn");
+                console.log("PUBLIC_IDEAFORGE_OK","V2.3.0 on ideaforge.fgassets.id.vn");
                 process.exit(0);
               }
               console.log("DOMAIN_PROPAGATION",i+1,"HTTP",r.status);
