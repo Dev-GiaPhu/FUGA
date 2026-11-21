@@ -71,7 +71,7 @@ function command(editor,name,value=null){
 }
 export function initGddRichToolbar(toolbar,editorSource,onChange){
  if(!toolbar)return;
- const SELECTOR='.gdd-page-editor,[data-gdd-title],[data-gdd-cover],.gdd-chapter-name,[data-gdd-header],[data-gdd-footer],[data-gdd-page-number]';
+ const SELECTOR='.gdd-page-editor,[data-gdd-title],[data-gdd-cover],[data-gdd-cover-label],.gdd-chapter-name,[data-gdd-header],[data-gdd-footer],[data-gdd-page-number]';
  let savedRange=null,savedEditor=null,settingControls=false;
  const getSelection=()=>window.getSelection();
  const nearestEditable=node=>{
@@ -173,7 +173,7 @@ export function initGddRichToolbar(toolbar,editorSource,onChange){
  };
  const wholeElement=editor=>{
   const selected=getSelection();
-  const block=editor.matches('[data-gdd-title],[data-gdd-cover],.gdd-chapter-name,[data-gdd-header],[data-gdd-footer],[data-gdd-page-number]');
+  const block=editor.matches('[data-gdd-title],[data-gdd-cover],[data-gdd-cover-label],.gdd-chapter-name,[data-gdd-header],[data-gdd-footer],[data-gdd-page-number]');
   return block&&(!selected||selected.isCollapsed||selected.toString().trim()===editor.textContent.trim());
  };
  const formattingRoot=(editor,property,value)=>{
