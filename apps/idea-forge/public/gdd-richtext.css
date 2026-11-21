@@ -241,3 +241,47 @@ html[data-site="ideaforge"] .footer>div:first-child>strong>span{color:#e45727!im
 @media(max-width:1150px) and (min-width:751px){
  .gdd-ai-rail{top:50%;bottom:auto;right:10px;transform:translateY(-50%);width:181px}
 }
+
+/* V2.4.2 — toolbar must remain completely below the sticky 80px site navigation.
+   The variable is measured from the actual header on desktop and mobile. */
+html[data-site="ideaforge"] #gddFormatToolbar{
+ position:sticky;
+ top:calc(var(--if-header-height,80px) + 8px);
+ z-index:65;
+ max-height:min(55vh,calc(100dvh - var(--if-header-height,80px) - 16px));
+ overflow-x:hidden;
+ overflow-y:auto;
+ scrollbar-width:thin;
+ overscroll-behavior:contain;
+ background:var(--panel,#242426);
+ isolation:isolate;
+}
+html[data-site="ideaforge"] .gdd-document-editor .gdd-sheet{
+ scroll-margin-top:calc(var(--if-header-height,80px) + var(--gdd-toolbar-height,180px) + 20px);
+}
+html[data-site="ideaforge"] .gdd-ai-rail{
+ z-index:64;
+}
+html[data-site="ideaforge"] .footer>div:first-child>strong>span{
+ color:#e45727!important;
+ -webkit-text-fill-color:#e45727!important;
+}
+html[data-site="ideaforge"] .footer>div:first-child>strong{
+ color:#faf8f6!important;
+ -webkit-text-fill-color:#faf8f6!important;
+}
+@media(max-width:750px){
+ html[data-site="ideaforge"] .gdd-ai-rail{
+  position:sticky;
+  top:calc(var(--if-header-height,70px) + min(55vh,var(--gdd-toolbar-height,180px)) + 12px);
+  bottom:auto;
+  margin:10px 0;
+  transform:none;
+  width:100%;
+  z-index:62;
+ }
+}
+@media print{
+ html[data-site="ideaforge"] #gddFormatToolbar,
+ html[data-site="ideaforge"] .gdd-ai-rail{display:none!important}
+}
