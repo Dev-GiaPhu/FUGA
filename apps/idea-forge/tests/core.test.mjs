@@ -13,7 +13,7 @@ import {documentXML,headerXML,footerXML} from "../public/js/docx.js";
 import worker,{prompt,normalize,CHAPTERS} from "../src/index.js";
 test("DOCX cover and running sections respect schema-sensitive OOXML element order",async()=>{
  const p={title:"Puzzle Adventure",gdd:{title:"Puzzle Adventure",cover:{
-  author:"Nguyễn Gia Phú",members:"Nguyễn Gia Phú\\nDr.Doom",
+  author:"Nguyễn Gia Phú",members:"Nguyễn Gia Phú\nDr.Doom",
   styles:{title:{fontSize:64,fontFamily:"Arial",color:"#e45727"}}
  },sections:[{id:"overview",title:"Tổng quan",content:"Thiết kế game"}]}};
  const xml=documentXML(p);
