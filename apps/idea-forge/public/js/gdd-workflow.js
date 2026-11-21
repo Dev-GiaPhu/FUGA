@@ -15,19 +15,21 @@ export async function runGddGeneration({project,keywords,concept,fetcher=fetch,o
  const batches=gddBatches(sections);
  if(!batches.length)throw Error("GDD chưa có chương hợp lệ.");
  const total=batches.reduce((count,b)=>count+b.length,0);
- let done=0,failed=[],completed=[];
- for(let i=0;i<batches.length;i++){
+ const failed=[],completed=[];
+ let done=0,nextBatch=0;
+ // Two groups in parallel reduce total waiting without creating a burst of
+ // eleven individual requests. Each group is committed separately.
+ async function processBatch(i){
   if(signal?.aborted)throw Object.assign(Error("Đã hủy soạn GDD."),{name:"AbortError"});
   const targets=batches[i];
   onProgress({done,total,group:i+1,groups:batches.length,phase:"request"});
   const controller=new AbortController();
   const relay=()=>controller.abort();
   signal?.addEventListener("abort",relay,{once:true});
-  const timeout=setTimeout(()=>controller.abort(),65000);
+  const timeout=setTimeout(()=>controller.abort(),52000);
   try{
    const response=await fetcher("/api/gdd",{
-    method:"POST",
-    headers:{"content-type":"application/json"},
+    method:"POST",headers:{"content-type":"application/json"},
     signal:controller.signal,
     body:JSON.stringify({
      keywords,concept,targets,
@@ -49,18 +51,30 @@ export async function runGddGeneration({project,keywords,concept,fetcher=fetch,o
    }
    completed.push(...accepted);
    done+=accepted.length;
-   // Caller saves each batch immediately. Editing another chapter while AI
-   // is working cannot be overwritten because the callback checks revisions.
    onBatch({sections:accepted,title:body.result.title||"",batch:i+1});
    onProgress({done,total,group:i+1,groups:batches.length,phase:"saved"});
   }catch(e){
    if(signal?.aborted)throw e;
-   for(const section of targets)failed.push({id:section.id,title:section.title,reason:e.message||"Lỗi AI."});
+   for(const section of targets)failed.push({
+    id:section.id,title:section.title,
+    reason:e.name==="AbortError"?"Nhóm chương vượt thời gian phản hồi.":e.message||"Lỗi AI."
+   });
    onProgress({done,total,group:i+1,groups:batches.length,phase:"error",error:e.message});
   }finally{
    clearTimeout(timeout);
    signal?.removeEventListener("abort",relay);
   }
  }
+ async function worker(){
+  while(nextBatch<batches.length){
+   const index=nextBatch++;
+   await processBatch(index);
+  }
+ }
+ await Promise.all(Array.from({length:Math.min(2,batches.length)},()=>worker()));
+ // Return results ordered by GDD outline rather than completion time.
+ const positions=new Map(sections.map((section,i)=>[String(section.id),i]));
+ completed.sort((a,b)=>(positions.get(a.id)??999)-(positions.get(b.id)??999));
+ failed.sort((a,b)=>(positions.get(a.id)??999)-(positions.get(b.id)??999));
  return {done,total,failed,completed};
 }
