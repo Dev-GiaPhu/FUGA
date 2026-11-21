@@ -1,6 +1,6 @@
 /* Nội dung HTML website — chỉnh sửa bố cục tại đây. */
 export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-site="freegames">
 
 <head>
 <meta charset="UTF-8">
@@ -460,6 +460,7 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
 </button>
 <script type="module" src="/js/cursor-overlay.js?v=__FG_VERSION__"></script>
+<script type="module" src="/js/coffee-dock.js?v=__FG_VERSION__"></script>
 <script type="module" src="/app.js?v=__FG_VERSION__"></script>
 
 </body>

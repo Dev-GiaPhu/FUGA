@@ -183,3 +183,38 @@ html body .coffee-dialog .coffee-footnote{border-top:1px solid var(--coffee-pane
   html body .coffee-float svg,
   html body .coffee-float > span{transition:none!important}
 }
+
+
+/* V3: draggable, edge-snapping utility.
+   JS updates four custom coordinates; works on every domain independently. */
+html body .coffee-float,
+html body .coffee-float.coffee-idea{
+  left:var(--coffee-dock-left,auto)!important;
+  right:var(--coffee-dock-right,max(14px,env(safe-area-inset-right,0px) + 10px))!important;
+  top:var(--coffee-dock-top,clamp(118px,19vh,198px))!important;
+  bottom:var(--coffee-dock-bottom,auto)!important;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+  overscroll-behavior:contain;
+  cursor:grab;
+}
+html body .coffee-float[data-coffee-align="right"]{flex-direction:row-reverse}
+html body .coffee-float[data-coffee-dragging="true"],
+html body .coffee-float[data-coffee-dragging="true"]:hover,
+html body .coffee-float[data-coffee-dragging="true"]:focus-visible{
+  width:48px!important;
+  min-width:48px!important;
+  transition:none!important;
+  cursor:grabbing!important;
+  border-color:var(--coffee-panel-accent);
+  box-shadow:0 12px 35px rgba(0,0,0,.25),0 0 0 3px var(--coffee-panel-accent-soft);
+}
+html body .coffee-float[data-coffee-dragging="true"] > span{
+  opacity:0!important;
+  max-width:0!important;
+  width:0!important;
+}
+@media(max-width:760px){
+  html body .coffee-float[data-coffee-dragging="true"]{width:44px!important;min-width:44px!important}
+}

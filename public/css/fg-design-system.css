@@ -1,0 +1,79 @@
+/* FG Assets shared visual tokens v2 — same CSS bytes in all three websites.
+ * Exact card radii / square logo / Vietnamese italic typography.
+ * Content and product semantics stay untouched.
+ */
+@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,600;1,700;1,800;1,900&display=swap");
+:root{
+ --fg-font-family:"Be Vietnam Pro",Inter,Arial,system-ui,sans-serif;
+ --fg-radius-card:12px;
+ --fg-radius-control:9px;
+ --fg-radius-logo:0px;
+ --fg-card-cover-ratio:16/9;
+ --fg-heading-weight:800;
+}
+html[data-site="freegames"]{--font:var(--fg-font-family)}
+html[data-site="ideaforge"]{--sans:var(--fg-font-family);--display:var(--fg-font-family)}
+html[data-site="hub"]{--display:var(--fg-font-family)}
+html[data-site] body{
+ font-family:var(--fg-font-family);
+ font-weight:500;
+ -webkit-font-smoothing:antialiased;
+ text-rendering:optimizeLegibility;
+}
+html[data-site] :is(button,input,select,textarea){font-family:var(--fg-font-family)}
+html[data-site] :is(h1,h2,h3,.brand-name,.brand-copy strong,.site-name,.card h3){
+ font-family:var(--fg-font-family);
+ font-style:italic;
+ font-weight:800;
+ letter-spacing:-.047em;
+}
+html[data-site] :is(.brand-logo,.brand-logo.is-ready,.footer-logo,.footer-brand img){
+ border-radius:var(--fg-radius-logo)!important;
+ width:46px;
+ height:46px;
+ max-width:46px;
+ max-height:46px;
+ object-fit:contain;
+}
+html[data-site] .footer-logo,html[data-site] .footer-brand img{width:28px;height:28px}
+html[data-site] :is(.card,.skeleton-card,.blank,.website-card,.generator-shell,.analysis-card,.library-card,.translation-card){
+ border-radius:var(--fg-radius-card);
+}
+html[data-site] :is(.theme-toggle,.header-search,.corner-link,.nav-link,.navigation a,.primary-btn,.secondary-btn,.icon-button,.site-arrow){
+ border-radius:var(--fg-radius-control);
+}
+html[data-site="freegames"] :is(.card,.skeleton-card,.blank){
+ border-radius:12px;
+}
+html[data-site="freegames"] .poster{aspect-ratio:var(--fg-card-cover-ratio)}
+html[data-site="freegames"] .brand-mark{
+ width:46px;height:46px;min-width:46px;
+ border-radius:0!important;
+ display:grid;place-items:center;
+ padding:0;
+}
+html[data-site="ideaforge"] .brand-logo{flex:0 0 46px}
+html[data-site="hub"] .brand-logo{flex:0 0 46px}
+@media(max-width:650px){
+ html[data-site] :is(.brand-logo,.brand-logo.is-ready){width:40px;height:40px;min-width:40px;max-width:40px;max-height:40px}
+ html[data-site="freegames"] .brand-mark{width:40px;height:40px;min-width:40px}
+}
+
+/* Equalized header geometry across Free Games, IdeaForge, and the Hub. */
+html[data-site="freegames"] .header-inner,
+html[data-site="ideaforge"] .topbar,
+html[data-site="hub"] .header,
+html[data-site="hub"] .header-inner{
+ min-height:80px;
+}
+html[data-site="hub"] .header-inner{gap:20px}
+html[data-site="hub"] .brand strong{font-size:21px;line-height:1.05}
+html[data-site="hub"] .theme-toggle{height:39px;min-height:39px}
+html[data-site="hub"] .frame{max-width:1350px}
+html[data-site="hub"] .website-card{border-radius:var(--fg-radius-card)}
+html[data-site="hub"] .site-showcase{border-radius:var(--fg-radius-control)}
+@media(max-width:650px){
+ html[data-site="hub"] .header,
+ html[data-site="hub"] .header-inner{min-height:70px}
+ html[data-site="hub"] .brand strong{font-size:19px}
+}

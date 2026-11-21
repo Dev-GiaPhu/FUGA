@@ -33,3 +33,10 @@ node --test tests/catalog.test.mjs
 - Biến màu popup được định nghĩa tách biệt cho sáng/tối và chọn bằng html[data-theme]. QR luôn nền trắng để máy quét đọc rõ.
 - Theme init và sự kiện theme toggle cập nhật thẻ meta theme-color cho phù hợp chế độ hiện hành, ngoài việc lưu tùy chọn trong localStorage.
 - Bổ sung tests/coffee-theme-widget.test.mjs.
+
+
+## V18.04 — Đồng bộ kiểu chữ, logo và nút cà phê kéo thả
+- Bộ font Be Vietnam Pro hỗ trợ tiếng Việt và biến thể italic đậm. Các heading hơi nghiêng, phần nội dung được giữ nguyên.
+- Nút Mời cà phê kéo-thả bằng pointer (chuột, cảm ứng, bút), tự hút vào cạnh gần nhất trong bốn cạnh và lưu vị trí bằng localStorage. Alt + phím mũi tên để đổi cạnh bằng bàn phím; kéo thả không vô tình mở popup.
+- Cùng mã nguồn UI dock ở CREATOR_IDEA (byte-identical), cùng token thiết kế ở public/css/fg-design-system.css. Các thẻ card giữ góc 12px, nút 9px, logo hiển thị vuông 46px, header 80px.
+- Không thay giá, nguồn ưu đãi, ảnh gốc, QR, thông tin chuyển khoản, Messenger hoặc nội dung chữ.
