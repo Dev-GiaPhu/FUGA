@@ -1,0 +1,40 @@
+name: Diagnose FreeGames Domain HTTP Access
+on:
+  push:
+    paths:
+      - .github/workflows/diagnose-domain.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect public DNS records
+        run: |
+          echo '=== Authoritative NS ==='
+          dig +short fgassets.id.vn NS || true
+          for name in fgassets.id.vn freegames.fgassets.id.vn; do
+            echo "=== DNS ${name} ==="
+            dig +short "$name" CNAME || true
+            dig +short "$name" A || true
+            dig +short "$name" AAAA || true
+          done
+      - name: Compare public Worker vs custom hostname
+        run: |
+          for url in \
+            https://free-games-messenger.robloxphu113.workers.dev/health \
+            https://free-games-messenger.robloxphu113.workers.dev/ \
+            https://freegames.fgassets.id.vn/health \
+            https://freegames.fgassets.id.vn/ \
+            https://fgassets.id.vn/; do
+            echo "=== HTTP ${url} ==="
+            curl --http1.1 -sS -m 15 -D /tmp/fgha-headers -o /tmp/fgha-body \
+              -w 'status=%{http_code} effective_url=%{url_effective} remote_ip=%{remote_ip} size=%{size_download}\n' \
+              "$url" || true
+            grep -iE '^(server:|cf-ray:|cf-mitigated:|location:|content-type:|www-authenticate:|vary:|cache-control:)' /tmp/fgha-headers || true
+            head -c 300 /tmp/fgha-body | tr '\n' ' ' || true
+            echo
+          done
