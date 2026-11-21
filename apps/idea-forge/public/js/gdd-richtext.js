@@ -102,17 +102,38 @@ export function initGddRichToolbar(toolbar,editorSource,onChange){
  const sync=()=>{
   if(settingControls)return;
   const sel=getSelection();
-  const editor=nearestEditable(sel?.anchorNode)||savedEditor;
+  const selectionNode=sel?.focusNode||sel?.anchorNode;
+  const editor=nearestEditable(selectionNode)||savedEditor;
   if(!editor?.isConnected||!editor.closest(".gdd-document-editor"))return;
-  const target=sel?.anchorNode?.nodeType===1?sel.anchorNode:sel?.anchorNode?.parentElement;
-  const element=target&&editor.contains(target)?target:editor;
+  // Prefer the leaf containing the caret/end of selection, not the A4 sheet.
+  const leaf=selectionNode?.nodeType===1?selectionNode:selectionNode?.parentElement;
+  const element=leaf&&editor.contains(leaf)?leaf:editor;
   const style=window.getComputedStyle(element);
+  const status=toolbar.querySelector("#gddSelectionStatus");
+  if(status){
+   const name=editor.matches("[data-gdd-title]")?"Tên game":
+    editor.matches("[data-gdd-cover],[data-gdd-cover-label]")?"Trang bìa":
+    editor.matches(".gdd-chapter-name")?"Tên chương":
+    editor.matches("[data-gdd-header]")?"Đầu trang":
+    editor.matches("[data-gdd-footer]")?"Cuối trang":
+    editor.matches("[data-gdd-page-number]")?"Số trang":"Nội dung chương";
+   status.textContent=name+" · "+Math.round(parseFloat(style.fontSize)||14)+" px";
+  }
   settingControls=true;
   const font=toolbar.querySelector('select[data-rich="font"]');
   if(font){
    const family=style.fontFamily.replace(/["']/g,"").split(",")[0].trim().toLowerCase();
    const match=[...font.options].find(option=>option.value.toLowerCase()===family);
    if(match)font.value=match.value;
+   else if(family){
+    const dynamic=font.querySelector('option[data-dynamic="true"]');
+    dynamic?.remove();
+    const option=document.createElement("option");
+    option.value=style.fontFamily.replace(/["']/g,"").split(",")[0].trim();
+    option.textContent=option.value;
+    option.dataset.dynamic="true";
+    font.append(option);font.value=option.value;
+   }
   }
   const size=toolbar.querySelector('select[data-rich="size"]');
   if(size)ensureSizeOption(size,Math.round(parseFloat(style.fontSize)||14));
