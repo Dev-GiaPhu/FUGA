@@ -484,7 +484,7 @@ test("hub footer uses a right-aligned version instead of an invented slogan",()=
  const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  assert.doesNotMatch(hub,/ONE ECOSYSTEM\. DISTINCT IDEAS\./);
  assert.match(hub,/<span class="footer-version">FG&amp;UA <strong>V1\.8\.2<\/strong><\/span>/);
- assert.match(idea,/© IdeaForge · V2\.3\.1/);
+ assert.match(idea,/© IdeaForge · V2\.4\.0/);
  const css=readFileSync(new URL("../public/fg-design-system.css",import.meta.url),"utf8");
  assert.match(css,/--fg-hero-display-font:"Be Vietnam Pro"/);
  assert.match(css,/html\[data-site="ideaforge"\] \.hero\.hero-clean h1/);
@@ -754,10 +754,10 @@ test("GDD and ecosystem cache-bust the changed editor modules and styles",()=>{
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  const hub=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
- assert.match(html,/src="\/js\/app\.js\?v=2\.3\.1"/);
- assert.match(html,/href="\/gdd-richtext\.css\?v=2\.3\.1"/);
+ assert.match(html,/src="\/js\/app\.js\?v=2\.4\.0"/);
+ assert.match(html,/href="\/gdd-richtext\.css\?v=2\.4\.0"/);
  assert.match(hub,/href="\/ecosystem\/hub\.css\?v=2\.3\.1"/);
- assert.match(app,/from "\.\/gdd-document\.js\?v=2\.3\.1"/);
+ assert.match(app,/from "\.\/gdd-document\.js\?v=2\.4\.0"/);
 });
 test("PDF progress overlay exists and provides a popup-blocked fallback",()=>{
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
@@ -801,6 +801,66 @@ test("cover: centered console logo, GAME DESIGN DOCUMENT then game name, project
 });
 
 
+
+test("Word export has valid ZIP central headers, aligned cover metadata and aspect-preserving image",async()=>{
+ const p={title:"Puzzle Adventure",gdd:{title:"Puzzle Adventure",
+  cover:{author:"Gia Phú",members:"Gia Phú\nDr.Doom\nMr.Beast",
+   labels:{author:"Chủ dự án",members:"Thành viên"},
+   logoWidth:60,styles:{title:{fontSize:64,color:"#e45727"},members:{fontSize:22}}},
+  pageDecor:{header:"Tiêu đề tùy chỉnh",footer:"Footer tùy chỉnh"},
+  sections:[{id:"overview",title:"Tổng quan",content:"Game design document"}]}};
+ const zip=new Uint8Array(await createDocx(p).arrayBuffer());
+ const data=new DataView(zip.buffer);
+ let central=0;
+ for(let i=0;i<=zip.length-46;i++){
+  if(data.getUint32(i,true)!==0x02014b50)continue;
+  central++;
+  assert.equal(data.getUint16(i+6,true),20,"ZIP version required must be 2.0");
+  assert.equal(data.getUint16(i+8,true),0x800,"ZIP flags must be at offset 8");
+  assert.equal(data.getUint16(i+10,true),0,"ZIP uses stored files");
+ }
+ assert.equal(central,8,"DOCX package should contain eight OOXML entries");
+ const xml=documentXML(p);
+ assert.match(xml,/<w:tbl>/);
+ assert.match(xml,/Chủ dự án/);
+ assert.match(xml,/Thành viên/);
+ assert.match(xml,/<w:br\/>/);
+ assert.match(xml,/<w:sz w:val="96"\/>/);
+ const ext=xml.match(/<wp:extent cx="(\d+)" cy="(\d+)"\/>/);
+ assert.ok(ext,"Cover image must include a size");
+ assert.ok(+ext[1]>0&&+ext[2]>0);
+ assert.match(headerXML(p),/Tiêu đề tùy chỉnh/);
+ assert.match(footerXML(p),/Footer tùy chỉnh/);
+});
+test("All GDD paper elements support editing and the toolbar stays below site header",()=>{
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/gdd-richtext.css",import.meta.url),"utf8");
+ const editor=readFileSync(new URL("../public/js/gdd-inline-editor.js",import.meta.url),"utf8");
+ const toolbar=readFileSync(new URL("../public/js/gdd-richtext.js",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ assert.match(css,/#gddFormatToolbar\s*\{[\s\S]*?top:80px/);
+ assert.match(css,/\.gdd-ai-rail\s*\{/);
+ assert.match(html,/id="gddLogoSize"/);
+ assert.match(html,/id="aiRefine"/);
+ assert.match(html,/id="aiReview"/);
+ assert.match(editor,/data-gdd-header/);
+ assert.match(editor,/data-gdd-footer/);
+ assert.match(editor,/data-gdd-cover-label/);
+ assert.match(editor,/event\.key!=="Tab"/);
+ assert.match(toolbar,/getComputedStyle/);
+ assert.match(toolbar,/selectionchange/);
+ assert.match(toolbar,/formattingRoot\(editor,"fontSize"/);
+ assert.match(app,/page\.gdd\.cover\.styles\.title/);
+ assert.match(app,/updatePageDecoration/);
+});
+test("GDD AI diagnostics run on the Worker rather than being displayed in the editor",()=>{
+ const worker=readFileSync(new URL("../src/index.js",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ assert.match(worker,/Cloudflare Worker logs|Cloudflare-only diagnostic/);
+ assert.match(worker,/aiLog\("response"/);
+ assert.doesNotMatch(app,/console\.log\("IdeaForge AI"/);
+ assert.match(worker,/thinkingLevel:type==="gdd"\?"medium":"low"/);
+});
 test("GDD V2.2 has accessible rich text controls and matching Word/PDF typography",()=>{
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  const page=readFileSync(new URL("../public/js/gdd-document.js",import.meta.url),"utf8");
