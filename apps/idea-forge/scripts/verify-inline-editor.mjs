@@ -37,9 +37,9 @@ try{
  await page.waitForTimeout(900);
  const firstHTML=await root.locator('.gdd-page-editor[data-chapter-index="0"]').first().innerHTML();
  assert(/<(?:strong|b)\b|font-weight:\s*(?:bold|700)/i.test(firstHTML),"Bold did not modify selected text on the A4 page");
- const longContent=richText+"\\n"+Array.from({length:180},(_,i)=>
+ const longContent=richText+"\n"+Array.from({length:180},(_,i)=>
   "Nội dung kiểm thử tự động ngắt trang theo luồng liên tục như Word. Đoạn số "+(i+1)+"."
- ).join("\\n");
+ ).join("\n");
  await first.fill(longContent);
  await page.waitForTimeout(2600);
  const chapterPages=root.locator('.gdd-content-sheet[data-chapter-index="0"]');
@@ -85,9 +85,18 @@ try{
  await lastPage.fill("VẪN CHỈNH SỬA ĐƯỢC SAU KHI XUẤT PDF.");
  assert((await lastPage.innerText()).includes("VẪN CHỈNH SỬA ĐƯỢC"),"PDF export left paper pages read-only");
  await page.locator("#exportMenu").click();
- const popupPromise=page.waitForEvent("popup",{timeout:120000});
+ const popupEvent=page.waitForEvent("popup",{timeout:120000}).then(popup=>({popup})).catch(()=>({blocked:true}));
  await page.locator('[data-export="print"]').click();
- const popup=await popupPromise;
+ const opened=await Promise.race([
+  popupEvent,
+  page.locator("#gddExportOpen").waitFor({state:"visible",timeout:120000}).then(()=>({fallback:true}))
+ ]);
+ let popup=opened.popup;
+ if(opened.fallback){
+  const fallbackPopup=page.waitForEvent("popup",{timeout:15000});
+  await page.locator("#gddExportOpen").click();
+  popup=await fallbackPopup;
+ }
  assert((await page.locator("#gddExportTitle").innerText()).includes("PDF ĐÃ SẴN SÀNG"),
   "Print tab opened before the PDF preparation finished");
  assert(popup.url().startsWith("blob:"),"Print tab did not open the generated PDF");
