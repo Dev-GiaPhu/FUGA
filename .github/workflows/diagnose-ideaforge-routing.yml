@@ -54,3 +54,22 @@ jobs:
           }));
           if(!response.ok||!body.ok)throw Error("IdeaForge API is not healthy");
           NODE
+
+      - name: Compare Worker Gemini secret availability without exposing secret values
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const id=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
+          for(const service of ["creator-idea","fg-idea-forge"]){
+            const endpoint="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(id)+"/workers/scripts/"+encodeURIComponent(service)+"/secrets";
+            const response=await fetch(endpoint,{headers:{Authorization:"Bearer "+token}});
+            const body=await response.json().catch(()=>({}));
+            const secrets=Array.isArray(body.result)?body.result:[];
+            console.log("SECRET_AVAILABILITY",JSON.stringify({
+              service,http:response.status,success:body.success,
+              geminiApiKey:secrets.some(s=>s.name==="GEMINI_API_KEY"),
+              totalBindings:secrets.length,
+              errors:(body.errors||[]).map(x=>({code:x.code,message:x.message}))
+            }));
+          }
+          NODE
