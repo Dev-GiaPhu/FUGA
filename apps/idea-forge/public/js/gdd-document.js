@@ -1,4 +1,5 @@
 /* IdeaForge GDD pages. The same DOM is used for the on-screen preview and print/PDF. */
+import {sanitizeRichHTML} from "./gdd-richtext.js";
 export const GDD_FOOTER_URL="https://ideaforge.fgassets.id.vn";
 export const DEFAULT_GAMEPAD_SVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 170"><rect width="240" height="170" rx="24" fill="#241f23"/><path d="M56 62c-17 1-27 13-32 34l-8 33c-5 21 10 33 27 25l36-27h82l36 27c17 8 32-4 27-25l-8-33c-5-21-15-33-32-34H56Z" fill="#282327" stroke="#ec6935" stroke-width="8" stroke-linejoin="round"/><path d="M64 88v34M47 105h34" stroke="#f7e8dc" stroke-width="10" stroke-linecap="round"/><circle cx="166" cy="94" r="9" fill="#fa955f"/><circle cx="190" cy="116" r="9" fill="#fa955f"/><circle cx="115" cy="112" r="6" fill="#eec9ad"/></svg>';
 export const DEFAULT_GAMEPAD_URI="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(DEFAULT_GAMEPAD_SVG);
@@ -39,8 +40,9 @@ function makePage(host,title,number){
  const header=element(doc,"header","gdd-sheet-header","GAME DESIGN DOCUMENT - "+title);
  const content=element(doc,"div","gdd-sheet-body");
  const footer=element(doc,"footer","gdd-sheet-footer");
+ const brand=element(doc,"span","gdd-footer-brand","IdeaForge - ideaforge.fgassets.id.vn");
  const pageNo=element(doc,"span","gdd-page-number",String(number).padStart(2,"0"));
- footer.append(pageNo);
+ footer.append(brand,pageNo);
  page.append(header,content,footer);
  host.appendChild(page);
  return {node:page,body:content,number};
@@ -57,6 +59,7 @@ export function buildCover(host,project){
  const logo=element(doc,"img","gdd-cover-logo");
  logo.src=cover.logoData||DEFAULT_GAMEPAD_URI;
  logo.alt="Logo game — tay cầm console";
+ const credit=element(doc,"div","gdd-cover-credit","Trình soạn GDD bởi IdeaForge");
  const label=element(doc,"h2","gdd-cover-type","GAME DESIGN DOCUMENT");
  const title=element(doc,"h1","gdd-cover-title",project.gdd?.title||project.title||"Untitled Game");
  const details=element(doc,"dl","gdd-cover-details");
@@ -64,7 +67,7 @@ export function buildCover(host,project){
   if(!String(value||"").trim())continue;
   details.append(element(doc,"dt","",caption),element(doc,"dd","",value));
  }
- page.append(logo,label,title,details);
+ page.append(credit,logo,label,title,details);
  host.appendChild(page);
  return page;
 }
@@ -108,6 +111,95 @@ function appendFitted(page,block,createContinuation){
  }
  return page;
 }
+/* Rich text pages preserve formatting when the document overflows to another
+ * A4 sheet: clone DOM ranges, never flatten the selected spans into plain text.
+ */
+function richBlocks(html,doc){
+ const wrapper=doc.createElement("div");
+ wrapper.innerHTML=sanitizeRichHTML(html,doc);
+ const nodes=[];
+ for(const child of [...wrapper.childNodes]){
+  let block;
+  if(child.nodeType===3){
+   if(!child.textContent.trim())continue;
+   block=element(doc,"p","gdd-content-paragraph",child.textContent);
+  }else if(child.nodeType===1){
+   const tag=child.tagName.toLowerCase();
+   if(["p","div","h3","ul","ol"].includes(tag))block=child.cloneNode(true);
+   else if(tag==="h2"){
+    block=element(doc,"h3","gdd-content-paragraph");
+    block.innerHTML=child.innerHTML;
+   }else{
+    block=element(doc,"p","gdd-content-paragraph");
+    block.appendChild(child.cloneNode(true));
+   }
+   block.classList.add("gdd-content-paragraph");
+  }
+  if(block)nodes.push(block);
+ }
+ return nodes;
+}
+function splitRich(block,characters){
+ const doc=block.ownerDocument,all=block.textContent||"";
+ const nodeTexts=[];
+ const walker=doc.createTreeWalker(block,4);
+ let textNode;
+ while((textNode=walker.nextNode()))nodeTexts.push(textNode);
+ if(!nodeTexts.length)return [block.cloneNode(true),null];
+ const total=all.length;
+ const at=Math.max(0,Math.min(total,characters));
+ let pos=0,target=nodeTexts[nodeTexts.length-1],offset=target.textContent.length;
+ for(const node of nodeTexts){
+  const next=pos+node.textContent.length;
+  if(at<=next){target=node;offset=at-pos;break}
+  pos=next;
+ }
+ const first=doc.createRange(),last=doc.createRange();
+ first.selectNodeContents(block);first.setEnd(target,offset);
+ last.selectNodeContents(block);last.setStart(target,offset);
+ const left=block.cloneNode(false),right=block.cloneNode(false);
+ left.appendChild(first.cloneContents());
+ right.appendChild(last.cloneContents());
+ return [left,right];
+}
+function appendFittedRich(page,block,createContinuation){
+ let candidate=block.cloneNode(true);
+ page.body.appendChild(candidate);
+ if(!overflow(page.body))return page;
+ candidate.remove();
+ if(page.body.children.length>1){
+  page=createContinuation();
+  candidate=block.cloneNode(true);
+  page.body.appendChild(candidate);
+  if(!overflow(page.body))return page;
+  candidate.remove();
+ }
+ let remaining=block.cloneNode(true),guard=0;
+ while(remaining&&guard++<1000){
+  const len=(remaining.textContent||"").length;
+  if(!len){
+   page.body.appendChild(remaining);
+   return page;
+  }
+  let low=1,high=len,best=0;
+  while(low<=high){
+   const mid=(low+high)>>1;
+   const [test]=splitRich(remaining,mid);
+   page.body.appendChild(test);
+   const fits=!overflow(page.body);
+   test.remove();
+   if(fits){best=mid;low=mid+1}
+   else high=mid-1;
+  }
+  const count=Math.max(1,best);
+  const [left,right]=splitRich(remaining,count);
+  page.body.appendChild(left);
+  if(count>=len)break;
+  remaining=right;
+  page=createContinuation();
+ }
+ return page;
+}
 export function renderGddPages(project,host){
  if(!project||!project.gdd||!host)throw Error("A GDD project and host are required.");
  host.replaceChildren();
@@ -127,12 +219,15 @@ export function renderGddPages(project,host){
    next.body.appendChild(heading(true));
    return next;
   };
-  const blocks=contentBlocks(section.content);
+  const rich=section.html?richBlocks(section.html,host.ownerDocument):[];
+  const blocks=rich.length?rich:contentBlocks(section.content);
   if(!blocks.length){
    page.body.append(element(host.ownerDocument,"p","gdd-content-placeholder","Chương chưa có nội dung."));
    continue;
   }
-  for(const block of blocks)page=appendFitted(page,block,continuation);
+  for(const block of blocks){
+   page=block.nodeType===1?appendFittedRich(page,block,continuation):appendFitted(page,block,continuation);
+  }
  }
  if(!all.length){
   const page=make();page.body.append(element(host.ownerDocument,"p","gdd-content-placeholder","Chưa có chương GDD."));
@@ -145,6 +240,6 @@ export function fullPrintHTML(project,renderedHTML){
  return '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+
   escape(title)+" — GDD</title>"+
   '<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">'+
-  '<link rel="stylesheet" href="/gdd-pages.css"></head><body class="gdd-print-root"><div class="gdd-print-pages">'+
+  '<link rel="stylesheet" href="/gdd-pages.css"><link rel="stylesheet" href="/gdd-v21.css"><link rel="stylesheet" href="/gdd-richtext.css"></head><body class="gdd-print-root"><div class="gdd-print-pages">'+
   renderedHTML+"</div></body></html>";
 }
