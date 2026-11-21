@@ -73,7 +73,7 @@ jobs:
             const res=await fetch(url,{
               method:"PUT",headers,
               body:JSON.stringify({
-                hostname,service,enabled:true,zone_id:before.zone_id,zone_name:before.zone_name
+                hostname,service,enabled:true,override_existing_origin:true,zone_id:before.zone_id,zone_name:before.zone_name
               })
             });
             const result=await res.json();
