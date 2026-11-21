@@ -97,7 +97,7 @@ try{
   await page.locator("#gddExportOpen").click();
   popup=await fallbackPopup;
  }
- assert((await page.locator("#gddExportTitle").innerText()).includes("PDF ĐÃ SẴN SÀNG"),
+ assert((await page.locator("#gddExportTitle").textContent()).includes("PDF ĐÃ SẴN SÀNG"),
   "Print tab opened before the PDF preparation finished");
  assert(popup.url().startsWith("blob:"),"Print tab did not open the generated PDF");
  await popup.close();
