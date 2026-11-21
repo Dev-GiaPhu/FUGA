@@ -26,7 +26,7 @@ function normalizeEditorStyles(raw){
   if(Number(v.fontSize)>=8&&Number(v.fontSize)<=144)x.fontSize=Number(v.fontSize);
   if(["left","right","center","justify"].includes(v.textAlign))x.textAlign=v.textAlign;
   if(/^#[0-9a-fA-F]{6}$/.test(v.color||""))x.color=v.color;
-  if(typeof v.fontFamily==="string"&&/^[\\w -]{2,42}$/.test(v.fontFamily))x.fontFamily=v.fontFamily;
+  if(typeof v.fontFamily==="string"&&/^[\w -]{2,42}$/.test(v.fontFamily))x.fontFamily=v.fontFamily;
   if(Object.keys(x).length)out[key]=x;
  }
  return out;
@@ -35,7 +35,7 @@ function populateRich(el,markup,plain){
  if(!markup)return;
  const html=sanitizeRichHTML(markup,el.ownerDocument);
  const check=el.ownerDocument.createElement("div");check.innerHTML=html;
- const canonical=x=>String(x||"").replace(/\\s+/g," ").trim();
+ const canonical=x=>String(x||"").replace(/\s+/g," ").trim();
  if(html&&canonical(check.textContent)===canonical(plain))el.innerHTML=html;
 }
 function applyTextStyle(el,style){
@@ -43,7 +43,7 @@ function applyTextStyle(el,style){
  if(Number(style.fontSize)>=8&&Number(style.fontSize)<=144)el.style.fontSize=Number(style.fontSize)+"px";
  if(["left","right","center","justify"].includes(style.textAlign))el.style.textAlign=style.textAlign;
  if(/^#[0-9a-f]{6}$/i.test(style.color||""))el.style.color=style.color;
- if(typeof style.fontFamily==="string"&&/^[\\w -]{2,42}$/.test(style.fontFamily))el.style.fontFamily=style.fontFamily;
+ if(typeof style.fontFamily==="string"&&/^[\w -]{2,42}$/.test(style.fontFamily))el.style.fontFamily=style.fontFamily;
 }
 export function coverRows(cover){
  const c=normalizeCover(cover);
