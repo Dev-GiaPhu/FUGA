@@ -2,7 +2,8 @@ import {GROUPS,diversePick,validSelection,getKeywords} from "./keywords.js";
 import {generateOfflineConcept,generateOfflineGdd} from "./offline-engine.js";
 import {createDocx} from "./docx.js";
 import {createGddPDF,ensureGddPdfLibraries} from "./gdd-pdf.js";
-import {plainToRichHTML,sanitizeRichHTML,initGddRichToolbar} from "./gdd-richtext.js";
+import {initGddRichToolbar} from "./gdd-richtext.js";
+import {bindGddInlinePages,collectGddPageContent,captureGddCaret,restoreGddCaret} from "./gdd-inline-editor.js";
 import {runGddGeneration} from "./gdd-workflow.js";
 import {renderGddPages,fullPrintHTML,normalizeCover,EMPTY_COVER,DEFAULT_GAMEPAD_URI,coverRows} from "./gdd-document.js";
 import {icon,applyIcons} from "./icons.js";
@@ -11,7 +12,7 @@ const $=id=>document.getElementById(id);
 const escapeHTML=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const STORE="fg-idea-forge-projects-v1";
 const CHAPTERS=[["overview","Tổng quan","Ý tưởng tổng quát, tầm nhìn, đối tượng người chơi."],["gameplay","Gameplay cốt lõi","Core loop, thao tác và cảm giác chơi."],["mechanics","Cơ chế gameplay","Quy tắc, điều khiển, các hệ thống tương tác."],["progression","Tiến trình","Khó dần, nâng cấp và phần thưởng."],["world","Thế giới & cốt truyện","Bối cảnh, sự kiện, nhân vật."],["levels","Thiết kế màn chơi","Cấu trúc và nhịp trải nghiệm."],["art","Hình ảnh & giao diện","Art direction, camera, UI, UX."],["audio","Âm thanh","Nhạc nền, SFX và phản hồi."],["technical","Kỹ thuật","Nền tảng, engine và hệ thống."],["production","Kế hoạch sản xuất","MVP, milestone, phạm vi và rủi ro."],["testing","Kiểm thử","Test, tiêu chí chấp nhận và playtest."]];
-const state={selection:[0,1,2],locks:[false,false,false],recentPicks:[[],[],[]],lastAiError:"",spinCount:0,spinning:false,concept:null,ideaProjectId:null,projectId:null,chapterIndex:0,projects:[],toastTimer:null,saveTimer:null,modalAction:null,modalResolver:null,operationTimer:null,operationStart:0,operationHidden:false,aiReady:false,working:false,ideaRevision:0,activeIdeaController:null,gddJob:null,gddPreview:false};
+const state={selection:[0,1,2],locks:[false,false,false],recentPicks:[[],[],[]],lastAiError:"",spinCount:0,spinning:false,concept:null,ideaProjectId:null,projectId:null,chapterIndex:0,projects:[],toastTimer:null,saveTimer:null,modalAction:null,modalResolver:null,operationTimer:null,operationStart:0,operationHidden:false,aiReady:false,working:false,ideaRevision:0,activeIdeaController:null,gddJob:null,activeSheetEditor:null,dirtyChapters:new Set(),paginateTimer:null};
 function uid(){return typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"fg-"+Date.now()+"-"+Math.floor(Math.random()*100000);}
 function read(){try{const data=JSON.parse(localStorage.getItem(STORE)||"[]");return Array.isArray(data)?data.filter(v=>v&&typeof v==="object"&&typeof v.id==="string").slice(0,200):[];}catch{return []}}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(state.projects));$("saveStatus").textContent="ĐÃ LƯU";return true;}catch{notify("Bộ nhớ trình duyệt đã đầy. Hãy xuất bản sao lưu ngay.","error");$("saveStatus").textContent="LỖI LƯU";return false;}}
@@ -283,17 +284,15 @@ function blankGdd(title){return {title:title||"Untitled Game Design",sections:CH
 function ensureGdd(p){if(!p.gdd)p.gdd=blankGdd(p.title);if(!Array.isArray(p.gdd.revisions))p.gdd.revisions=[];p.gdd.cover=normalizeCover(p.gdd.cover);}
 function newDocument(){const p={id:uid(),title:"Untitled Game Design",createdAt:now(),updatedAt:now(),selection:null,keywords:[],concept:null,gdd:blankGdd("Untitled Game Design")};state.projects.unshift(p);state.projectId=p.id;state.chapterIndex=0;persist();renderStudio();notify("Đã tạo GDD mới.");}
 function openDocument(id){const p=state.projects.find(v=>v.id===id);if(!p)return;ensureGdd(p);state.projectId=id;state.chapterIndex=0;persist();setView("studio");}
-function renderStudio(){const p=currentProject();$("studioEmpty").hidden=!!p;$("studioWorkspace").hidden=!p;if(!p)return;ensureGdd(p);const sections=p.gdd.sections;if(!sections.length)p.gdd.sections=blankGdd(p.title).sections;if(state.chapterIndex>=p.gdd.sections.length)state.chapterIndex=0;$("gddTitle").value=p.gdd.title||p.title;$("gddMeta").textContent="GAME DESIGN DOCUMENT / "+p.gdd.sections.length+" SECTIONS / "+p.gdd.revisions.length+" REVISIONS";renderChapters();renderChapter();syncCoverFields(p);refreshGddPreview();}
+function renderStudio(){const p=currentProject();$("studioEmpty").hidden=!!p;$("studioWorkspace").hidden=!p;if(!p)return;ensureGdd(p);const sections=p.gdd.sections;if(!sections.length)p.gdd.sections=blankGdd(p.title).sections;if(state.chapterIndex>=p.gdd.sections.length)state.chapterIndex=0;$("gddTitle").value=p.gdd.title||p.title;$("gddMeta").textContent="GAME DESIGN DOCUMENT / "+p.gdd.sections.length+" SECTIONS / "+p.gdd.revisions.length+" REVISIONS";renderChapters();updateWordCount();refreshGddPreview();}
 function syncCoverFields(project){
- const cover=normalizeCover(project.gdd.cover);
- for(const input of document.querySelectorAll("[data-gdd-cover]"))input.value=cover[input.dataset.gddCover]||"";
- $("gddCoverLogoPreview").src=cover.logoData||DEFAULT_GAMEPAD_URI;
+ const img=$("gddPagesPreview")?.querySelector(".gdd-cover-logo");
+ if(img)img.src=normalizeCover(project.gdd.cover).logoData||DEFAULT_GAMEPAD_URI;
 }
 function updateCoverField(key,value){
  const p=currentProject();if(!p||!Object.hasOwn(EMPTY_COVER,key))return;
- ensureGdd(p);
- p.gdd.cover[key]=String(value).slice(0,key==="members"?550:key==="contact"?160:130);
- p.updatedAt=now();persist();refreshGddPreview();
+ p.gdd.cover[key]=String(value).slice(0,key==="members"?550:key==="contact"?160:key==="credit"||key==="documentLabel"?140:130);
+ p.updatedAt=now();persist();
 }
 async function loadCoverLogo(file){
  if(!file)return;
@@ -327,60 +326,105 @@ async function loadCoverLogo(file){
  }catch(e){notify(e.message||"Không đọc được ảnh logo.","error");}
  finally{$("gddCoverLogoFile").value="";}
 }
-function refreshGddPreview(){
+function activePageEditor(){
+ const root=$("gddPagesPreview");
+ const active=document.activeElement;
+ if(active&&root.contains(active)&&active.matches?.('.gdd-page-editor,[data-chapter-title],[data-gdd-title],[data-gdd-cover]'))
+  return active;
+ if(state.activeSheetEditor&&root.contains(state.activeSheetEditor))return state.activeSheetEditor;
+ return root.querySelector('.gdd-page-editor[data-chapter-index="'+state.chapterIndex+'"]')
+  ||root.querySelector(".gdd-page-editor");
+}
+function refreshGddPreview(bookmark=null){
  const p=currentProject(),target=$("gddPagesPreview");
  if(!p||!target)return;
- // The A4 pages are always visible while editing. They are also the exact
- // DOM captured for PDF, so printed appearance cannot drift from Studio.
  if(target.clientWidth===0){
   if($("studioView").classList.contains("active"))requestAnimationFrame(()=>{
-   if(currentProject()?.id===p.id&&target.clientWidth>0)refreshGddPreview();
+   if(currentProject()?.id===p.id&&target.clientWidth>0)refreshGddPreview(bookmark);
   });
   return;
  }
  target.hidden=false;
  const result=renderGddPages(p,target);
- $("gddEditorPanel").hidden=!!state.gddPreview;
- $("toggleGddPreview").textContent=state.gddPreview?"HIỆN BỘ SOẠN THẢO":"ẨN BỘ SOẠN THẢO";
- $("toggleGddPreview").setAttribute("aria-expanded",String(!state.gddPreview));
- $("toggleGddPreview").setAttribute("aria-pressed",String(state.gddPreview));
+ bindGddInlinePages(target,{
+  onChapterFocus:(index,editor)=>{
+   state.chapterIndex=index;
+   state.activeSheetEditor=editor;
+   renderChapters();
+  },
+  onChapterInput:(index)=>saveChapter(index),
+  onChapterBlur:()=>schedulePageLayout(),
+  onCoverInput:(key,value)=>updateCoverField(key,value),
+  onCoverBlur:()=>{const page=currentProject();if(page)persist();},
+  onTitleInput:(index,value)=>{
+   const page=currentProject();if(!page)return;
+   if(index===-1){
+    page.gdd.title=value.slice(0,160);
+    page.title=page.gdd.title||"Untitled";
+    $("gddTitle").value=page.gdd.title;
+   }else{
+    page.gdd.sections[index].title=value.slice(0,100);
+    state.chapterIndex=index;renderChapters();
+   }
+   page.updatedAt=now();persist();
+  },
+  onTitleBlur:()=>schedulePageLayout(),
+  onLogoClick:()=>$("gddCoverLogoFile").click()
+ });
  $("gddMeta").textContent="GAME DESIGN DOCUMENT / "+result.total+" TRANG / "+p.gdd.sections.length+" CHƯƠNG";
+ if(bookmark)restoreGddCaret(target,bookmark);
 }
-function toggleGddPreview(){
- if(!currentProject())return;
- if(!state.gddPreview)flushChapter();
- state.gddPreview=!state.gddPreview;
- refreshGddPreview();
- if(!state.gddPreview){
-  renderChapter();
-  $("gddEditorPanel").scrollIntoView({behavior:"smooth",block:"nearest"});
- }else{
-  $("gddPagesPreview").scrollIntoView({behavior:"smooth",block:"nearest"});
- }
+function schedulePageLayout(){
+ clearTimeout(state.paginateTimer);
+ state.paginateTimer=setTimeout(()=>{
+  if(!currentProject()||!$("studioView").classList.contains("active"))return;
+  const target=$("gddPagesPreview");
+  const focusing=!!document.activeElement?.closest?.(".gdd-page-editor");
+  const overflowing=[...target.querySelectorAll(".gdd-content-sheet .gdd-sheet-body")]
+   .some(body=>body.scrollHeight>body.clientHeight+2);
+  if(!focusing||overflowing){
+   const bookmark=captureGddCaret(target);
+   refreshGddPreview(bookmark);
+  }
+ },900);
 }
 function renderChapters(){const p=currentProject();if(!p)return;$("chapterList").innerHTML=p.gdd.sections.map((s,i)=>'<button class="chapter-link'+(i===state.chapterIndex?" active":"")+'" data-chapter="'+i+'"><span>'+String(i+1).padStart(2,"0")+'</span>'+escapeHTML(s.title)+'</button>').join("");}
-function renderChapter(){
+function renderChapter(){updateWordCount()}
+function updateWordCount(){
  const p=currentProject();if(!p)return;
- const section=p.gdd.sections[state.chapterIndex];if(!section)return;
- $("chapterTitle").textContent=section.title;
- $("chapterHint").textContent=CHAPTERS.find(c=>c[0]===section.id)?.[2]||"Chương tùy chỉnh";
- $("chapterEditor").innerHTML=section.html
-  ?sanitizeRichHTML(section.html,document)
-  :plainToRichHTML(section.content||"");
+ const text=p.gdd.sections.map(s=>s.content||"").join(" ");
+ $("wordCount").textContent=(text.trim()?text.trim().split(/\s+/).length:0)+" TỪ";
+}
+function saveChapter(index=state.chapterIndex){
+ const p=currentProject(),target=$("gddPagesPreview");
+ if(!p||!target||index<0||index>=p.gdd.sections.length)return;
+ if(!target.querySelector('.gdd-page-editor[data-chapter-index="'+index+'"]'))return;
+ const content=collectGddPageContent(target,index);
+ const chapter=p.gdd.sections[index];
+ chapter.html=content.html;
+ chapter.content=content.content;
+ p.updatedAt=now();
+ $("saveStatus").textContent="ĐANG LƯU...";
+ clearTimeout(state.saveTimer);
+ state.saveTimer=setTimeout(()=>{
+  persist();updateWordCount();schedulePageLayout();
+ },520);
+}
+function flushChapter(){
+ clearTimeout(state.saveTimer);
+ const p=currentProject();
+ if(!p)return;
+ // Explicit saves never rebuild paper; therefore the active caret stays put.
+ persist();
  updateWordCount();
 }
-function updateWordCount(){const p=currentProject();if(!p)return;const text=p.gdd.sections.map(s=>s.content||"").join(" ");$("wordCount").textContent=(text.trim()?text.trim().split(/\s+/).length:0)+" TỪ";}
-function saveChapter(){
- const p=currentProject();if(!p)return;
- const chapter=p.gdd.sections[state.chapterIndex];if(!chapter)return;
- chapter.html=sanitizeRichHTML($("chapterEditor").innerHTML,document);
- chapter.content=$("chapterEditor").innerText.replace(/\u00a0/g," ").slice(0,14000);
- p.updatedAt=now();$("saveStatus").textContent="ĐANG LƯU...";
- clearTimeout(state.saveTimer);
- state.saveTimer=setTimeout(()=>{persist();updateWordCount();refreshGddPreview();},440);
+function switchChapter(i){
+ const p=currentProject();if(!p||i<0||i>=p.gdd.sections.length)return;
+ flushChapter();state.chapterIndex=i;renderChapters();
+ const target=$("gddPagesPreview").querySelector('.gdd-content-sheet[data-chapter-index="'+i+'"]');
+ target?.scrollIntoView({behavior:"smooth",block:"start"});
+ target?.querySelector(".gdd-page-editor")?.focus({preventScroll:true});
 }
-function flushChapter(){clearTimeout(state.saveTimer);saveChapter();clearTimeout(state.saveTimer);persist();}
-function switchChapter(i){const p=currentProject();if(!p||i<0||i>=p.gdd.sections.length)return;flushChapter();if(state.gddPreview)toggleGddPreview();state.chapterIndex=i;renderChapters();renderChapter();}
 async function modifyChapter(action){
  const p=currentProject();if(!p)return;
  flushChapter();
