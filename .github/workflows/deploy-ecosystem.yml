@@ -70,6 +70,8 @@ jobs:
           fi
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Bundle PDF libraries into deployed static assets
+        run: npm run vendor
       - name: Deploy same Worker name without resetting secrets
         run: npx wrangler deploy --config wrangler.jsonc
 
