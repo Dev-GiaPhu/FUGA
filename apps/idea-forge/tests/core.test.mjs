@@ -484,7 +484,7 @@ test("hub footer uses a right-aligned version instead of an invented slogan",()=
  const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  assert.doesNotMatch(hub,/ONE ECOSYSTEM\. DISTINCT IDEAS\./);
  assert.match(hub,/<span class="footer-version">FG&amp;UA <strong>V1\.8\.2<\/strong><\/span>/);
- assert.match(idea,/© IdeaForge · V2\.0\.0/);
+ assert.match(idea,/© IdeaForge · V2\.1\.0/);
  const css=readFileSync(new URL("../public/fg-design-system.css",import.meta.url),"utf8");
  assert.match(css,/--fg-hero-display-font:"Be Vietnam Pro"/);
  assert.match(css,/html\[data-site="ideaforge"\] \.hero\.hero-clean h1/);
@@ -566,7 +566,7 @@ test("GDD cover has editable metadata, default console icon and optional PNG upl
  assert.equal(normalized.version,"2.0");
  assert.ok(normalized.logoData.startsWith("data:image/png;base64,"));
  assert.equal(normalizeCover({logoData:"javascript:alert(1)"}).logoData,"");
- assert.equal(coverRows(normalized).length,5);
+ assert.equal(coverRows(normalized).length,6);
  assert.match(DEFAULT_GAMEPAD_URI,/gamepad|svg/);
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  for(const id of ["gddCoverSettings","gddChooseLogo","gddResetLogo","gddCoverLogoFile","gddPagesPreview","toggleGddPreview"]){
@@ -598,7 +598,7 @@ test("print and in-app preview share A4 layout and keep all paragraphs",()=>{
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
  assert.doesNotMatch(app,/windowRef\.addEventListener\("load"/);
  assert.match(app,/createGddPDF\(target/);
- assert.doesNotMatch(app,/window\.print\(\)/);
+ assert.doesNotMatch(app,/(?:windowRef|printTab)\.print\(\)/);
  assert.match(printable,/Be\+Vietnam\+Pro/);
 });
 
@@ -680,7 +680,7 @@ test("banner uploader is visible on IdeaForge, with three GitHub slots and priva
  assert.match(js,/new Image\(\)/);
  assert.match(js,/7400/);
  assert.match(css,/hero-clean/);
- assert.equal(resolveAssetPath("/banners/idea-01.png"),"/banners/idea-01.png");
+ assert.match(js,/BANNER_PATHS=\["\/banners\/idea-01\.png"/);
  assert.ok(readFileSync(new URL("../public/banners/README.md",import.meta.url),"utf8").includes("idea-03.png"));
 });
 
@@ -726,7 +726,8 @@ test("print generation creates a real multipage PDF from the on-screen A4 sheets
  assert.ok(calls.filter(x=>x[0]==="image").every(x=>x[3]===0&&x[4]===0&&x[5]===210&&x[6]===297));
  assert.deepEqual(pages.map(x=>x.style.zoom),[".5",".5",".5"]);
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
- assert.doesNotMatch(app,/window\.open\("","_blank"\)/);
+ assert.match(app,/printTab\.location\.replace\(url\)/);
+ assert.doesNotMatch(app,/windowRef\.document\.write\(/);
  assert.match(app,/download\(pdf,filename\)/);
  assert.match(app,/window\.URL|URL\.createObjectURL/);
 });
