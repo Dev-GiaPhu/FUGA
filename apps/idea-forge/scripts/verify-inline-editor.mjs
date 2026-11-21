@@ -37,6 +37,15 @@ try{
  await page.waitForTimeout(900);
  const firstHTML=await root.locator('.gdd-page-editor[data-chapter-index="0"]').first().innerHTML();
  assert(/<(?:strong|b)\b|font-weight:\s*(?:bold|700)/i.test(firstHTML),"Bold did not modify selected text on the A4 page");
+ const longContent=richText+"\\n"+Array.from({length:180},(_,i)=>
+  "Nội dung kiểm thử tự động ngắt trang theo luồng liên tục như Word. Đoạn số "+(i+1)+"."
+ ).join("\\n");
+ await first.fill(longContent);
+ await page.waitForTimeout(2600);
+ const chapterPages=root.locator('.gdd-content-sheet[data-chapter-index="0"]');
+ assert(await chapterPages.count()>1,"Long chapter content did not flow to continuation A4 pages");
+ assert(await chapterPages.locator(".gdd-content-heading").count()===1,"Chapter heading was repeated on a continuation page");
+ assert(await root.locator('.gdd-content-sheet[data-chapter-continuation="true"]').count()>0,"Continuation pages were not marked");
  const secondContent="CHƯƠNG HAI CŨNG CHỈNH SỬA TRỰC TIẾP TRÊN TRANG A4.";
  await root.locator('.gdd-page-editor[data-chapter-index="1"]').first().fill(secondContent);
  await root.locator(".gdd-cover-title").click();
@@ -52,14 +61,20 @@ try{
  assert((await root.locator('[data-gdd-cover="author"]').innerText()).includes("Người kiểm thử"),"Edited cover metadata was not persisted");
  assert((await root.locator('.gdd-page-editor[data-chapter-index="0"]').first().innerText()).includes(richText),"Edited chapter text was not persisted");
  assert((await root.locator('.gdd-page-editor[data-chapter-index="1"]').first().innerText()).includes(secondContent),"Second chapter was not editable or persisted");
+ const restoredChapterPages=root.locator('.gdd-content-sheet[data-chapter-index="0"]');
+ assert(await restoredChapterPages.count()>1,"Chapter page breaks were not restored");
+ assert(await restoredChapterPages.locator(".gdd-content-heading").count()===1,"Chapter heading repeated after reload");
  assert(await root.locator(".gdd-sheet").first().getAttribute("data-page")==="cover","Document order changed on reload");
  await page.screenshot({path:join(proof,"gdd-inline-editor.png"),fullPage:false});
+ await page.locator("#exportMenu").click();
+ const downloadPromise=page.waitForEvent("download",{timeout:120000});
+ await page.locator('[data-export="pdf"]').click();
+ const overlay=page.locator("#gddExportOverlay");
+ await overlay.waitFor({state:"visible",timeout:10000});
+ assert((await page.locator("#gddExportTitle").innerText()).includes("PDF"),"PDF progress overlay has no export status");
  const [download]=await Promise.all([
-  page.waitForEvent("download",{timeout:120000}),
-  (async()=>{
-   await page.locator("#exportMenu").click();
-   await page.locator('[data-export="pdf"]').click();
-  })()
+  downloadPromise,
+  overlay.waitFor({state:"hidden",timeout:120000})
  ]);
  const path=await download.path();
  const bytes=await readFile(path);
@@ -69,9 +84,19 @@ try{
  const lastPage=root.locator(".gdd-page-editor").last();
  await lastPage.fill("VẪN CHỈNH SỬA ĐƯỢC SAU KHI XUẤT PDF.");
  assert((await lastPage.innerText()).includes("VẪN CHỈNH SỬA ĐƯỢC"),"PDF export left paper pages read-only");
+ await page.locator("#exportMenu").click();
+ const popupPromise=page.waitForEvent("popup",{timeout:120000});
+ await page.locator('[data-export="print"]').click();
+ const popup=await popupPromise;
+ assert((await page.locator("#gddExportTitle").innerText()).includes("PDF ĐÃ SẴN SÀNG"),
+  "Print tab opened before the PDF preparation finished");
+ assert(popup.url().startsWith("blob:"),"Print tab did not open the generated PDF");
+ await popup.close();
  console.log("GDD_REAL_BROWSER_OK",JSON.stringify({
   coverFirst:true,editablePages:true,persistedTitle:true,persistedChapter:true,
-  formattedText:true,secondChapterEditable:true,editableAfterPDF:true,pdfBytes:bytes.length,initialPages,jsErrors:errors
+  formattedText:true,secondChapterEditable:true,chapterContinuesWithoutRepeatedHeading:true,
+  pdfProgressOverlay:true,pdfOpensAfterComplete:true,editableAfterPDF:true,
+  pdfBytes:bytes.length,initialPages,jsErrors:errors
  }));
  assert(errors.length===0,"Uncaught browser error: "+errors.join("; "));
 }catch(error){
