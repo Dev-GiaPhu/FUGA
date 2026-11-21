@@ -510,3 +510,10 @@ html[data-theme="dark"] .header{background:rgba(18,18,22,.95)!important;border-c
  .coffee-panel{padding:20px}
  .coffee-dialog{width:calc(100vw - 24px)}
 }
+
+/* One consolidated ecosystem link — no direct cross-links to other sites. */
+.fg-ecosystem-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:39px;padding:8px 11px;border:1px solid rgba(238,99,49,.32);border-radius:9px;background:var(--fg-soft);color:var(--orange);font-size:11px;font-weight:800;white-space:nowrap;flex-shrink:0;transition:background .2s,border-color .2s,transform .2s,color .2s}
+.fg-ecosystem-link svg{height:17px;width:17px;flex:none}
+.fg-ecosystem-link:hover{border-color:var(--orange);background:rgba(238,99,49,.14);color:var(--orange);transform:translateY(-1px)}
+@media(max-width:1370px){.fg-ecosystem-link{padding:8px 9px}.fg-ecosystem-link span{display:none}}
+@media(max-width:640px){.fg-ecosystem-link{min-width:36px;min-height:37px;padding:8px}.fg-ecosystem-link svg{height:17px;width:17px}}
