@@ -1,4 +1,4 @@
-name: Deploy IdeaForge V2.4.1 to its existing domain
+name: Deploy IdeaForge V2.4.2 to its existing domain
 on:
   push:
     branches: [main]
@@ -39,10 +39,10 @@ jobs:
           const host="https://creator-idea.robloxphu113.workers.dev";
           const page=await fetch(host+"/?verify=v241");
           const html=await page.text();
-          if(page.status!==200||!html.includes("© IdeaForge · V2.4.1")||!html.includes("keywordModeManual")||!html.includes("manualCreateGdd")||!html.includes("gddKeywordSetup")||!html.includes("gddFormatToolbar")||!html.includes("ideaBannerLayer")||html.includes("ideaBannerManage")||html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
-            throw Error("The deployed Worker did not return the expected banner-only V2.4.1 app.");
+          if(page.status!==200||!html.includes("© IdeaForge · V2.4.2")||!html.includes("keywordModeManual")||!html.includes("manualCreateGdd")||!html.includes("gddKeywordSetup")||!html.includes("gddFormatToolbar")||!html.includes("ideaBannerLayer")||html.includes("ideaBannerManage")||html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
+            throw Error("The deployed Worker did not return the expected banner-only V2.4.2 app.");
           }
-          const manual=await fetch(host+"/js/manual-keywords.js?v=2.4.1");
+          const manual=await fetch(host+"/js/manual-keywords.js?v=2.4.2");
           const manualSource=await manual.text();
           if(!manual.ok||!manualSource.includes("manualKeywordsFromValues"))
             throw Error("Manual three-keyword module was not published.");
@@ -60,7 +60,7 @@ jobs:
               throw Error("Missing PDF library in published Worker: "+vendor);
             console.log("PDF_LIBRARY_OK",vendor,src.length);
           }
-          console.log("DEPLOYED_APP_OK","V2.4.1 no banner manager");
+          console.log("DEPLOYED_APP_OK","V2.4.2 no banner manager");
           NODE
       - name: Reattach the domain to the original Gemini-enabled Worker with updated app
         shell: bash
@@ -112,7 +112,7 @@ jobs:
             try{
               const r=await fetch(url,{headers:{"Cache-Control":"no-cache"}});
               const html=await r.text();
-              if(r.ok&&html.includes("© IdeaForge · V2.4.1")&&html.includes("keywordModeManual")&&html.includes("manualCreateGdd")&&html.includes("gddKeywordSetup")&&html.includes("gddFormatToolbar")&&html.includes("gdd-document-editor")&&!html.includes('id="gddEditorPanel"')&&html.includes("ideaBannerLayer")&&!html.includes("ideaBannerManage")&&!html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
+              if(r.ok&&html.includes("© IdeaForge · V2.4.2")&&html.includes("keywordModeManual")&&html.includes("manualCreateGdd")&&html.includes("gddKeywordSetup")&&html.includes("gddFormatToolbar")&&html.includes("gdd-document-editor")&&!html.includes('id="gddEditorPanel"')&&html.includes("ideaBannerLayer")&&!html.includes("ideaBannerManage")&&!html.includes("DESIGNED FOR GAME MAKERS · V1.7.0")){
                 const api=await fetch("https://ideaforge.fgassets.id.vn/api/status",{headers:{"Cache-Control":"no-cache"}});
                 const status=await api.json();
                 if(!api.ok||!status.ok||status.aiConfigured!==true){
@@ -124,7 +124,7 @@ jobs:
                   if(image.status!==200)throw Error("Public domain missing banner: "+file);
                 }
                 console.log("GEMINI_AND_BANNERS_OK");
-                console.log("PUBLIC_IDEAFORGE_OK","V2.4.1 on ideaforge.fgassets.id.vn");
+                console.log("PUBLIC_IDEAFORGE_OK","V2.4.2 on ideaforge.fgassets.id.vn");
                 process.exit(0);
               }
               console.log("DOMAIN_PROPAGATION",i+1,"HTTP",r.status);
