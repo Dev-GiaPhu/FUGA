@@ -615,6 +615,7 @@ function setGddPdfOverlay({title,message,page=0,total=0,ready=false,actions=fals
  const overlay=$("gddExportOverlay");
  if(!overlay)return;
  overlay.hidden=false;overlay.setAttribute("aria-hidden","false");
+ overlay.dataset.exportState=ready?"ready":"working";
  overlay.classList.toggle("is-ready",ready);
  overlay.querySelector(".gdd-export-dialog")?.setAttribute("aria-busy",String(!ready));
  $("gddExportTitle").textContent=title;
