@@ -73,3 +73,34 @@ jobs:
             }));
           }
           NODE
+
+      - name: Verify published GDD 2.2 editor and PDF asset bundles
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const site="https://ideaforge.fgassets.id.vn";
+          const read=async path=>{
+            const res=await fetch(site+path,{headers:{"Cache-Control":"no-cache"}});
+            const body=await res.text();
+            return {status:res.status,type:res.headers.get("content-type")||"",body};
+          };
+          const home=await read("/?gdd_smoke_v220=1");
+          const ok=home.status===200&&home.body.includes("© IdeaForge · V2.2.0")
+            &&home.body.includes('id="gddFormatToolbar"')
+            &&home.body.includes('id="toggleGddPreview"')
+            &&!home.body.includes("DESIGNED FOR GAME MAKERS · V1.7.0");
+          console.log("GDD_EDITOR_LIVE",JSON.stringify({http:home.status,correctVersion:ok}));
+          if(!ok)throw Error("Public site is missing GDD V2.2.0 editor");
+          for(const file of ["html2canvas.min.js","jspdf.umd.min.js"]){
+            const response=await read("/vendor/"+file);
+            const ready=response.status===200&&response.body.length>20000
+              &&(/javascript/i.test(response.type)||/function|module\.exports/.test(response.body));
+            console.log("GDD_PDF_LIBRARY_LIVE",JSON.stringify({file,http:response.status,bytes:response.body.length,ready}));
+            if(!ready)throw Error("Public PDF library is not available: "+file);
+          }
+          const script=await read("/js/gdd-document.js");
+          if(script.status!==200||!script.body.includes("Trình soạn GDD bởi IdeaForge")
+             ||!script.body.includes("IdeaForge - ideaforge.fgassets.id.vn"))
+             throw Error("Public GDD cover/footer changes are missing");
+          console.log("GDD_COVER_FOOTER_LIVE","OK");
+          NODE
