@@ -1,0 +1,107 @@
+name: Activate IdeaForge V2.1.1 on its existing domain
+on:
+  push:
+    paths:
+      - '.github/workflows/activate-ideaforge-v211.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  activate:
+    name: Verify, deploy, and attach only ideaforge.fgassets.id.vn
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/idea-forge
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Verify IdeaForge and the published PNG files
+        run: npm run check
+      - name: Deploy the existing fg-idea-forge Worker
+        run: npx wrangler deploy --config wrangler.jsonc
+      - name: Confirm deployed Worker serves release and all three images
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const host="https://fg-idea-forge.robloxphu113.workers.dev";
+          const page=await fetch(host+"/?verify=v211");
+          const html=await page.text();
+          if(page.status!==200||!html.includes("© IdeaForge · V2.1.1")||!html.includes("ideaBannerLayer")||html.includes("ideaBannerManage")){
+            throw Error("The deployed Worker did not return the expected banner-only V2.1.1 app.");
+          }
+          for(const file of ["idea-01.png","idea-02.png","idea-03.png"]){
+            const res=await fetch(host+"/banners/"+file,{method:"HEAD"});
+            if(res.status!==200||!res.headers.get("content-type")?.includes("image/png"))
+              throw Error("Published image unavailable: "+file+" (HTTP "+res.status+")");
+            console.log("PUBLISHED_BANNER_OK",file);
+          }
+          console.log("DEPLOYED_APP_OK","V2.1.1 no banner manager");
+          NODE
+      - name: Move the EXISTING IdeaForge domain from the legacy Worker to the deployed app
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token=process.env.CLOUDFLARE_API_TOKEN;
+          if(!account||!token)throw Error("Cloudflare credentials not configured");
+          const hostname="ideaforge.fgassets.id.vn";
+          const service="fg-idea-forge";
+          const url="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/workers/domains";
+          const headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"};
+          const list=async()=>{
+            const res=await fetch(url,{headers});
+            const json=await res.json();
+            if(!res.ok||!json.success||!Array.isArray(json.result))throw Error("Cannot inspect existing Cloudflare Worker domains");
+            const matches=json.result.filter(x=>x.hostname===hostname);
+            if(matches.length!==1)throw Error("Expected exactly one existing IdeaForge custom domain; refusing to change any other route");
+            return matches[0];
+          };
+          const before=await list();
+          console.log("IDEAFORGE_BEFORE",JSON.stringify({hostname:before.hostname,service:before.service}));
+          if(!["creator-idea",service].includes(before.service))throw Error("Unexpected existing owner; refusing domain transfer");
+          if(before.zone_name!=="fgassets.id.vn"||!before.zone_id)throw Error("Unexpected Cloudflare zone");
+          if(before.service!==service){
+            const res=await fetch(url,{
+              method:"PUT",headers,
+              body:JSON.stringify({
+                hostname,service,enabled:true,zone_id:before.zone_id,zone_name:before.zone_name
+              })
+            });
+            const result=await res.json();
+            if(!res.ok||!result.success){
+              console.log("DOMAIN_TRANSFER_ERRORS",JSON.stringify((result.errors||[]).map(x=>({code:x.code,message:x.message}))));
+              throw Error("Cloudflare rejected the domain transfer");
+            }
+          }
+          const after=await list();
+          console.log("IDEAFORGE_AFTER",JSON.stringify({hostname:after.hostname,service:after.service,enabled:after.enabled}));
+          if(after.service!==service||after.enabled!==true)throw Error("New domain binding not confirmed");
+          console.log("UNRELATED_DOMAINS_UNCHANGED: only "+hostname+" was modified");
+          NODE
+      - name: Verify the public custom domain renders the new app
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const url="https://ideaforge.fgassets.id.vn/?if_version=211";
+          for(let i=0;i<8;i++){
+            try{
+              const r=await fetch(url,{headers:{"Cache-Control":"no-cache"}});
+              const html=await r.text();
+              if(r.ok&&html.includes("© IdeaForge · V2.1.1")&&html.includes("ideaBannerLayer")&&!html.includes("ideaBannerManage")){
+                console.log("PUBLIC_IDEAFORGE_OK","V2.1.1 on ideaforge.fgassets.id.vn");
+                process.exit(0);
+              }
+              console.log("DOMAIN_PROPAGATION",i+1,"HTTP",r.status);
+            }catch(e){console.log("DOMAIN_PROPAGATION",i+1,String(e.message||e))}
+            await new Promise(r=>setTimeout(r,3000));
+          }
+          throw Error("Domain binding succeeded but the new page could not yet be verified publicly");
+          NODE
