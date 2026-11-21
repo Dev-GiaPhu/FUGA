@@ -239,6 +239,23 @@
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="gddExportOverlay" class="gdd-export-overlay" hidden aria-hidden="true">
+    <section class="gdd-export-dialog" role="dialog" aria-modal="true" aria-labelledby="gddExportTitle" aria-describedby="gddExportMessage" aria-busy="true">
+      <div id="gddExportSpinner" class="gdd-export-spinner" aria-hidden="true"></div>
+      <div class="gdd-export-eyebrow">IDEAFORGE / DOCUMENT EXPORT</div>
+      <h2 id="gddExportTitle">ĐANG CHUẨN BỊ PDF</h2>
+      <p id="gddExportMessage" aria-live="polite">Đang chuẩn bị tài liệu và dựng các trang A4...</p>
+      <div class="gdd-export-progress" role="progressbar" aria-label="Tiến độ xuất PDF" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span id="gddExportProgressBar"></span>
+      </div>
+      <div id="gddExportProgressText" class="gdd-export-progress-text">Đang khởi tạo...</div>
+      <div class="gdd-export-actions">
+        <button id="gddExportOpen" class="primary-btn compact" type="button" hidden>MỞ PDF TRONG TAB MỚI ↗</button>
+        <button id="gddExportDownload" class="secondary-btn compact" type="button" hidden>TẢI PDF VỀ MÁY</button>
+        <button id="gddExportClose" class="secondary-btn compact" type="button" hidden>ĐÓNG</button>
+      </div>
+    </section>
+  </div>
   <div id="modal" class="modal-backdrop" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-top"><div class="modal-identity"><span class="modal-glyph" data-icon="file-pen-line"></span><div><div class="modal-eyebrow">IDEAFORGE / EDITOR</div><h3 id="modalTitle">Thông báo</h3></div></div><button id="modalClose" aria-label="Đóng" data-icon="x"></button></div><div id="modalBody" class="modal-body"></div><div class="modal-actions"><button id="modalCancel" class="secondary-btn compact" data-icon="x">Đóng</button><button id="modalConfirm" class="primary-btn compact" data-icon="check" hidden>Xác nhận</button></div></div></div>
 </body>
 </html>
