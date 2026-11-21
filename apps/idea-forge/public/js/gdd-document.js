@@ -273,6 +273,8 @@ export function renderGddPages(project,host){
    h.append(element(host.ownerDocument,"span","gdd-chapter-prefix",String(i+1).padStart(2,"0")+" / "));
    const name=element(host.ownerDocument,"span","gdd-chapter-name",String(section.title||"Chương"));
    name.dataset.chapterTitle=String(i);
+   populateRich(name,section.richTitle,section.title||"Chương");
+   applyTextStyle(name,section.titleStyle);
    h.append(name);
    return h;
   };
