@@ -229,3 +229,15 @@ html[data-site="ideaforge"] .footer>div:first-child>strong>span{color:#e45727!im
  .gdd-ai-action{flex:1 1 170px}
 }
 @media print{.gdd-ai-rail{display:none!important}}
+
+/* Editor selection feedback and a proportional cover-logo size control. */
+#gddFormatToolbar button.is-active{border-color:var(--orange,#e45727);color:var(--orange,#e45727);
+ background:color-mix(in srgb,var(--orange,#e45727) 9%,var(--panel))}
+.gdd-logo-scale{display:flex;align-items:center;gap:7px;white-space:nowrap;
+ color:var(--muted);font:800 10px "Be Vietnam Pro",sans-serif}
+.gdd-logo-scale input{width:94px;accent-color:var(--orange,#e45727)}
+.gdd-logo-scale output{min-width:38px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.gdd-document-editor .gdd-sheet{scroll-margin-top:calc(94px + var(--gdd-toolbar-height,180px))}
+@media(max-width:1150px) and (min-width:751px){
+ .gdd-ai-rail{top:50%;bottom:auto;right:10px;transform:translateY(-50%);width:181px}
+}
