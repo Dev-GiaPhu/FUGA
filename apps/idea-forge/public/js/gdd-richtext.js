@@ -69,36 +69,56 @@ function command(editor,name,value=null){
  if(typeof document.execCommand==="function")
   document.execCommand(name,false,value);
 }
-export function initGddRichToolbar(toolbar,editor,onChange){
- if(!toolbar||!editor)return;
- let savedRange=null;
+export function initGddRichToolbar(toolbar,editorSource,onChange){
+ if(!toolbar)return;
+ let savedRange=null,savedEditor=null;
+ const findEditor=()=>{
+  const candidate=typeof editorSource==="function"?editorSource():editorSource;
+  return candidate?.isConnected?candidate:null;
+ };
  const updateRange=()=>{
   const sel=window.getSelection();
-  if(sel?.rangeCount&&editor.contains(sel.anchorNode))savedRange=sel.getRangeAt(0).cloneRange();
+  const editor=findEditor();
+  if(sel?.rangeCount&&editor&&editor.contains(sel.anchorNode)){
+   savedRange=sel.getRangeAt(0).cloneRange();
+   savedEditor=editor;
+  }
  };
  document.addEventListener("selectionchange",updateRange);
  const restore=()=>{
-  editor.focus();
+  const editor=savedEditor?.isConnected?savedEditor:findEditor();
+  if(!editor)return null;
+  editor.focus({preventScroll:true});
   if(savedRange&&editor.contains(savedRange.commonAncestorContainer)){
-   const sel=window.getSelection();sel.removeAllRanges();sel.addRange(savedRange);
+   try{const sel=window.getSelection();sel.removeAllRanges();sel.addRange(savedRange);}
+   catch{/* Editor may have been paginated; keep its current insertion point. */}
   }
+  return editor;
  };
- const changed=()=>{updateRange();onChange?.()};
+ const changed=()=>{
+  updateRange();
+  const editor=restore();
+  if(editor)onChange?.(editor);
+ };
  toolbar.querySelectorAll("button[data-command]").forEach(button=>{
   button.addEventListener("mousedown",e=>e.preventDefault());
   button.addEventListener("click",()=>{
-   restore();
-   command(editor,button.dataset.command);
+   const editor=restore();
+   if(!editor)return;
+   if(typeof document.execCommand==="function")
+    document.execCommand(button.dataset.command,false,null);
    changed();
   });
  });
  toolbar.querySelectorAll("select[data-rich]").forEach(select=>{
   select.addEventListener("pointerdown",updateRange);
   select.addEventListener("change",()=>{
-   restore();
-   if(select.dataset.rich==="font")command(editor,"fontName",select.value);
+   const editor=restore();
+   if(!editor)return;
+   if(select.dataset.rich==="font")document.execCommand("fontName",false,select.value);
    else if(select.dataset.rich==="size"){
-    command(editor,"fontSize","7");
+    // Browser fontSize operates on selected text, not the whole page.
+    document.execCommand("fontSize",false,"7");
     for(const font of editor.querySelectorAll('font[size="7"]')){
      font.removeAttribute("size");font.style.fontSize=select.value+"px";
     }
@@ -109,11 +129,11 @@ export function initGddRichToolbar(toolbar,editor,onChange){
  toolbar.querySelectorAll('input[type="color"][data-rich]').forEach(input=>{
   input.addEventListener("pointerdown",updateRange);
   input.addEventListener("input",()=>{
-   restore();
-   command(editor,input.dataset.rich==="highlight"?"hiliteColor":"foreColor",input.value);
+   const editor=restore();
+   if(!editor)return;
+   document.execCommand(input.dataset.rich==="highlight"?"hiliteColor":"foreColor",false,input.value);
    changed();
   });
  });
- editor.addEventListener("keyup",updateRange);
- editor.addEventListener("mouseup",updateRange);
+ toolbar.addEventListener("mousedown",updateRange,true);
 }
