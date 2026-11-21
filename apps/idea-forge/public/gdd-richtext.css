@@ -1,0 +1,68 @@
+/* IdeaForge GDD 2.2: functional rich-text toolbar and immediate editor controls. */
+.gdd-format-toolbar{
+ display:flex;align-items:end;flex-wrap:wrap;gap:7px;
+ padding:11px 12px 13px;margin:0 0 14px;
+ border:1px solid var(--line);border-radius:7px;
+ background:var(--panel2,var(--panel));
+ position:relative;z-index:1;
+}
+.gdd-format-field{display:flex;flex-direction:column;gap:5px;
+ font:700 10px/1.3 "Be Vietnam Pro",Arial,sans-serif;color:var(--muted)}
+.gdd-format-field select{
+ appearance:auto;min-width:160px;max-width:200px;height:34px;
+ color:var(--ink);background:var(--panel);border:1px solid var(--line);
+ border-radius:5px;padding:0 7px;font:500 12px "Be Vietnam Pro",sans-serif;
+}
+.gdd-size-field select{min-width:72px;max-width:88px}
+.gdd-format-toolbar button{
+ flex-shrink:0;min-width:35px;height:34px;
+ border:1px solid var(--line);border-radius:5px;
+ background:var(--panel);color:var(--ink);
+ padding:5px 9px;font:650 12px "Be Vietnam Pro",Arial,sans-serif;
+ cursor:pointer;
+}
+.gdd-format-toolbar button:hover,.gdd-format-toolbar button:focus-visible{
+ border-color:#e45727;outline:0;box-shadow:0 0 0 1px rgba(228,87,39,.16);
+}
+.gdd-format-separator{height:27px;width:1px;background:var(--line);align-self:end;margin:0 3px 3px}
+.gdd-color-control{display:inline-flex;align-items:center;gap:6px;min-height:34px;
+ border:1px solid var(--line);border-radius:5px;padding:0 8px;
+ font:700 10px "Be Vietnam Pro",sans-serif;color:var(--ink);background:var(--panel);cursor:pointer}
+.gdd-color-control input{width:23px;height:24px;min-width:23px;cursor:pointer;
+ border:0;background:none;padding:0}
+.gdd-editor-panel .gdd-rich-editor{
+ min-height:300px;max-height:750px;overflow-y:auto;
+ background:#faf9f6;color:#282529;
+ font:14px/1.7 "Be Vietnam Pro",Arial,sans-serif;
+ padding:12px;border:1px solid #ddd4cc;border-radius:4px;outline:none;
+ white-space:normal;overflow-wrap:anywhere;
+}
+.gdd-editor-panel .gdd-rich-editor:focus{border-color:#e45727;box-shadow:0 0 0 2px rgba(228,87,39,.12)}
+.gdd-rich-editor p,.gdd-rich-editor div{margin:0 0 .7em}
+.gdd-rich-editor h3{margin:12px 0 7px;font-size:18px;font-weight:750}
+.gdd-rich-editor ul,.gdd-rich-editor ol{padding-left:25px;margin:0 0 12px}
+.gdd-rich-editor li{margin-bottom:5px}
+.gdd-rich-editor:empty:before{content:attr(data-placeholder);color:#918985;pointer-events:none}
+.gdd-preview-heading{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+ flex-wrap:wrap;margin:26px 0 8px;color:var(--ink);
+ font:800 13px "Be Vietnam Pro",Arial,sans-serif}
+.gdd-preview-heading span{font-size:11px;font-weight:500;color:var(--muted)}
+.gdd-editor-panel[hidden]{display:none!important}
+.gdd-sheet-body ul.gdd-content-paragraph,.gdd-sheet-body ol.gdd-content-paragraph{
+ margin:0 0 4mm;padding-left:7mm;font-size:10pt;line-height:1.7;
+}
+.gdd-sheet-body li{margin:0 0 1.2mm;overflow-wrap:anywhere}
+.gdd-sheet-body div.gdd-content-paragraph{margin:0 0 3.8mm;white-space:pre-wrap}
+.gdd-sheet-body .gdd-content-paragraph strong,
+.gdd-sheet-body .gdd-content-paragraph b{font-weight:800}
+.gdd-sheet-body .gdd-content-paragraph u{text-decoration:underline}
+.gdd-sheet-body .gdd-content-paragraph s{text-decoration:line-through}
+.gdd-sheet-body .gdd-content-paragraph h3{margin:3mm 0 2mm}
+@media(max-width:700px){
+ .gdd-format-toolbar{gap:5px;padding:9px}
+ .gdd-format-field{flex:1 1 140px}
+ .gdd-format-field select{max-width:none;min-width:0;width:100%}
+ .gdd-size-field{flex:0 1 75px}
+ .gdd-format-separator{display:none}
+ .gdd-editor-panel .gdd-rich-editor{min-height:260px}
+}
