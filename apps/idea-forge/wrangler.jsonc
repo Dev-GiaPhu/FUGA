@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "fg-idea-forge",
+  "name": "creator-idea",
   "keep_vars": true,
   "main": "src/index.js",
   "compatibility_date": "2026-11-21",
