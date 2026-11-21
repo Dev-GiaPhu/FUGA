@@ -1,7 +1,7 @@
 /* IdeaForge's document itself is the editor. There is no parallel input panel.
  * Bind rich-text editing to every A4 paper sheet while preserving print DOM.
  */
-import {sanitizeRichHTML} from "./gdd-richtext.js";
+import {sanitizeRichHTML} from "./gdd-richtext.js?v=2.4.0";
 
 export function bindGddInlinePages(root,{onChapterFocus,onChapterInput,onChapterBlur,onCoverInput,onCoverBlur,onTitleInput,onTitleBlur,onLogoClick,onPageDecorInput,onPageDecorBlur}={}){
  if(!root)return;
