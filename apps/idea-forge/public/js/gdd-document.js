@@ -173,7 +173,8 @@ function appendFittedRich(page,block,createContinuation){
  page.body.appendChild(candidate);
  if(!overflow(page.body))return page;
  candidate.remove();
- if(page.body.children.length>1){
+ const hasFlowingContent=[...page.body.children].some(child=>!child.classList.contains("gdd-content-heading"));
+ if(hasFlowingContent){
   page=createContinuation();
   candidate=block.cloneNode(true);
   page.body.appendChild(candidate);
