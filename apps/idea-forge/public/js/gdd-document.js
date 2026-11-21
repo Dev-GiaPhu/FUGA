@@ -44,7 +44,7 @@ function populateRich(el,markup,plain){
  if(!markup)return;
  const html=sanitizeRichHTML(markup,el.ownerDocument);
  const check=el.ownerDocument.createElement("div");check.innerHTML=html;
- const canonical=x=>String(x||"").replace(/\s+/g," ").trim();
+ const canonical=x=>String(x||"").replace(/\s+/g,"").trim();
  if(html&&canonical(check.textContent)===canonical(plain))el.innerHTML=html;
 }
 function applyTextStyle(el,style){
