@@ -2,6 +2,35 @@
  * A browser's native print adds its own date/time and about:blank headers,
  * which JavaScript cannot suppress. Export a real PDF instead.
  */
+/* Retry loading local vendor libraries if an older cached page was opened.
+ * These same files are now included in every Cloudflare deployment.
+ */
+const pdfVendor=[
+ {name:"html2canvas",url:"/vendor/html2canvas.min.js",ready:()=>typeof globalThis.html2canvas==="function"},
+ {name:"jsPDF",url:"/vendor/jspdf.umd.min.js",ready:()=>typeof globalThis.jspdf?.jsPDF==="function"}
+];
+let loadingVendors=null;
+export async function ensureGddPdfLibraries(doc=typeof document!=="undefined"?document:null){
+ if(pdfVendor.every(v=>v.ready()))return true;
+ if(!doc)throw Error("Không có trình duyệt để nạp thư viện PDF.");
+ if(loadingVendors)return loadingVendors;
+ loadingVendors=(async()=>{
+  for(const vendor of pdfVendor){
+   if(vendor.ready())continue;
+   await new Promise((resolve,reject)=>{
+    const script=doc.createElement("script");
+    script.src=vendor.url;
+    script.async=true;
+    script.onload=()=>vendor.ready()?resolve():reject(Error("Thư viện "+vendor.name+" tải nhưng không khởi tạo."));
+    script.onerror=()=>reject(Error("Không tải được thư viện "+vendor.name+" tại "+vendor.url+"."));
+    doc.head.appendChild(script);
+   });
+  }
+  return true;
+ })();
+ try{return await loadingVendors}
+ finally{loadingVendors=null}
+}
 export async function createGddPDF(pagesRoot,{
   rasterize=globalThis.html2canvas,
   PDF=globalThis.jspdf?.jsPDF,
