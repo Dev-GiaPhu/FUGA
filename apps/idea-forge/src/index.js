@@ -109,7 +109,7 @@ async function gemini(type,data,env){
 }
 export default {async fetch(request,env){
  const url=new URL(request.url);
- if(url.pathname==="/api/status")return output({ok:true,version:"2.3.0",aiConfigured:!!env.GEMINI_API_KEY,model:String(env.GEMINI_MODEL||"gemini-3.8-flash"),ideaModel:String(env.GEMINI_IDEA_MODEL||"gemini-3.5-flash-lite"),backupModel:String(env.GEMINI_BACKUP_MODEL||"gemini-3.5-flash-lite"),storage:"local browser"});
+ if(url.pathname==="/api/status")return output({ok:true,version:"2.3.1",aiConfigured:!!env.GEMINI_API_KEY,model:String(env.GEMINI_MODEL||"gemini-3.8-flash"),ideaModel:String(env.GEMINI_IDEA_MODEL||"gemini-3.5-flash-lite"),backupModel:String(env.GEMINI_BACKUP_MODEL||"gemini-3.5-flash-lite"),storage:"local browser"});
  if(!url.pathname.startsWith("/api/"))return env.ASSETS.fetch(request);
  if(request.method!=="POST")return output({error:"Method not allowed"},405);
  const origin=request.headers.get("origin");if(origin&&origin!==url.origin)return output({error:"Nguồn yêu cầu bị từ chối."},403);
