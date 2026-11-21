@@ -1,14 +1,14 @@
 {
   "name": "fg-idea-forge",
   "private": true,
-  "version": "2.1.1",
+  "version": "2.2.0",
   "type": "module",
   "description": "FG Idea Forge — game idea roulette, Gemini concept generator and GDD Studio on Cloudflare Workers",
   "scripts": {
     "dev": "npm run vendor && wrangler dev",
     "deploy": "npm run vendor && wrangler deploy",
     "test": "node --test tests/*.test.mjs",
-    "check": "npm run vendor && node --check src/index.js && node --check public/js/app.js && node --check public/js/docx.js && node --check public/js/gdd-document.js && node --check public/js/gdd-pdf.js && node --check public/js/idea-banners.js && node --check public/js/gdd-workflow.js && node --check public/js/keywords.js && node --check public/js/theme.js && node --check public/js/offline-engine.js && node --check public/js/genre-extra.js && node --check public/js/mechanic-extra.js && node --check public/js/twist-extra.js && node --check public/js/icons.js && node --check public/js/reel-engine.js && node --check public/js/donate.js && node --check public/js/coffee-dock.js && node --check src/ecosystem.js && node --check public/ecosystem/hub.js && node --check public/ecosystem/sites.js && npm test",
+    "check": "npm run vendor && node --check src/index.js && node --check public/js/app.js && node --check public/js/docx.js && node --check public/js/gdd-richtext.js && node --check public/js/docx-rich.js && node --check public/js/gdd-document.js && node --check public/js/gdd-pdf.js && node --check public/js/idea-banners.js && node --check public/js/gdd-workflow.js && node --check public/js/keywords.js && node --check public/js/theme.js && node --check public/js/offline-engine.js && node --check public/js/genre-extra.js && node --check public/js/mechanic-extra.js && node --check public/js/twist-extra.js && node --check public/js/icons.js && node --check public/js/reel-engine.js && node --check public/js/donate.js && node --check public/js/coffee-dock.js && node --check src/ecosystem.js && node --check public/ecosystem/hub.js && node --check public/ecosystem/sites.js && npm test",
     "dev:hub": "npm run vendor && wrangler dev --config wrangler.ecosystem.jsonc",
     "deploy:hub": "npm run vendor && wrangler deploy --config wrangler.ecosystem.jsonc",
     "vendor": "node scripts/vendor.mjs"
