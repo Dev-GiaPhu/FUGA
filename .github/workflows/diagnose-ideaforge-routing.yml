@@ -1,0 +1,43 @@
+name: Diagnose IdeaForge domain route
+on:
+  push:
+    paths:
+      - '.github/workflows/diagnose-ideaforge-routing.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Inspect Cloudflare Worker custom-domain bindings (read-only)
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const token=process.env.CLOUDFLARE_API_TOKEN;
+          const id=process.env.CLOUDFLARE_ACCOUNT_ID;
+          if(!token||!id)throw Error("Missing configured Cloudflare credentials");
+          const h={Authorization:"Bearer "+token};
+          const api=async path=>{
+            const r=await fetch("https://api.cloudflare.com/client/v4"+path,{headers:h});
+            const body=await r.json().catch(()=>({}));
+            return {status:r.status,success:body.success,errors:(body.errors||[]).map(e=>({code:e.code,message:e.message})),result:body.result};
+          };
+          const domains=await api("/accounts/"+encodeURIComponent(id)+"/workers/domains");
+          console.log("CUSTOM_DOMAINS_ACCESS",JSON.stringify({status:domains.status,success:domains.success,errors:domains.errors}));
+          if(Array.isArray(domains.result)){
+            console.log("IDEAFORGE_DOMAINS",JSON.stringify(domains.result.filter(x=>/creator|idea|forge|fgassets/i.test(String(x.hostname||""))).map(x=>({hostname:x.hostname,service:x.service,environment:x.environment,zone_name:x.zone_name}))));
+          }
+          const zones=await api("/zones?name=fgassets.id.vn");
+          console.log("ZONES_ACCESS",JSON.stringify({status:zones.status,success:zones.success,errors:zones.errors,matched:zones.result?.map(x=>({name:x.name,id:x.id}))}));
+          if(Array.isArray(zones.result)){
+            for(const z of zones.result.filter(x=>x.name==="fgassets.id.vn")){
+              const routes=await api("/zones/"+z.id+"/workers/routes");
+              console.log("WORKER_ROUTES_ACCESS",JSON.stringify({status:routes.status,success:routes.success,errors:routes.errors}));
+              if(Array.isArray(routes.result))console.log("IDEAFORGE_ROUTES",JSON.stringify(routes.result.filter(x=>/creator|idea|forge|fgassets/i.test(x.pattern||"")).map(x=>({pattern:x.pattern,script:x.script}))));
+            }
+          }
+          NODE
