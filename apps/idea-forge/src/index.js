@@ -107,17 +107,21 @@ async function gemini(type,data,env){
      throw Object.assign(Error("AI chưa trả đầy đủ nội dung hợp lệ. GDD hiện tại vẫn được giữ nguyên."),{status:502});
     }
    }
-   if([503,429].includes(res.status)){
-    if(backup&&backup!==model)useBackup=true;
+   if([429,500,502,503,504].includes(res.status)){
+    aiLog("retryable_error",{id:diagnosticId,type,attempt:attempt+1,model:candidate,http:res.status,
+     code:str(body?.error?.status||"UNKNOWN",40)});
+    if(backup&&candidate!==backup)useBackup=true;
     if(attempt<2)continue;
-    throw Object.assign(Error(res.status===503
-      ?"Gemini đang quá tải (503) sau nhiều lần thử tự động. Bản phác thảo của bạn vẫn có thể lưu; vui lòng thử lại khi dịch vụ ổn định."
-      :"Gemini đã hết hạn mức hoặc giới hạn tốc độ (429). Hãy kiểm tra quota và thử lại sau."),{status:res.status});
+    throw Object.assign(Error(res.status===429
+     ?"Dịch vụ AI đang giới hạn lượt xử lý. Các chương GDD đã lưu được giữ nguyên."
+     :"Dịch vụ AI tạm thời không phản hồi. Các chương GDD đã lưu được giữ nguyên."),{status:res.status});
    }
    if(res.status===401||res.status===403)throw Object.assign(Error("API key Gemini không hợp lệ hoặc không có quyền truy cập model."),{status:502});
    if(res.status===404&&backup&&candidate!==backup&&attempt<2){useBackup=true;continue;}
    if(res.status===404)throw Object.assign(Error("Model AI cấu hình chưa khả dụng. Vui lòng kiểm tra cấu hình máy chủ."),{status:502});
-   throw Object.assign(Error("Gemini trả lỗi "+res.status+": "+str(body?.error?.message||"Không rõ nguyên nhân.",190)),{status:502});
+   aiLog("upstream_error",{id:diagnosticId,type,attempt:attempt+1,model:candidate,http:res.status,
+    code:str(body?.error?.status||"UNKNOWN",40)});
+   throw Object.assign(Error("Dịch vụ AI không xử lý được yêu cầu. Nội dung hiện tại vẫn được giữ nguyên."),{status:502});
   }
  }catch(e){
   if(e.name==="AbortError")throw Object.assign(Error("Gemini phản hồi quá lâu. Bản phác thảo vẫn có thể dùng mà không cần AI."),{status:504});
