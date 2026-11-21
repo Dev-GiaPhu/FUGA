@@ -5,7 +5,7 @@ import {createGddPDF,ensureGddPdfLibraries} from "./gdd-pdf.js";
 import {initGddRichToolbar,sanitizeRichHTML} from "./gdd-richtext.js";
 import {bindGddInlinePages,collectGddPageContent,captureGddCaret,restoreGddCaret} from "./gdd-inline-editor.js";
 import {runGddGeneration} from "./gdd-workflow.js";
-import {renderGddPages,fullPrintHTML,normalizeCover,EMPTY_COVER,DEFAULT_GAMEPAD_URI,coverRows} from "./gdd-document.js";
+import {renderGddPages,fullPrintHTML,normalizeCover,EMPTY_COVER,DEFAULT_GAMEPAD_URI,coverRows} from "./gdd-document.js?v=2.3.1";
 import {icon,applyIcons} from "./icons.js";
 import {resetRotor,spinRotor} from "./reel-engine.js";
 const $=id=>document.getElementById(id);
