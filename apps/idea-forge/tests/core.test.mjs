@@ -725,12 +725,44 @@ test("print generation creates a real multipage PDF from the on-screen A4 sheets
  assert.ok(calls.filter(x=>x[0]==="image").every(x=>x[3]===0&&x[4]===0&&x[5]===210&&x[6]===297));
  assert.deepEqual(pages.map(x=>x.style.zoom),[".5",".5",".5"]);
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
- assert.match(app,/printTab\.location\.replace\(url\)/);
+ assert.match(app,/const tab=window\.open\(url,"_blank"\)/);
+ assert.match(app,/beginGddPdfExport\(\)/);
+ assert.match(app,/updateGddPdfProgress\(page,total\)/);
+ assert.doesNotMatch(app,/window\.open\("","_blank"\)/);
  assert.doesNotMatch(app,/windowRef\.document\.write\(/);
  assert.match(app,/download\(pdf,filename\)/);
  assert.match(app,/window\.URL|URL\.createObjectURL/);
 });
 
+test("chapter continuation behaves like Word and does not repeat the chapter heading",()=>{
+ const page=readFileSync(new URL("../public/js/gdd-document.js",import.meta.url),"utf8");
+ const start=page.indexOf("const continuation=()=>{");
+ const end=page.indexOf("const rich=section.html",start);
+ assert.ok(start>=0&&end>start);
+ const continuation=page.slice(start,end);
+ assert.match(continuation,/dataset\.chapterContinuation="true"/);
+ assert.doesNotMatch(continuation,/heading\(/);
+ assert.doesNotMatch(page,/gdd-chapter-continued|\(tiếp\)/);
+ assert.match(page,/Like Word, a chapter heading appears only at the start of the chapter/);
+});
+test("FG Assets header logo and wordmark have no hover animation or color change",()=>{
+ const css=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
+ assert.doesNotMatch(css,/\.brand:hover/);
+ assert.doesNotMatch(css,/\.brand-logo\s*\{\s*transition:/);
+});
+test("PDF progress overlay exists and provides a popup-blocked fallback",()=>{
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/gdd-richtext.css",import.meta.url),"utf8");
+ for(const id of ["gddExportOverlay","gddExportTitle","gddExportMessage","gddExportProgressBar","gddExportProgressText","gddExportOpen","gddExportDownload","gddExportClose"])
+  assert.match(html,new RegExp('id="'+id+'"'));
+ assert.match(app,/setGddPdfOverlay/);
+ assert.match(app,/openPendingGddPdf/);
+ assert.match(app,/downloadPendingGddPdf/);
+ assert.match(app,/Tài liệu đã được kết xuất hoàn tất/);
+ assert.match(css,/\.gdd-export-overlay/);
+ assert.match(css,/\.gdd-export-progress/);
+});
 test("cover: centered console logo, GAME DESIGN DOCUMENT then game name, project members; no running header/footer",()=>{
  const src=readFileSync(new URL("../public/js/gdd-document.js",import.meta.url),"utf8");
  const css=readFileSync(new URL("../public/gdd-v21.css",import.meta.url),"utf8");
