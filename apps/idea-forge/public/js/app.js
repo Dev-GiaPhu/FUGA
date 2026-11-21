@@ -12,7 +12,7 @@ const $=id=>document.getElementById(id);
 const escapeHTML=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const STORE="fg-idea-forge-projects-v1";
 const CHAPTERS=[["overview","Tổng quan","Ý tưởng tổng quát, tầm nhìn, đối tượng người chơi."],["gameplay","Gameplay cốt lõi","Core loop, thao tác và cảm giác chơi."],["mechanics","Cơ chế gameplay","Quy tắc, điều khiển, các hệ thống tương tác."],["progression","Tiến trình","Khó dần, nâng cấp và phần thưởng."],["world","Thế giới & cốt truyện","Bối cảnh, sự kiện, nhân vật."],["levels","Thiết kế màn chơi","Cấu trúc và nhịp trải nghiệm."],["art","Hình ảnh & giao diện","Art direction, camera, UI, UX."],["audio","Âm thanh","Nhạc nền, SFX và phản hồi."],["technical","Kỹ thuật","Nền tảng, engine và hệ thống."],["production","Kế hoạch sản xuất","MVP, milestone, phạm vi và rủi ro."],["testing","Kiểm thử","Test, tiêu chí chấp nhận và playtest."]];
-const state={selection:[0,1,2],locks:[false,false,false],recentPicks:[[],[],[]],lastAiError:"",spinCount:0,spinning:false,concept:null,ideaProjectId:null,projectId:null,chapterIndex:0,projects:[],toastTimer:null,saveTimer:null,modalAction:null,modalResolver:null,operationTimer:null,operationStart:0,operationHidden:false,aiReady:false,working:false,ideaRevision:0,activeIdeaController:null,gddJob:null,activeSheetEditor:null,dirtyChapters:new Set(),paginateTimer:null};
+const state={selection:[0,1,2],locks:[false,false,false],recentPicks:[[],[],[]],lastAiError:"",spinCount:0,spinning:false,concept:null,ideaProjectId:null,projectId:null,chapterIndex:0,projects:[],toastTimer:null,saveTimer:null,modalAction:null,modalResolver:null,operationTimer:null,operationStart:0,operationHidden:false,aiReady:false,working:false,ideaRevision:0,activeIdeaController:null,gddJob:null,activeSheetEditor:null,dirtyChapters:new Set(),paginateTimer:null,gddPdfUrl:null,gddPdfBlob:null,gddPdfFilename:""};
 function uid(){return typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"fg-"+Date.now()+"-"+Math.floor(Math.random()*100000);}
 function read(){try{const data=JSON.parse(localStorage.getItem(STORE)||"[]");return Array.isArray(data)?data.filter(v=>v&&typeof v==="object"&&typeof v.id==="string").slice(0,200):[];}catch{return []}}
 function persist(){try{localStorage.setItem(STORE,JSON.stringify(state.projects));$("saveStatus").textContent="ĐÃ LƯU";return true;}catch{notify("Bộ nhớ trình duyệt đã đầy. Hãy xuất bản sao lưu ngay.","error");$("saveStatus").textContent="LỖI LƯU";return false;}}
@@ -603,44 +603,136 @@ function exportMarkdown(p){
   p.gdd.sections.map((section,i)=>"## "+(i+1)+". "+section.title+"\n\n"+(section.content||"")).join("\n\n---\n\n")+
   "\n";
 }
-async function exportPDF(p,openForPrint=false,printTab=null){
+function hideGddPdfOverlay(revokePending=true){
+ const overlay=$("gddExportOverlay");
+ if(overlay){overlay.hidden=true;overlay.setAttribute("aria-hidden","true");overlay.classList.remove("is-ready");}
+ if(revokePending&&state.gddPdfUrl){
+  URL.revokeObjectURL(state.gddPdfUrl);
+  state.gddPdfUrl=null;state.gddPdfBlob=null;state.gddPdfFilename="";
+ }
+}
+function setGddPdfOverlay({title,message,page=0,total=0,ready=false,actions=false}){
+ const overlay=$("gddExportOverlay");
+ if(!overlay)return;
+ overlay.hidden=false;overlay.setAttribute("aria-hidden","false");
+ overlay.classList.toggle("is-ready",ready);
+ overlay.querySelector(".gdd-export-dialog")?.setAttribute("aria-busy",String(!ready));
+ $("gddExportTitle").textContent=title;
+ $("gddExportMessage").textContent=message;
+ const percent=total?Math.max(0,Math.min(100,Math.round(page/total*100))):ready?100:0;
+ const progress=overlay.querySelector('[role="progressbar"]');
+ progress?.setAttribute("aria-valuenow",String(percent));
+ $("gddExportProgressBar").style.width=percent+"%";
+ $("gddExportProgressText").textContent=total
+  ?(ready?"ĐÃ HOÀN TẤT "+total+" / "+total+" TRANG":"ĐANG XUẤT TRANG "+page+" / "+total)
+  :"ĐANG KHỞI TẠO...";
+ $("gddExportSpinner").hidden=ready;
+ $("gddExportOpen").hidden=!actions;
+ $("gddExportDownload").hidden=!actions;
+ $("gddExportClose").hidden=!actions;
+}
+function beginGddPdfExport(){
+ hideGddPdfOverlay(true);
+ setGddPdfOverlay({
+  title:"ĐANG CHUẨN BỊ PDF",
+  message:"Đang dựng tài liệu A4 và chuẩn bị các trang. Tệp chỉ mở sau khi xuất hoàn tất."
+ });
+}
+function updateGddPdfProgress(page,total){
+ setGddPdfOverlay({
+  title:"ĐANG XUẤT PDF",
+  message:"Đang kết xuất từng trang A4 chất lượng cao. Vui lòng giữ cửa sổ này mở.",
+  page,total
+ });
+}
+function showGddPdfReady(){
+ setGddPdfOverlay({
+  title:"PDF ĐÃ SẴN SÀNG",
+  message:"Tài liệu đã được kết xuất hoàn tất. Trình duyệt đang chặn tab tự mở; chọn cách mở hoặc tải PDF bên dưới.",
+  page:1,total:1,ready:true,actions:true
+ });
+}
+function retainOpenedPdfUrl(url){
+ setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
+}
+function openPendingGddPdf(){
+ if(!state.gddPdfUrl||!state.gddPdfBlob)return;
+ let tab=null;
+ try{tab=window.open(state.gddPdfUrl,"_blank");}catch{}
+ if(tab){
+  try{tab.opener=null;}catch{}
+  retainOpenedPdfUrl(state.gddPdfUrl);
+  state.gddPdfUrl=null;state.gddPdfBlob=null;state.gddPdfFilename="";
+  hideGddPdfOverlay(false);
+  notify("Đã mở PDF hoàn chỉnh trong tab mới.");
+  return;
+ }
+ download(state.gddPdfBlob,state.gddPdfFilename||"GDD.pdf");
+ hideGddPdfOverlay(true);
+ notify("Trình duyệt tiếp tục chặn tab mới. PDF đã được tải về máy.");
+}
+function downloadPendingGddPdf(){
+ if(!state.gddPdfBlob)return;
+ download(state.gddPdfBlob,state.gddPdfFilename||"GDD.pdf");
+ hideGddPdfOverlay(true);
+ notify("Đã tải PDF hoàn chỉnh về máy.");
+}
+async function exportPDF(p,openForPrint=false){
  const target=$("gddPagesPreview");
  if(!target)throw Error("Không tìm thấy các trang GDD.");
- // All pages must be rendered visibly before rasterization. Do not open
- // about:blank or invoke window.print() on HTML; native browser headers
- // (date, URL, about:blank) are not controllable from the website.
+ // Keep the current tab visible while the PDF is being prepared and rasterized.
  target.hidden=false;
  const restorePosition=window.scrollY;
  const savedCaret=captureGddCaret(target);
- renderGddPages(p,target);
  const button=$("exportMenu");
  const label=button.textContent;
  button.disabled=true;
- button.textContent="ĐANG TẠO PDF...";
+ button.textContent="ĐANG CHUẨN BỊ PDF...";
+ beginGddPdfExport();
  try{
+  // Give the browser a frame to paint the waiting screen before laying out A4.
+  await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+  renderGddPages(p,target);
   await ensureGddPdfLibraries();
   const pdf=await createGddPDF(target,{
-   onProgress:({page,total})=>{button.textContent="ĐANG XUẤT "+page+"/"+total+" TRANG";}
+   onProgress:({page,total})=>{
+    button.textContent="ĐANG XUẤT "+page+"/"+total+" TRANG";
+    updateGddPdfProgress(page,total);
+   }
   });
   const filename=slug(p.gdd.title)+".pdf";
   if(openForPrint){
-   if(printTab&&!printTab.closed){
-    const url=URL.createObjectURL(pdf);
-    printTab.location.replace(url);
-    setTimeout(()=>URL.revokeObjectURL(url),120000);
-    notify("Đã mở tệp PDF A4. Chọn In trong trình đọc PDF.");
+   // The new tab is opened only after the last page has been rasterized.
+   const url=URL.createObjectURL(pdf);
+   setGddPdfOverlay({
+    title:"PDF ĐÃ SẴN SÀNG",
+    message:"Đã kết xuất xong toàn bộ "+target.querySelectorAll(".gdd-sheet").length+" trang A4. Đang mở tài liệu...",
+    page:1,total:1,ready:true
+   });
+   let tab=null;
+   try{tab=window.open(url,"_blank");}catch{}
+   if(tab){
+    try{tab.opener=null;}catch{}
+    retainOpenedPdfUrl(url);
+    hideGddPdfOverlay(false);
+    notify("Đã mở PDF hoàn chỉnh trong tab mới. Chọn In trong trình đọc PDF.");
    }else{
-    download(pdf,filename);
-    notify("Trình duyệt chặn tab PDF. Tệp đã được tải; mở tệp để in.");
+    state.gddPdfUrl=url;state.gddPdfBlob=pdf;state.gddPdfFilename=filename;
+    showGddPdfReady();
    }
   }else{
+   setGddPdfOverlay({
+    title:"PDF ĐÃ HOÀN TẤT",
+    message:"Đã kết xuất xong toàn bộ "+target.querySelectorAll(".gdd-sheet").length+" trang A4. Đang lưu tệp về máy...",
+    page:1,total:1,ready:true
+   });
    download(pdf,filename);
+   hideGddPdfOverlay(true);
    notify("Đã xuất PDF A4 từ chính tài liệu đang chỉnh sửa.");
   }
  }finally{
   button.disabled=false;button.textContent=label;
-  // The PDF generator uses clean print DOM. Restore live editable sheets after
-  // success or failure, so exporting never leaves the document read-only.
+  // Restore the live editable pages after the PDF capture.
   if(currentProject()?.id===p.id){
    refreshGddPreview(savedCaret);
    window.scrollTo({top:restorePosition,behavior:"instant"});
@@ -649,8 +741,6 @@ async function exportPDF(p,openForPrint=false,printTab=null){
 }
 async function exportDocument(type){
  const p=currentProject();if(!p)return;
- // Reserve the PDF viewer tab synchronously from the click, before rasterizing.
- const printTab=type==="print"?window.open("","_blank"):null;
  flushChapter();
  const name=slug(p.gdd.title);
  $("exportOptions").hidden=true;
@@ -658,10 +748,10 @@ async function exportDocument(type){
   if(type==="markdown")download(new Blob([exportMarkdown(p)],{type:"text/markdown;charset=utf-8"}),name+".md");
   else if(type==="json")download(new Blob([JSON.stringify(p,null,2)],{type:"application/json"}),name+".json");
   else if(type==="docx")download(createDocx(p),name+".docx");
-  else if(type==="pdf"||type==="print"){await exportPDF(p,type==="print",printTab);return}
+  else if(type==="pdf"||type==="print"){await exportPDF(p,type==="print");return}
   if(type!=="pdf"&&type!=="print")notify("Đã xuất "+type.toUpperCase()+" với nội dung GDD hiện tại.");
  }catch(e){
-  if(printTab&&!printTab.closed)printTab.close();
+  hideGddPdfOverlay(true);
   notify("Không thể xuất tài liệu: "+String(e.message||e),"error");
  }
 }
@@ -688,6 +778,9 @@ function attachEvents(){
   notify("Đã khôi phục logo tay cầm mặc định.");
  });
  $("gddCoverLogoFile").addEventListener("change",e=>loadCoverLogo(e.target.files?.[0]));
+ $("gddExportOpen").addEventListener("click",openPendingGddPdf);
+ $("gddExportDownload").addEventListener("click",downloadPendingGddPdf);
+ $("gddExportClose").addEventListener("click",()=>hideGddPdfOverlay(true));
  initGddRichToolbar($("gddFormatToolbar"),activePageEditor,editor=>{
   // Formatting a selection modifies the actual printed paper and autosaves it.
   editor.dispatchEvent(new Event("input",{bubbles:true}));
