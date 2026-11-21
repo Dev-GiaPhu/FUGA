@@ -304,8 +304,16 @@ function styleForEditable(el){
  return out;
 }
 function updateCoverField(key,value,field){
- const p=currentProject();if(!p||!Object.hasOwn(EMPTY_COVER,key))return;
- p.gdd.cover[key]=String(value).slice(0,key==="members"?550:key==="contact"?160:key==="credit"||key==="documentLabel"?140:130);
+ const p=currentProject();if(!p)return;
+ const labelKey=key.startsWith("label:")?key.slice(6):null;
+ if(labelKey){
+  if(!["author","team","members","version","date","contact"].includes(labelKey))return;
+  p.gdd.cover.labels||={};
+  p.gdd.cover.labels[labelKey]=String(value).slice(0,65);
+ }else{
+  if(!Object.hasOwn(EMPTY_COVER,key))return;
+  p.gdd.cover[key]=String(value).slice(0,key==="members"?550:key==="contact"?160:key==="credit"||key==="documentLabel"?140:130);
+ }
  p.gdd.cover.rich||={};p.gdd.cover.styles||={};
  if(field){
   p.gdd.cover.rich[key]=sanitizeRichHTML(field.innerHTML,document).slice(0,6000);
@@ -363,7 +371,7 @@ async function loadCoverLogo(file){
 function activePageEditor(){
  const root=$("gddPagesPreview");
  const active=document.activeElement;
- if(active&&root.contains(active)&&active.matches?.('.gdd-page-editor,.gdd-chapter-name,[data-gdd-title],[data-gdd-cover],[data-gdd-header],[data-gdd-footer],[data-gdd-page-number]'))
+ if(active&&root.contains(active)&&active.matches?.('.gdd-page-editor,.gdd-chapter-name,[data-gdd-title],[data-gdd-cover],[data-gdd-cover-label],[data-gdd-header],[data-gdd-footer],[data-gdd-page-number]'))
   return active;
  if(state.activeSheetEditor&&root.contains(state.activeSheetEditor))return state.activeSheetEditor;
  return root.querySelector('.gdd-page-editor[data-chapter-index="'+state.chapterIndex+'"]')
