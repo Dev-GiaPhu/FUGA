@@ -216,3 +216,8 @@ Cloudflare Static Assets mặc định dùng auto-trailing-slash; có thể chuy
 - Word DOCX vẫn là Office Open XML/ZIP thật, được mở rộng thêm trang bìa, ảnh logo PNG (gồm ảnh tải lên), header, footer, số trang động và A4. Markdown/JSON vẫn giữ lựa chọn xuất; JSON/backup giữ metadata bìa.
 - `public/js/gdd-workflow.js`, `public/js/gdd-document.js`, `public/gdd-pages.css` mới; kiểm thử hồi quy cho 11 chương, fallback từng nhóm, in A4, bìa, Word và đánh giá GDD trống.
 - Chữ ký URL ở footer bản in theo yêu cầu: `ideaforge.fgassets.id.vn`. Tên miền website đang chạy có thể vẫn dùng `creator.fgassets.id.vn`; tên miền in ra không tự động thay đổi DNS.
+
+
+## Ảnh đại diện 4:3 cho hai card trên trang chủ FG Assets
+
+Hai đường dẫn ảnh đã được cấu hình sẵn: `public/ecosystem/covers/free-games.png` và `public/ecosystem/covers/idea-forge.png`. Chỉ cần tải hai file PNG vào thư mục này từ GitHub, không phải sửa mã nguồn. Thiết kế card dùng tỷ lệ 4:3 và có fallback nếu ảnh chưa tồn tại. Chi tiết tại `public/ecosystem/covers/README.md`.

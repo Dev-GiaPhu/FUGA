@@ -58,8 +58,9 @@ function createCard(site){
  const outbound=node("span","site-arrow");
  outbound.innerHTML=arrow;
  outbound.setAttribute("aria-hidden","true");
- // When the owner uploads an actual 16:9 cover, set site.cover in sites.js.
- // Until then, the existing, lightweight illustration remains visible.
+ // The card uses a fixed 4:3 image slot defined in sites.js.
+ // Upload PNG files at the listed paths: no additional code edits required.
+ // Missing/unavailable files fall back to the existing illustrative tiles.
  if(typeof site.cover==="string"&&/^\/ecosystem\/covers\/[a-z0-9_-]+\.(png|jpe?g|webp|avif)$/i.test(site.cover)){
   const image=node("img","site-cover-image");
   image.src=site.cover;

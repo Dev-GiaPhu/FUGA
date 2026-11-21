@@ -373,14 +373,15 @@ test("same design language: Vietnamese typeface, 12px cards, square brand marks"
  assert.match(hub,/data-site="hub"/);
  const hubcss=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
  assert.match(hubcss,/grid-template-columns:repeat\(2,minmax\(0,365px\)\)/);
- assert.match(hubcss,/aspect-ratio:16\/9/);
+ assert.match(hubcss,/aspect-ratio:4\/3/);
  assert.match(hubcss,/site-cover-image/);
  assert.match(hubcss,/grid-template-columns:minmax\(0,1fr\)/);
  const hubjs=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
  assert.match(hubjs,/site\.cover/);
  assert.match(hubjs,/showcase\.append\(visual\)/);
  const sites=readFileSync(new URL("../public/ecosystem/sites.js",import.meta.url),"utf8");
- assert.match(sites,/cover:null/);
+ assert.match(sites,/cover:"\/ecosystem\/covers\/free-games\.png"/);
+ assert.match(sites,/cover:"\/ecosystem\/covers\/idea-forge\.png"/);
  assert.equal(SITES.length,2);
  for(const p of ["/fg-design-system.css","/js/coffee-dock.js"]){
   assert.equal(resolveAssetPath(p),p);
@@ -481,7 +482,7 @@ test("hub footer uses a right-aligned version instead of an invented slogan",()=
  const hub=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
  const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  assert.doesNotMatch(hub,/ONE ECOSYSTEM\. DISTINCT IDEAS\./);
- assert.match(hub,/<span class="footer-version">FG&amp;UA <strong>V1\.8\.1<\/strong><\/span>/);
+ assert.match(hub,/<span class="footer-version">FG&amp;UA <strong>V1\.8\.2<\/strong><\/span>/);
  assert.match(idea,/© IdeaForge · V2\.0\.0/);
  const css=readFileSync(new URL("../public/fg-design-system.css",import.meta.url),"utf8");
  assert.match(css,/--fg-hero-display-font:"Be Vietnam Pro"/);
@@ -634,4 +635,31 @@ test("GDD generation no longer locks other UI actions and print persists the cov
  assert.match(app,/renderGddPages\(p,target\)/);
  assert.match(app,/cover:normalizeCover\(p\.gdd\.cover\)/);
  assert.match(app,/state\.gddPreview/);
+});
+
+
+test("two ecosystem homepage cards have ready-to-upload 4:3 PNG image slots",async()=>{
+ const [freegames,ideaforge]=SITES;
+ assert.deepEqual(SITES.map(x=>x.id),["freegames","ideaforge"]);
+ assert.equal(freegames.cover,"/ecosystem/covers/free-games.png");
+ assert.equal(ideaforge.cover,"/ecosystem/covers/idea-forge.png");
+ const css=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
+ const js=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
+ const guide=readFileSync(new URL("../public/ecosystem/covers/README.md",import.meta.url),"utf8");
+ assert.match(css,/aspect-ratio:4\/3/);
+ assert.match(css,/\.site-cover-image\s*\{/);
+ assert.match(css,/object-fit:cover/);
+ assert.match(js,/image\.addEventListener\("error",\(\)=>image\.remove\(\)/);
+ assert.match(js,/showcase\.classList\.add\("has-image"\)/);
+ for(const file of ["free-games.png","idea-forge.png"]){
+  const path="/ecosystem/covers/"+file;
+  assert.equal(resolveAssetPath(path),path);
+  assert.ok(guide.includes(file));
+  const requests=[];
+  const env={ASSETS:{fetch:async request=>{requests.push(new URL(request.url).pathname);return new Response("PNG",{status:200});}}};
+  const response=await hubWorker.fetch(new Request("https://fgassets.id.vn"+path),env);
+  assert.equal(response.status,200);
+  assert.deepEqual(requests,[path]);
+ }
+ assert.equal(resolveAssetPath("/ecosystem/covers/README.md"),null);
 });

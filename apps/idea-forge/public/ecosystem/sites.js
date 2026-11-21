@@ -10,7 +10,7 @@ export const SITES=[
   description:"Khám phá game, asset miễn phí và ưu đãi từ nhiều cửa hàng trên một website thống nhất.",
   tags:["Steam","Epic Games","GOG","Unity","Fab"],
   accent:"orange",
-  cover:null // Optional: /ecosystem/covers/free-games.webp (upload first)
+  cover:"/ecosystem/covers/free-games.png" // Đặt ảnh cùng tên vào public/ecosystem/covers/
  },
  {
   id:"ideaforge",index:"02",name:"IdeaForge",
@@ -19,6 +19,6 @@ export const SITES=[
   description:"Kết hợp từ khóa ngẫu nhiên thành ý tưởng game, phân tích gameplay và xây dựng GDD.",
   tags:["Game Ideas","Gameplay","GDD Studio","AI Optional"],
   accent:"copper",
-  cover:null // Optional: /ecosystem/covers/idea-forge.webp (upload first)
+  cover:"/ecosystem/covers/idea-forge.png" // Đặt ảnh cùng tên vào public/ecosystem/covers/
  }
 ];
