@@ -48,7 +48,10 @@ function coverParagraphs(project){
  for(const [name,value] of [
   ["Người thực hiện",c.author],["Nhóm / Studio",c.team],["Thành viên dự án",c.members],
   ["Phiên bản",c.version||"1.0"],["Ngày",c.date],["Liên hệ",c.contact]
- ])if(String(value||"").trim())body+=paragraph(name+"    "+String(value).slice(0,150),"CoverMeta");
+ ])if(String(value||"").trim()){
+  const lines=String(value).replace(/\r/g,"").slice(0,name==="Thành viên dự án"?550:160).split("\n").filter(x=>x.trim());
+  for(let i=0;i<lines.length;i++)body+=paragraph((i===0?name+"    ":"")+" "+lines[i].trim(),"CoverMeta");
+ }
 
  return body;
 }
