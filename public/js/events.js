@@ -205,7 +205,7 @@ if (
 function setTheme(mode){
   const chosen=mode==="dark"?"dark":"light";
   document.documentElement.dataset.theme=chosen;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",chosen==="dark"?"#101114":"#f5f2ef");
+  document.querySelector?.('meta[name="theme-color"]')?.setAttribute("content",chosen==="dark"?"#101114":"#f5f2ef");
   const buttonTheme=$("theme-toggle");
   buttonTheme?.setAttribute("aria-pressed",String(chosen==="dark"));
   const button=$("theme-toggle");

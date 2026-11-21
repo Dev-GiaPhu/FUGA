@@ -4,7 +4,7 @@
   // Default FreeGames to its signature dark gaming look. Respect saved preference.
   const dark=saved!=="light";
   document.documentElement.dataset.theme=dark?"dark":"light";
-  const meta=document.querySelector('meta[name="theme-color"]');
+  const meta=document.querySelector?.('meta[name="theme-color"]');
   meta?.setAttribute("content",dark?"#101114":"#f5f2ef");
 }catch{document.documentElement.dataset.theme="dark"}})();
 
