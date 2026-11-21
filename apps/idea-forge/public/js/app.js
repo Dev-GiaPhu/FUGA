@@ -533,7 +533,7 @@ function exportMarkdown(p){
  return "# GAME DESIGN DOCUMENT\n\n# "+p.gdd.title+"\n\n"+
   (fields?"## Trang bìa\n\n"+fields+"\n\n---\n\n":"")+
   p.gdd.sections.map((section,i)=>"## "+(i+1)+". "+section.title+"\n\n"+(section.content||"")).join("\n\n---\n\n")+
-  "\n\nIdea Forge - ideaforge.fgassets.id.vn\n";
+  "\n";
 }
 async function exportPDF(p,openForPrint=false,printTab=null){
  const target=$("gddPagesPreview");
@@ -617,7 +617,20 @@ function attachEvents(){
  $("gddCoverLogoFile").addEventListener("change",e=>loadCoverLogo(e.target.files?.[0]));
  $("chapterEditor").addEventListener("input",saveChapter);$("chapterEditor").addEventListener("blur",flushChapter);
  $("chapterEditor").addEventListener("paste",e=>{e.preventDefault();const t=e.clipboardData.getData("text/plain");document.execCommand("insertText",false,t);});
- $("gddTitle").addEventListener("input",e=>{const p=currentProject();if(!p)return;p.gdd.title=e.target.value.slice(0,160);p.title=p.gdd.title||"Untitled";p.updatedAt=now();persist();});
+ let titlePreviewTimer=null;
+ $("gddTitle").addEventListener("input",e=>{
+  const p=currentProject();if(!p)return;
+  p.gdd.title=e.target.value.slice(0,160);p.title=p.gdd.title||"Untitled";
+  p.updatedAt=now();persist();
+  clearTimeout(titlePreviewTimer);
+  titlePreviewTimer=setTimeout(()=>{
+   if(currentProject()?.id===p.id)refreshGddPreview();
+  },180);
+ });
+ $("gddTitle").addEventListener("blur",()=>{
+  clearTimeout(titlePreviewTimer);
+  refreshGddPreview();
+ });
  $("addChapter").addEventListener("click",async()=>{
  const p=currentProject();if(!p)return;flushChapter();
  const name=await askText("Thêm chương GDD","Tên chương mới","Ghi chú thiết kế",{placeholder:"Ví dụ: Hệ thống nhiệm vụ...",confirmText:"Tạo chương"});
