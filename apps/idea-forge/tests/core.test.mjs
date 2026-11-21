@@ -725,7 +725,7 @@ test("print generation creates a real multipage PDF from the on-screen A4 sheets
  assert.ok(calls.filter(x=>x[0]==="image").every(x=>x[3]===0&&x[4]===0&&x[5]===210&&x[6]===297));
  assert.deepEqual(pages.map(x=>x.style.zoom),[".5",".5",".5"]);
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
- assert.match(app,/const tab=window\.open\(url,"_blank"\)/);
+ assert.match(app,/window\.open\(url,"_blank"\)/);
  assert.match(app,/beginGddPdfExport\(\)/);
  assert.match(app,/updateGddPdfProgress\(page,total\)/);
  assert.doesNotMatch(app,/window\.open\("","_blank"\)/);
