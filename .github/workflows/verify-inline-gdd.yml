@@ -10,6 +10,7 @@ on:
       - 'apps/idea-forge/public/js/gdd-document.js'
       - 'apps/idea-forge/public/gdd-richtext.css'
       - 'apps/idea-forge/public/ecosystem/hub.css'
+      - 'apps/idea-forge/public/ecosystem/index.html'
       - 'apps/idea-forge/tests/core.test.mjs'
   workflow_dispatch:
 permissions:
@@ -39,13 +40,25 @@ jobs:
           for(let i=0;i<24;i++){
             const r=await fetch("https://ideaforge.fgassets.id.vn/?inline_gdd=230",{headers:{"Cache-Control":"no-cache"}});
             const html=await r.text();
-            if(r.ok&&html.includes("© IdeaForge · V2.3.1")&&html.includes("gdd-document-editor")&&!html.includes('id="gddEditorPanel"')){
-              console.log("PUBLISHED_DIRECT_A4_EDITOR_OK");
+            const [appResponse,documentResponse]=await Promise.all([
+              fetch("https://ideaforge.fgassets.id.vn/js/app.js?v=2.3.1",{headers:{"Cache-Control":"no-cache"}}),
+              fetch("https://ideaforge.fgassets.id.vn/js/gdd-document.js?v=2.3.1",{headers:{"Cache-Control":"no-cache"}})
+            ]);
+            const app=await appResponse.text();
+            const document=await documentResponse.text();
+            const appReady=appResponse.ok&&app.includes("beginGddPdfExport()")
+              &&app.includes('window.open(url,"_blank")')&&!app.includes('window.open("","_blank")');
+            const paginationReady=documentResponse.ok
+              &&document.includes('dataset.chapterContinuation="true"')
+              &&!document.includes("heading(true)");
+            if(r.ok&&html.includes("© IdeaForge · V2.3.1")&&html.includes("gdd-document-editor")
+              &&!html.includes('id="gddEditorPanel"')&&appReady&&paginationReady){
+              console.log("PUBLISHED_DIRECT_A4_EDITOR_OK",JSON.stringify({appReady,paginationReady}));
               process.exit(0);
             }
             await new Promise(resolve=>setTimeout(resolve,2500));
           }
-          throw Error("V2.3.1 not live on custom domain");
+          throw Error("V2.3.1 direct A4 editor, deferred PDF tab, or Word-like pagination not live on custom domain");
           NODE
       - name: Execute real-browser editing and PDF test
         run: node scripts/verify-inline-editor.mjs
