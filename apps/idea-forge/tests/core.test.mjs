@@ -569,7 +569,7 @@ test("GDD cover has editable metadata, default console icon and optional PNG upl
  assert.equal(coverRows(normalized).length,6);
  assert.match(DEFAULT_GAMEPAD_URI,/gamepad|svg/);
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
- for(const id of ["gddCoverSettings","gddChooseLogo","gddResetLogo","gddCoverLogoFile","gddPagesPreview","toggleGddPreview"]){
+ for(const id of ["gddChooseLogo","gddResetLogo","gddCoverLogoFile","gddPagesPreview","gddFormatToolbar"]){
   assert.match(html,new RegExp('id="'+id+'"'));
  }
  const page=readFileSync(new URL("../public/js/gdd-document.js",import.meta.url),"utf8");
@@ -629,11 +629,11 @@ test("GDD generation no longer locks other UI actions and print persists the cov
  assert.match(app,/state\.gddJob=job/);
  assert.match(app,/onBatch:/);
  assert.match(app,/onProgress:/);
- assert.match(app,/if\(document\.activeElement!==\$\("chapterEditor"\)\)/);
+ assert.match(app,/document\.activeElement\?\.closest/);
  assert.match(app,/createGddPDF\(target/);
  assert.match(app,/renderGddPages\(p,target\)/);
  assert.match(app,/cover:normalizeCover\(p\.gdd\.cover\)/);
- assert.match(app,/state\.gddPreview/);
+ assert.match(app,/bindGddInlinePages/);
 });
 
 
@@ -682,14 +682,15 @@ test("three published IdeaForge banners load and crossfade automatically without
  assert.doesNotMatch(js,/indexedDB|ideaBannerPanel|ideaBannerManage/);
 });
 
-test("GDD editing view exposes the editor above its live A4 preview",()=>{
+test("GDD Studio is one inline-editable A4 document, not a separate preview and input",()=>{
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  const body=html.slice(html.indexOf('id="studioView"'));
  const css=readFileSync(new URL("../public/gdd-v21.css",import.meta.url),"utf8");
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
- assert.ok(body.indexOf('id="gddCoverSettings"')<body.indexOf('id="gddPagesPreview"'));
- assert.ok(body.indexOf('id="gddEditorPanel"')<body.indexOf('id="gddPagesPreview"'));
- assert.match(body,/data-gdd-cover="members"/);
+ assert.ok(body.indexOf('id="gddFormatToolbar"')<body.indexOf('id="gddPagesPreview"'));
+ assert.doesNotMatch(body,/id="gddEditorPanel"|id="gddCoverSettings"|id="chapterEditor"|BẢN XEM TRƯỚC A4/);
+ assert.match(body,/SOẠN TRỰC TIẾP TRÊN TRANG A4/);
+ assert.match(body,/gdd-document-editor/);
  assert.match(body,/id="gddCoverLogoFile"/);
  assert.match(body,/id="gddChooseLogo"/);
  assert.match(body,/id="gddResetLogo"/);
@@ -697,7 +698,7 @@ test("GDD editing view exposes the editor above its live A4 preview",()=>{
  assert.match(css,/gdd-cover-sheet/);
  assert.match(css,/text-align:center/);
  assert.match(app,/target\.hidden=false;\s*const result=renderGddPages/);
- assert.match(app,/gddEditorPanel/);
+ assert.match(app,/bindGddInlinePages/);
 });
 
 test("print generation creates a real multipage PDF from the on-screen A4 sheets",async()=>{
@@ -733,7 +734,7 @@ test("print generation creates a real multipage PDF from the on-screen A4 sheets
 test("cover: centered console logo, GAME DESIGN DOCUMENT then game name, project members; no running header/footer",()=>{
  const src=readFileSync(new URL("../public/js/gdd-document.js",import.meta.url),"utf8");
  const css=readFileSync(new URL("../public/gdd-v21.css",import.meta.url),"utf8");
- assert.match(src,/const label=element\(doc,"h2","gdd-cover-type","GAME DESIGN DOCUMENT"\)/);
+ assert.match(src,/const label=element\(doc,"h2","gdd-cover-type",cover\.documentLabel\)/);
  assert.match(src,/const title=element\(doc,"h1","gdd-cover-title"/);
  assert.match(src,/page\.append\(credit,logo,label,title,details\)/);
  assert.match(src,/gamepad|Game controller|tay cầm console/i);
@@ -771,10 +772,10 @@ test("GDD V2.2 has accessible rich text controls and matching Word/PDF typograph
  for(const cmd of ["bold","italic","underline","strikeThrough","justifyLeft","justifyCenter","justifyRight","justifyFull","insertUnorderedList","insertOrderedList","removeFormat","undo","redo"])
   assert.match(html,new RegExp('data-command="'+cmd+'"'));
  for(const field of ["font","size","color","highlight"])assert.match(html,new RegExp('data-rich="'+field+'"'));
- assert.match(html,/aria-controls="gddEditorPanel"/);
- assert.match(app,/chapter\.html=sanitizeRichHTML/);
+ assert.doesNotMatch(html,/aria-controls="gddEditorPanel"|id="toggleGddPreview"/);
+ assert.match(app,/chapter\.html=content\.html/);
  assert.match(app,/initGddRichToolbar/);
- assert.match(app,/aria-expanded/);
+ assert.match(app,/collectGddPageContent/);
  assert.match(page,/Trình soạn GDD bởi IdeaForge/);
  assert.match(page,/gdd-footer-brand/);
  assert.match(page,/IdeaForge - ideaforge\.fgassets\.id\.vn/);
@@ -796,4 +797,27 @@ test("PDF exporter ships both required scripts with every Worker deploy",()=>{
  assert.match(app,/await ensureGddPdfLibraries\(\)/);
  assert.match(pdf,/html2canvas\.min\.js/);
  assert.match(pdf,/jspdf\.umd\.min\.js/);
+});
+
+
+test("each GDD page supports direct editing of cover metadata and every chapter",()=>{
+ const body=readFileSync(new URL("../public/js/gdd-document.js",import.meta.url),"utf8");
+ const edit=readFileSync(new URL("../public/js/gdd-inline-editor.js",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/gdd-richtext.css",import.meta.url),"utf8");
+ assert.match(body,/page\.node\.dataset\.chapterIndex=String\(i\)/);
+ assert.match(body,/title\.dataset\.gddTitle/);
+ assert.match(body,/field\.dataset\.gddCover/);
+ assert.match(body,/name\.dataset\.chapterTitle/);
+ assert.match(edit,/text\.contentEditable="true"/);
+ assert.match(edit,/coverTitle\.contentEditable="true"/);
+ assert.match(edit,/field\.contentEditable="true"/);
+ assert.match(edit,/title\.contentEditable="true"/);
+ assert.match(edit,/captureGddCaret/);
+ assert.match(edit,/restoreGddCaret/);
+ assert.match(app,/saveChapter\(index\)/);
+ assert.match(app,/switchChapter\(i\)/);
+ assert.match(app,/scrollIntoView/);
+ assert.doesNotMatch(app,/gddEditorPanel|gddPreview|toggleGddPreview|chapterEditor/);
+ assert.match(css,/gdd-document-editor/);
 });
