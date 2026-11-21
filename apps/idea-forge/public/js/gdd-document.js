@@ -1,5 +1,5 @@
 /* IdeaForge GDD pages. The same DOM is used for the on-screen preview and print/PDF. */
-import {sanitizeRichHTML} from "./gdd-richtext.js";
+import {sanitizeRichHTML} from "./gdd-richtext.js?v=2.4.0";
 export const GDD_FOOTER_URL="https://ideaforge.fgassets.id.vn";
 export const DEFAULT_GAMEPAD_SVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 170"><rect width="240" height="170" rx="24" fill="#241f23"/><path d="M56 62c-17 1-27 13-32 34l-8 33c-5 21 10 33 27 25l36-27h82l36 27c17 8 32-4 27-25l-8-33c-5-21-15-33-32-34H56Z" fill="#282327" stroke="#ec6935" stroke-width="8" stroke-linejoin="round"/><path d="M64 88v34M47 105h34" stroke="#f7e8dc" stroke-width="10" stroke-linecap="round"/><circle cx="166" cy="94" r="9" fill="#fa955f"/><circle cx="190" cy="116" r="9" fill="#fa955f"/><circle cx="115" cy="112" r="6" fill="#eec9ad"/></svg>';
 export const DEFAULT_GAMEPAD_URI="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(DEFAULT_GAMEPAD_SVG);
