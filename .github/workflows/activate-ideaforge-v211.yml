@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - '.github/workflows/activate-ideaforge-v211.yml'
+      - 'apps/idea-forge/tests/core.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
