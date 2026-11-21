@@ -591,7 +591,11 @@ test("print and in-app preview share A4 layout and keep all paragraphs",()=>{
  const printable=fullPrintHTML({title:"Demo",gdd:{title:"Demo"}},'<section class="gdd-sheet">Nội dung</section>');
  assert.match(printable,/gdd-pages\.css/);
  assert.match(printable,/Nội dung/);
- assert.match(printable,/window\.print\(\)/);
+ assert.doesNotMatch(printable,/<script>/);
+ assert.match(printable,/gdd-print-pages/);
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ assert.match(app,/windowRef\.addEventListener\("load"/);
+ assert.match(app,/windowRef\.print\(\)/);
  assert.match(printable,/Be\+Vietnam\+Pro/);
 });
 

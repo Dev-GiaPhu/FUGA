@@ -546,6 +546,11 @@ function printGdd(p){
   }
   renderGddPages(p,target);
   const html=fullPrintHTML(p,target.innerHTML);
+  windowRef.addEventListener("load",()=>{
+   Promise.resolve(windowRef.document.fonts?.ready)
+    .then(()=>setTimeout(()=>{if(!windowRef.closed)windowRef.print();},350))
+    .catch(()=>{if(!windowRef.closed)windowRef.print();});
+  },{once:true});
   windowRef.document.open();windowRef.document.write(html);windowRef.document.close();
  }catch(error){
   windowRef.close();

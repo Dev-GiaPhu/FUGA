@@ -149,5 +149,5 @@ export function fullPrintHTML(project,renderedHTML){
   escape(title)+" — GDD</title>"+
   '<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">'+
   '<link rel="stylesheet" href="/gdd-pages.css"></head><body class="gdd-print-root"><div class="gdd-print-pages">'+
-  renderedHTML+"</div><script>window.addEventListener('load',()=>{Promise.resolve(document.fonts&&document.fonts.ready).then(()=>setTimeout(()=>window.print(),300))});<\/script></body></html>";
+  renderedHTML+"</div></body></html>";
 }
