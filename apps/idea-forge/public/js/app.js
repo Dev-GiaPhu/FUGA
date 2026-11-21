@@ -113,6 +113,7 @@ function setKeywordMode(mode){
  invalidateConcept();
  $("translationPanel").hidden=true;
  renderKeywordMode();
+ if(mode==="spin")syncReels();
 }
 function applyManualKeywordValues(){
  let keywords;
@@ -678,14 +679,14 @@ async function generateGdd(){
   if(!yes)return;
  }
  if(state.gddJob)return;
- if(changedKeywords){
-  p.keywords=pendingKeywords;p.keywordSource="manual";p.selection=null;p.concept=null;
-  p.updatedAt=now();persist();syncGddKeywordSetup(p,true);
- }
  if(existing){
   p.gdd.revisions.push({id:uid(),date:now(),title:p.gdd.title,keywords:structuredClone(p.keywords||[]),keywordSource:p.keywordSource||"spin",cover:structuredClone(p.gdd.cover),pageDecor:structuredClone(p.gdd.pageDecor||{}),sections:structuredClone(p.gdd.sections)});
   p.gdd.revisions=p.gdd.revisions.slice(-20);
   persist();
+ }
+ if(changedKeywords){
+  p.keywords=pendingKeywords;p.keywordSource="manual";p.selection=null;p.concept=null;
+  p.updatedAt=now();persist();syncGddKeywordSetup(p,true);
  }
  const initial=new Map(p.gdd.sections.map(s=>[String(s.id),String(s.content||"")]));
  const originalTitle=p.gdd.title;
