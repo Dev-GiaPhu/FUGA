@@ -5,7 +5,7 @@ export const GDD_FONT_FAMILIES=[
  "Be Vietnam Pro","Arial","Times New Roman","Georgia","Verdana",
  "Tahoma","Courier New","Inter"
 ];
-export const GDD_FONT_SIZES=[10,12,14,16,18,20,24,28,32,36,48];
+export const GDD_FONT_SIZES=[10,12,14,16,18,20,24,28,32,36,48,56,64,72,96,120];
 const SAFE_TAGS=new Set(["p","div","span","strong","b","em","i","u","s","strike","br","h2","h3","ul","ol","li"]);
 const BLOCKS=new Set(["p","div","h2","h3","ul","ol","li"]);
 const VALID_COLOR=/^(?:#[0-9a-f]{3,8}|rgba?\(\s*[\d.%,\s]+\))$/i;
@@ -29,7 +29,7 @@ function cleanStyle(node,out){
   const px=[0,10,13,16,18,24,32,48][Number(node.getAttribute("size"))]||0;
   if(px)size=px+"px";
  }
- if(/^\d+(?:\.\d+)?(?:px|pt)$/.test(size)&&parseFloat(size)>=8&&parseFloat(size)<=72)
+ if(/^\d+(?:\.\d+)?(?:px|pt)$/.test(size)&&parseFloat(size)>=8&&parseFloat(size)<=144)
   values.push("font-size:"+size);
  for(const [name,value] of [["color",src.color||node.getAttribute("color")],["background-color",src.backgroundColor]]){
   if(value&&VALID_COLOR.test(value.trim()))values.push(name+":"+value.trim());
@@ -71,69 +71,158 @@ function command(editor,name,value=null){
 }
 export function initGddRichToolbar(toolbar,editorSource,onChange){
  if(!toolbar)return;
- let savedRange=null,savedEditor=null;
- const findEditor=()=>{
-  const candidate=typeof editorSource==="function"?editorSource():editorSource;
-  return candidate?.isConnected?candidate:null;
+ const SELECTOR='.gdd-page-editor,[data-gdd-title],[data-gdd-cover],.gdd-chapter-name,[data-gdd-header],[data-gdd-footer],[data-gdd-page-number]';
+ let savedRange=null,savedEditor=null,settingControls=false;
+ const getSelection=()=>window.getSelection();
+ const nearestEditable=node=>{
+  const el=node?.nodeType===1?node:node?.parentElement;
+  return el?.closest?.(SELECTOR)||null;
+ };
+ const currentEditable=()=>{
+  const sel=getSelection();
+  const focused=nearestEditable(sel?.anchorNode);
+  if(focused&&focused.isConnected&&focused.contentEditable==="true")return focused;
+  const fallback=typeof editorSource==="function"?editorSource():editorSource;
+  return savedEditor?.isConnected?savedEditor:fallback?.isConnected?fallback:null;
+ };
+ const rgbToHex=value=>{
+  if(/^#[0-9a-f]{6}$/i.test(value||""))return value;
+  const match=String(value||"").match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+  return match?"#"+[match[1],match[2],match[3]].map(x=>Math.min(255,+x).toString(16).padStart(2,"0")).join(""):null;
+ };
+ const ensureSizeOption=(select,size)=>{
+  const value=String(size);
+  if(![...select.options].some(option=>option.value===value)){
+   const option=document.createElement("option");
+   option.value=value;option.textContent=value;
+   option.dataset.dynamic="true";select.appendChild(option);
+  }
+  select.value=value;
+ };
+ const sync=()=>{
+  if(settingControls)return;
+  const sel=getSelection();
+  const editor=nearestEditable(sel?.anchorNode)||savedEditor;
+  if(!editor?.isConnected||!editor.closest(".gdd-document-editor"))return;
+  const target=sel?.anchorNode?.nodeType===1?sel.anchorNode:sel?.anchorNode?.parentElement;
+  const element=target&&editor.contains(target)?target:editor;
+  const style=window.getComputedStyle(element);
+  settingControls=true;
+  const font=toolbar.querySelector('select[data-rich="font"]');
+  if(font){
+   const family=style.fontFamily.replace(/["']/g,"").split(",")[0].trim().toLowerCase();
+   const match=[...font.options].find(option=>option.value.toLowerCase()===family);
+   if(match)font.value=match.value;
+  }
+  const size=toolbar.querySelector('select[data-rich="size"]');
+  if(size)ensureSizeOption(size,Math.round(parseFloat(style.fontSize)||14));
+  const fg=toolbar.querySelector('input[data-rich="color"]');
+  const bg=toolbar.querySelector('input[data-rich="highlight"]');
+  if(fg){const value=rgbToHex(style.color);if(value)fg.value=value;}
+  if(bg){
+   let background=style.backgroundColor;
+   if(background==="rgba(0, 0, 0, 0)"||background==="transparent")background="#fff4a5";
+   const value=rgbToHex(background);if(value)bg.value=value;
+  }
+  const isBold=Number(style.fontWeight)>=600||["bold","bolder"].includes(style.fontWeight);
+  for(const button of toolbar.querySelectorAll('button[data-command]')){
+   const command=button.dataset.command;
+   let active=false;
+   if(command==="bold")active=isBold;
+   if(command==="italic")active=style.fontStyle==="italic";
+   if(command==="underline")active=style.textDecorationLine.includes("underline");
+   if(command==="strikeThrough")active=style.textDecorationLine.includes("line-through");
+   if(command==="justifyCenter")active=style.textAlign==="center";
+   if(command==="justifyLeft")active=style.textAlign==="left"||style.textAlign==="start";
+   if(command==="justifyRight")active=style.textAlign==="right";
+   if(command==="justifyFull")active=style.textAlign==="justify";
+   button.classList.toggle("is-active",active);
+   if(["bold","italic","underline","strikeThrough","justifyLeft","justifyCenter","justifyRight","justifyFull"].includes(command))
+    button.setAttribute("aria-pressed",String(active));
+  }
+  settingControls=false;
  };
  const updateRange=()=>{
-  const sel=window.getSelection();
-  const editor=findEditor();
-  if(sel?.rangeCount&&editor&&editor.contains(sel.anchorNode)){
+  const sel=getSelection();
+  const editor=nearestEditable(sel?.anchorNode);
+  if(sel?.rangeCount&&editor&&editor.contentEditable==="true"&&editor.closest(".gdd-document-editor")){
    savedRange=sel.getRangeAt(0).cloneRange();
    savedEditor=editor;
+   sync();
   }
  };
  document.addEventListener("selectionchange",updateRange);
+ document.addEventListener("keyup",updateRange);
+ document.addEventListener("mouseup",updateRange);
  const restore=()=>{
-  const editor=savedEditor?.isConnected?savedEditor:findEditor();
+  const editor=savedEditor?.isConnected?savedEditor:currentEditable();
   if(!editor)return null;
   editor.focus({preventScroll:true});
   if(savedRange&&editor.contains(savedRange.commonAncestorContainer)){
-   try{const sel=window.getSelection();sel.removeAllRanges();sel.addRange(savedRange);}
-   catch{/* Editor may have been paginated; keep its current insertion point. */}
+   try{const sel=getSelection();sel.removeAllRanges();sel.addRange(savedRange);}catch{}
   }
   return editor;
  };
- const changed=()=>{
-  updateRange();
-  const editor=restore();
+ const changed=editor=>{
   if(editor)onChange?.(editor);
+  const sel=getSelection();
+  if(sel?.rangeCount&&editor?.contains(sel.anchorNode)){
+   savedRange=sel.getRangeAt(0).cloneRange();savedEditor=editor;
+  }
+  requestAnimationFrame(sync);
+ };
+ const wholeElement=editor=>{
+  const selected=getSelection();
+  const block=editor.matches('[data-gdd-title],[data-gdd-cover],.gdd-chapter-name,[data-gdd-header],[data-gdd-footer],[data-gdd-page-number]');
+  return block&&(!selected||selected.isCollapsed||selected.toString().trim()===editor.textContent.trim());
+ };
+ const formattingRoot=(editor,property,value)=>{
+  editor.style[property]=value;
+  changed(editor);
  };
  toolbar.querySelectorAll("button[data-command]").forEach(button=>{
-  button.addEventListener("mousedown",e=>e.preventDefault());
+  button.addEventListener("mousedown",event=>event.preventDefault());
   button.addEventListener("click",()=>{
-   const editor=restore();
-   if(!editor)return;
-   if(typeof document.execCommand==="function")
-    document.execCommand(button.dataset.command,false,null);
-   changed();
+   const editor=restore();if(!editor)return;
+   const cmd=button.dataset.command;
+   if(["justifyLeft","justifyCenter","justifyRight","justifyFull"].includes(cmd)&&wholeElement(editor)){
+    const align={justifyLeft:"left",justifyCenter:"center",justifyRight:"right",justifyFull:"justify"}[cmd];
+    formattingRoot(editor,"textAlign",align);
+    return;
+   }
+   if(typeof document.execCommand==="function")document.execCommand(cmd,false,null);
+   changed(editor);
   });
  });
  toolbar.querySelectorAll("select[data-rich]").forEach(select=>{
   select.addEventListener("pointerdown",updateRange);
+  select.addEventListener("focus",()=>{if(!savedEditor)updateRange();});
   select.addEventListener("change",()=>{
-   const editor=restore();
-   if(!editor)return;
-   if(select.dataset.rich==="font")document.execCommand("fontName",false,select.value);
-   else if(select.dataset.rich==="size"){
-    // Browser fontSize operates on selected text, not the whole page.
+   const editor=restore();if(!editor)return;
+   if(select.dataset.rich==="font"){
+    if(wholeElement(editor))return formattingRoot(editor,"fontFamily",select.value);
+    document.execCommand("fontName",false,select.value);
+   }else if(select.dataset.rich==="size"){
+    if(wholeElement(editor))return formattingRoot(editor,"fontSize",select.value+"px");
     document.execCommand("fontSize",false,"7");
     for(const font of editor.querySelectorAll('font[size="7"]')){
      font.removeAttribute("size");font.style.fontSize=select.value+"px";
     }
    }
-   changed();
+   changed(editor);
   });
  });
  toolbar.querySelectorAll('input[type="color"][data-rich]').forEach(input=>{
   input.addEventListener("pointerdown",updateRange);
   input.addEventListener("input",()=>{
-   const editor=restore();
-   if(!editor)return;
+   const editor=restore();if(!editor)return;
+   if(input.dataset.rich==="color"&&wholeElement(editor)){
+    return formattingRoot(editor,"color",input.value);
+   }
    document.execCommand(input.dataset.rich==="highlight"?"hiliteColor":"foreColor",false,input.value);
-   changed();
+   changed(editor);
   });
  });
  toolbar.addEventListener("mousedown",updateRange,true);
+ sync();
 }
