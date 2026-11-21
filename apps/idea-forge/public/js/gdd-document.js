@@ -218,20 +218,22 @@ export function renderGddPages(project,host){
   const section=all[i];
   let page=make();
   page.node.dataset.chapterIndex=String(i);
-  const heading=(continued=false)=>{
+  const heading=()=>{
    const h=element(host.ownerDocument,"h2","gdd-content-heading");
    h.append(element(host.ownerDocument,"span","gdd-chapter-prefix",String(i+1).padStart(2,"0")+" / "));
    const name=element(host.ownerDocument,"span","gdd-chapter-name",String(section.title||"Chương"));
    name.dataset.chapterTitle=String(i);
    h.append(name);
-   if(continued)h.append(element(host.ownerDocument,"span","gdd-chapter-continued"," (tiếp)"));
    return h;
   };
+  page.node.dataset.chapterStart="true";
   page.body.appendChild(heading());
   const continuation=()=>{
    const next=make();
    next.node.dataset.chapterIndex=String(i);
-   next.body.appendChild(heading(true));
+   next.node.dataset.chapterContinuation="true";
+   // Like Word, a chapter heading appears only at the start of the chapter.
+   // Continuation sheets begin with the next paragraph, list or split text.
    return next;
   };
   const rich=section.html?richBlocks(section.html,host.ownerDocument):[];
