@@ -725,7 +725,7 @@ async function exportPDF(p,openForPrint=false){
    setGddPdfOverlay({
     title:"PDF ĐÃ HOÀN TẤT",
     message:"Đã kết xuất xong toàn bộ "+target.querySelectorAll(".gdd-sheet").length+" trang A4. Đang lưu tệp về máy...",
-    page:1,total:1,ready:true
+    page:pageTotal,total:pageTotal,ready:true
    });
    download(pdf,filename);
    hideGddPdfOverlay(true);
