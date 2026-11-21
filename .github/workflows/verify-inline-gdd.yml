@@ -5,6 +5,12 @@ on:
     paths:
       - '.github/workflows/verify-inline-gdd.yml'
       - 'apps/idea-forge/scripts/verify-inline-editor.mjs'
+      - 'apps/idea-forge/public/index.html'
+      - 'apps/idea-forge/public/js/app.js'
+      - 'apps/idea-forge/public/js/gdd-document.js'
+      - 'apps/idea-forge/public/gdd-richtext.css'
+      - 'apps/idea-forge/public/ecosystem/hub.css'
+      - 'apps/idea-forge/tests/core.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
