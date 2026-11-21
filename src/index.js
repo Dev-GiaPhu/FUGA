@@ -358,7 +358,8 @@ export default {
               "nosniff",
             "Content-Security-Policy":
               "default-src 'none'; " +
-              "style-src 'self' 'unsafe-inline'; " +
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+              "font-src 'self' https://fonts.gstatic.com; " +
               "script-src 'self'; " +
               "connect-src 'self'; " +
               "img-src 'self' https: data:; " +

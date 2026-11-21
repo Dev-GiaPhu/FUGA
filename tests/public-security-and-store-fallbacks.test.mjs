@@ -28,6 +28,8 @@ test("public website and APIs do not disclose detailed crawlers or Worker secret
   assert.doesNotMatch(html,/<script(?![^>]*\bsrc=)[^>]*>[\s\S]+?<\/script>/i);
   const csp=root.headers.get("content-security-policy");
   assert.match(csp,/script-src 'self';/);
+  assert.match(csp,/style-src [^;]*https:\/\/fonts\.googleapis\.com;/);
+  assert.match(csp,/font-src [^;]*https:\/\/fonts\.gstatic\.com;/);
   assert.doesNotMatch(csp,/script-src [^;]*'unsafe-inline'/);
   assert.equal(root.headers.get("X-Frame-Options"),"DENY");
   const health=await worker.fetch(new Request("https://fgua.test/health"),env,{});

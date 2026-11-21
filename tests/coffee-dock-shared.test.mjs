@@ -104,6 +104,7 @@ test("Free Games hero uses the exact IdeaForge display typeface",()=>{
  assert.match(css,/font-family:var\(--fg-hero-display-font\)!important/);
  assert.match(css,/font-weight:850/);
  assert.match(css,/font-style:italic!important/);
- assert.match(html,/KHÁM PHÁ GAME\./);
- assert.match(html,/NHẬN ƯU ĐÃI\./);
+ assert.match(html,/Discover games\./);
+ assert.match(html,/<em>Unlock deals\.<\/em>/);
+ assert.doesNotMatch(html,/KHÁM PHÁ GAME\.|NHẬN ƯU ĐÃI\./);
 });

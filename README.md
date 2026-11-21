@@ -53,3 +53,9 @@ node --test tests/catalog.test.mjs
 
 ## V18.06 — Hero headline matches IdeaForge
 - Tiêu đề KHÁM PHÁ GAME. / NHẬN ƯU ĐÃI. dùng font và thông số tiêu đề Be Vietnam Pro thống nhất với Ideas are everywhere. trên IdeaForge, chỉ điều chỉnh font-size trên điện thoại. Không sửa nội dung chữ.
+
+
+## V18.07 — English Free Games hero and actual IdeaForge font
+- Hero title: `Discover games.` / `Unlock deals.` (emphasized italic), matching IdeaForge's sentence-case headline. No other displayed text was modified.
+- The shared Be Vietnam Pro CSS and font weight/spacing remain the same on both pages. The Free Games Content Security Policy now allows only Google Fonts styles (`fonts.googleapis.com`) and font files (`fonts.gstatic.com`), fixing previous blocked font loading while retaining `script-src 'self'` and other security restrictions.
+- Added tests for the English heading and font-related CSP allowances.

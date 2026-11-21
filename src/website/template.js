@@ -96,8 +96,8 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
       </span>
 
       <h1>
-        KHÁM PHÁ GAME.<br>
-        <em>NHẬN ƯU ĐÃI.</em>
+        Discover games.<br>
+        <em>Unlock deals.</em>
       </h1>
 
       <p>
