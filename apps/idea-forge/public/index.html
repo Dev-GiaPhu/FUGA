@@ -202,7 +202,12 @@
               <button type="button" data-command="redo" title="Làm lại">↷</button>
             </div>
           <div id="gddPagesPreview" class="gdd-pages-preview gdd-document-editor" aria-label="Tài liệu GDD có thể chỉnh sửa trực tiếp theo thứ tự từ trang bìa đến các trang A4 tiếp theo"></div>
-          <div class="editor-bottom"><div><span class="system-dot"></span><span>LOCAL AUTOSAVE ENABLED</span></div><div class="action-row"><button id="aiRefine" class="secondary-btn compact" data-icon="wand-sparkles">AI VIẾT LẠI CHƯƠNG</button><button id="aiReview" class="primary-btn compact" data-icon="scan-search">AI REVIEW GDD ↗</button></div></div>
+          <div class="gdd-ai-rail" role="group" aria-label="Công cụ AI dành riêng cho GDD">
+             <span class="gdd-ai-rail-label">GDD / AI TOOLS</span>
+             <button id="aiRefine" class="gdd-ai-action" type="button" data-icon="wand-sparkles" title="Viết lại chương đang chọn bằng AI">AI VIẾT LẠI CHƯƠNG</button>
+             <button id="aiReview" class="gdd-ai-action gdd-ai-action-primary" type="button" data-icon="scan-search" title="Đánh giá toàn bộ GDD bằng AI">AI REVIEW GDD ↗</button>
+           </div>
+           <div class="editor-bottom"><div><span class="system-dot"></span><span>LOCAL AUTOSAVE ENABLED</span></div></div>
         </div>
       </div>
     </section>
