@@ -2,7 +2,7 @@ import {GROUPS,diversePick,validSelection,getKeywords} from "./keywords.js";
 import {generateOfflineConcept,generateOfflineGdd} from "./offline-engine.js";
 import {createDocx} from "./docx.js";
 import {createGddPDF,ensureGddPdfLibraries} from "./gdd-pdf.js";
-import {initGddRichToolbar} from "./gdd-richtext.js";
+import {initGddRichToolbar,sanitizeRichHTML} from "./gdd-richtext.js";
 import {bindGddInlinePages,collectGddPageContent,captureGddCaret,restoreGddCaret} from "./gdd-inline-editor.js";
 import {runGddGeneration} from "./gdd-workflow.js";
 import {renderGddPages,fullPrintHTML,normalizeCover,EMPTY_COVER,DEFAULT_GAMEPAD_URI,coverRows} from "./gdd-document.js";
@@ -510,8 +510,7 @@ async function generateGdd(){
     p.updatedAt=now();
     persist();
     if(currentProject()?.id===projectId&&$("studioView").classList.contains("active")){
-     if(state.gddPreview)refreshGddPreview();
-     else if(document.activeElement!==$("chapterEditor"))renderStudio();
+     if(!document.activeElement?.closest?.(".gdd-page-editor,[data-gdd-cover],[data-gdd-title],[data-chapter-title]"))renderStudio();
      else updateWordCount();
     }
    }
@@ -540,7 +539,7 @@ async function generateGdd(){
  }finally{
   if(state.gddJob===job)state.gddJob=null;
   busy(button,false);
-  if(currentProject()?.id===projectId&&$("studioView").classList.contains("active")&&document.activeElement!==$("chapterEditor"))renderStudio();
+  if(currentProject()?.id===projectId&&$("studioView").classList.contains("active")&&!document.activeElement?.closest?.(".gdd-page-editor,[data-gdd-cover],[data-gdd-title],[data-chapter-title]"))renderStudio();
  }
 }
 async function refineChapter(){
@@ -674,20 +673,27 @@ function attachEvents(){
  $("backupExport").addEventListener("click",backup);$("backupImport").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>importBackup(e.target.files?.[0]));
  $("newGdd").addEventListener("click",newDocument);$("emptyNewGdd").addEventListener("click",newDocument);$("generateGdd").addEventListener("click",generateGdd);
  $("chapterList").addEventListener("click",e=>{const b=e.target.closest("[data-chapter]");if(b)switchChapter(Number(b.dataset.chapter));});
- $("toggleGddPreview").addEventListener("click",toggleGddPreview);
- for(const input of document.querySelectorAll("[data-gdd-cover]")){
-  input.addEventListener("input",()=>updateCoverField(input.dataset.gddCover,input.value));
- }
  $("gddChooseLogo").addEventListener("click",()=>$("gddCoverLogoFile").click());
  $("gddResetLogo").addEventListener("click",()=>{
   const p=currentProject();if(!p)return;
-  p.gdd.cover.logoData="";p.updatedAt=now();persist();syncCoverFields(p);refreshGddPreview();
+  p.gdd.cover.logoData="";p.updatedAt=now();persist();refreshGddPreview();
   notify("Đã khôi phục logo tay cầm mặc định.");
  });
  $("gddCoverLogoFile").addEventListener("change",e=>loadCoverLogo(e.target.files?.[0]));
- initGddRichToolbar($("gddFormatToolbar"),$("chapterEditor"),saveChapter);
- $("chapterEditor").addEventListener("input",saveChapter);$("chapterEditor").addEventListener("blur",flushChapter);
- $("chapterEditor").addEventListener("paste",e=>{e.preventDefault();const t=e.clipboardData.getData("text/plain");document.execCommand("insertText",false,t);});
+ initGddRichToolbar($("gddFormatToolbar"),activePageEditor,editor=>{
+  // Formatting a selection modifies the actual printed paper and autosaves it.
+  editor.dispatchEvent(new Event("input",{bubbles:true}));
+ });
+ $("gddPagesPreview").addEventListener("paste",event=>{
+  const field=event.target.closest("[contenteditable=true]");
+  if(!field)return;
+  event.preventDefault();
+  const html=event.clipboardData?.getData("text/html");
+  if(field.classList.contains("gdd-page-editor")&&html)
+   document.execCommand("insertHTML",false,sanitizeRichHTML(html,document));
+  else
+   document.execCommand("insertText",false,event.clipboardData?.getData("text/plain")||"");
+ });
  let titlePreviewTimer=null;
  $("gddTitle").addEventListener("input",e=>{
   const p=currentProject();if(!p)return;
