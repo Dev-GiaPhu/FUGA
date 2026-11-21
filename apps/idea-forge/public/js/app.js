@@ -1035,9 +1035,19 @@ function attachEvents(){
  $("gddExportDownload").addEventListener("click",downloadPendingGddPdf);
  $("gddExportClose").addEventListener("click",()=>hideGddPdfOverlay(true));
  const formatToolbar=$("gddFormatToolbar");
- const syncGddToolbarHeight=()=>document.documentElement.style.setProperty(
-  "--gdd-toolbar-height",Math.ceil(formatToolbar.getBoundingClientRect().height)+"px");
- if(typeof ResizeObserver!=="undefined")new ResizeObserver(syncGddToolbarHeight).observe(formatToolbar);
+ const siteHeader=document.querySelector(".topbar");
+ const syncGddToolbarHeight=()=>{
+  const headerHeight=Math.ceil(siteHeader?.getBoundingClientRect().height||80);
+  document.documentElement.style.setProperty("--if-header-height",headerHeight+"px");
+  document.documentElement.style.setProperty(
+   "--gdd-toolbar-height",Math.ceil(formatToolbar.getBoundingClientRect().height)+"px");
+ };
+ if(typeof ResizeObserver!=="undefined"){
+  const observer=new ResizeObserver(syncGddToolbarHeight);
+  observer.observe(formatToolbar);
+  if(siteHeader)observer.observe(siteHeader);
+ }
+ window.addEventListener("resize",syncGddToolbarHeight,{passive:true});
  requestAnimationFrame(syncGddToolbarHeight);
  initGddRichToolbar($("gddFormatToolbar"),activePageEditor,editor=>{
   // Formatting a selection modifies the actual printed paper and autosaves it.
