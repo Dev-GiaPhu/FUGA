@@ -10,16 +10,22 @@ const textRun=(s,format="")=>'<w:r>'+(format?'<w:rPr>'+format+'</w:rPr>':"")+'<w
 function paragraph(s,style="Normal"){
  return '<w:p><w:pPr><w:pStyle w:val="'+esc(style)+'"/></w:pPr>'+textRun(s)+'</w:p>';
 }
-function imageParagraph(){
+function imageParagraph(logoBytes){
+ // PNG IHDR supplies the actual dimensions. Fit inside the cover slot without stretching.
+ const size=pngSize(logoBytes);
+ const maxW=2016000,maxH=1728000;
+ const scale=Math.min(maxW/size.width,maxH/size.height);
+ const cx=Math.max(1,Math.round(size.width*scale));
+ const cy=Math.max(1,Math.round(size.height*scale));
  return '<w:p><w:pPr><w:pStyle w:val="CoverImage"/></w:pPr><w:r><w:drawing>'+
   '<wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'+
-  '<wp:extent cx="2533650" cy="1790700"/><wp:docPr id="1" name="Game controller logo"/>'+
+  '<wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="1" name="Game controller logo"/>'+
   '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'+
   '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'+
   '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'+
   '<pic:nvPicPr><pic:cNvPr id="0" name="cover.png"/><pic:cNvPicPr/></pic:nvPicPr>'+
   '<pic:blipFill><a:blip r:embed="rId3"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'+
-  '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2533650" cy="1790700"/></a:xfrm>'+
+  '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>'+
   '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'+
   '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
 }
@@ -44,25 +50,40 @@ function docSections(project){
  });
  return result;
 }
-function coverParagraphs(project){
- const g=project.gdd||{},c=g.cover&&typeof g.cover==="object"?g.cover:{};
- let body="";
- body+=paragraph(c.credit||"Trình soạn GDD bởi IdeaForge","CoverCredit");
- body+=imageParagraph();
- body+=paragraph(c.documentLabel||"GAME DESIGN DOCUMENT","CoverType");
- body+=paragraph(g.title||project.title||"Untitled Game","Title");
- for(const [name,value] of [
-  ["Người thực hiện",c.author],["Nhóm / Studio",c.team],["Thành viên dự án",c.members],
-  ["Phiên bản",c.version||"1.0"],["Ngày",c.date],["Liên hệ",c.contact]
- ])if(String(value||"").trim()){
-  const lines=String(value).replace(/\r/g,"").slice(0,name==="Thành viên dự án"?550:160).split("\n").filter(x=>x.trim());
-  for(let i=0;i<lines.length;i++)body+=paragraph((i===0?name+"    ":"")+" "+lines[i].trim(),"CoverMeta");
+function coverMetaTable(cover){
+ const rows=[["Người thực hiện",cover.author],["Nhóm / Studio",cover.team],
+  ["Thành viên dự án",cover.members],["Phiên bản",cover.version||"1.0"],
+  ["Ngày",cover.date],["Liên hệ",cover.contact]];
+ let table='<w:tbl><w:tblPr><w:tblW w:w="9200" w:type="dxa"/>'+
+  '<w:tblInd w:w="0" w:type="dxa"/><w:tblLayout w:type="fixed"/>'+
+  '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/>'+
+  '<w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>'+
+  '<w:tblCellMar><w:top w:w="85" w:type="dxa"/><w:bottom w:w="85" w:type="dxa"/>'+
+  '<w:left w:w="0" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr>'+
+  '<w:tblGrid><w:gridCol w:w="2500"/><w:gridCol w:w="6700"/></w:tblGrid>';
+ for(const [caption,value] of rows){
+  if(!String(value||"").trim())continue;
+  const txt=String(value).replace(/\r/g,"").slice(0,caption==="Thành viên dự án"?550:160).split("\n")
+   .map(v=>esc(v)).join("</w:t><w:br/><w:t xml:space=\"preserve\">");
+  table+='<w:tr><w:tc><w:tcPr><w:tcW w:w="2500" w:type="dxa"/></w:tcPr><w:p><w:pPr>'+
+   '<w:pStyle w:val="CoverMeta"/></w:pPr><w:r><w:rPr><w:b/><w:color w:val="77716E"/></w:rPr>'+
+   '<w:t>'+esc(caption)+'</w:t></w:r></w:p></w:tc>'+
+   '<w:tc><w:tcPr><w:tcW w:w="6700" w:type="dxa"/></w:tcPr><w:p>'+
+   '<w:pPr><w:pStyle w:val="CoverMeta"/></w:pPr>'+
+   '<w:r><w:t xml:space="preserve">'+txt+'</w:t></w:r></w:p></w:tc></w:tr>';
  }
-
- return body;
+ return table+'</w:tbl>';
+}
+function coverParagraphs(project,logoBytes){
+ const g=project.gdd||{},c=g.cover&&typeof g.cover==="object"?g.cover:{};
+ return paragraph(c.credit||"Trình soạn GDD bởi IdeaForge","CoverCredit")+
+  imageParagraph(logoBytes)+
+  paragraph(c.documentLabel||"GAME DESIGN DOCUMENT","CoverType")+
+  paragraph(g.title||project.title||"Untitled Game","Title")+
+  coverMetaTable(c);
 }
 export function documentXML(project){
- const body=coverParagraphs(project)+docSections(project);
+ const body=coverParagraphs(project,logo(project))+docSections(project);
  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
   '<w:document '+NS+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'+
   body+'<w:sectPr>'+
@@ -125,6 +146,14 @@ function bytesFromBase64(base64){
  for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);
  return data;
 }
+function pngSize(bytes){
+ if(bytes?.length>=24&&bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71){
+  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const width=v.getUint32(16),height=v.getUint32(20);
+  if(width>0&&height>0&&width<20000&&height<20000)return {width,height};
+ }
+ return {width:140,height:100};
+}
 function logo(project){
  const uri=String(project.gdd?.cover?.logoData||"");
  if(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(uri)&&uri.length<520000){
@@ -149,7 +178,7 @@ function pack(files){
   v.setUint16(26,path.length,true);local.set(path,30);
   chunks.push(local,data);
   const item=new Uint8Array(46+path.length),c=new DataView(item.buffer);
-  c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,0x800,true);
+  c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);
   c.setUint32(16,checksum,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);
   c.setUint16(28,path.length,true);c.setUint32(42,offset,true);item.set(path,46);central.push(item);
   offset+=local.length+data.length;
