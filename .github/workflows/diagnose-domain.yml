@@ -22,6 +22,7 @@ jobs:
             dig +short "$name" A || true
             dig +short "$name" AAAA || true
           done
+      # Diagnostic run after the latest owner-reported custom-domain HTTP 403.
       - name: Compare public Worker vs custom hostname
         run: |
           for url in \
@@ -38,3 +39,23 @@ jobs:
             head -c 300 /tmp/fgha-body | tr '\n' ' ' || true
             echo
           done
+
+      - name: Read Custom Domain bindings (when API permission allows)
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo 'Cloudflare credentials unavailable for read-only domain inspection'
+            exit 0
+          fi
+          response=$(curl -sS -m 15 \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains")
+          echo "$response" | jq -r '
+            if .success then
+              (.result // [])[] | select((.hostname // "") | contains("fgassets.id.vn")) |
+              ("domain=" + .hostname + " service=" + (.service // "?") + " environment=" + (.environment // "?"))
+            else "Cannot inspect custom domains via current token (insufficient permissions or API response)" end
+          ' || true
