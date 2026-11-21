@@ -82,7 +82,15 @@
 }
 .gdd-inline-logo-actions button:hover{border-color:var(--orange)}
 .gdd-inline-logo-actions input{display:none}
-#gddFormatToolbar{position:sticky;top:0;z-index:15;box-shadow:0 7px 20px rgba(0,0,0,.1);margin-top:12px}
+#gddFormatToolbar{
+ position:sticky;top:80px;z-index:39;
+ box-shadow:0 7px 20px rgba(0,0,0,.18);
+ margin-top:12px;
+ max-height:calc(100vh - 86px);overflow-y:auto;
+ overscroll-behavior:contain;
+}
+.gdd-document-editor .gdd-sheet{scroll-margin-top:calc(94px + var(--gdd-toolbar-height,180px))}
+
 .gdd-pages-preview.gdd-document-editor{
  background:transparent;border:0;padding:0 5px 42px;margin-top:14px;gap:26px;
  scroll-behavior:smooth;align-items:center;
@@ -121,7 +129,7 @@
 }
 @media(max-width:750px){
  .gdd-pages-preview.gdd-document-editor{align-items:flex-start;overflow-x:auto}
- #gddFormatToolbar{position:relative;top:auto}
+ #gddFormatToolbar{position:sticky;top:80px;max-height:calc(100vh - 84px)}
  .gdd-inline-logo-actions{margin-left:0}
 }
 
@@ -187,3 +195,37 @@
  .gdd-export-spinner{animation:none}
  .gdd-export-progress span{transition:none}
 }
+
+/* GDD-specific AI tools: always accessible without sharing the coffee dock. */
+.gdd-ai-rail{
+ position:fixed;right:22px;top:48%;transform:translateY(-50%);
+ z-index:38;display:flex;flex-direction:column;gap:8px;
+ width:196px;padding:13px;
+ border:1px solid color-mix(in srgb,var(--orange,#e45727) 45%,var(--line));
+ border-left:3px solid var(--orange,#e45727);
+ background:color-mix(in srgb,var(--panel,#202124) 96%,transparent);
+ box-shadow:0 12px 38px rgba(0,0,0,.25);border-radius:6px;
+}
+.gdd-ai-rail-label{font:850 9px/1.4 "Be Vietnam Pro",sans-serif;letter-spacing:.12em;color:var(--orange,#e45727)}
+.gdd-ai-action{
+ display:flex;align-items:center;justify-content:center;gap:7px;text-align:center;
+ width:100%;min-height:40px;border-radius:4px;
+ border:1px solid var(--line);background:var(--panel2,var(--panel));
+ color:var(--ink);cursor:pointer;font:750 10px/1.45 "Be Vietnam Pro",sans-serif;
+ padding:9px 8px;
+}
+.gdd-ai-action:hover,.gdd-ai-action:focus-visible{border-color:var(--orange);color:var(--orange);outline-offset:2px}
+.gdd-ai-action-primary{background:var(--orange,#e45727);border-color:var(--orange,#e45727);color:#fff}
+.gdd-ai-action-primary:hover,.gdd-ai-action-primary:focus-visible{background:#bd441e;color:#fff}
+.gdd-ai-action:disabled{opacity:.65;cursor:progress}
+html[data-site="ideaforge"] .footer>div:first-child>strong>span{color:#e45727!important}
+@media(max-width:1150px){
+ .gdd-ai-rail{top:auto;bottom:24px;right:20px;transform:none;width:220px}
+}
+@media(max-width:750px){
+ .gdd-ai-rail{position:sticky;top:calc(80px + var(--gdd-toolbar-height,180px));bottom:auto;right:auto;transform:none;
+   margin:9px 0 13px;width:100%;flex-direction:row;flex-wrap:wrap;align-items:center}
+ .gdd-ai-rail-label{width:100%}
+ .gdd-ai-action{flex:1 1 170px}
+}
+@media print{.gdd-ai-rail{display:none!important}}
