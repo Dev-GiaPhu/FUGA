@@ -202,7 +202,7 @@ async function callAI(type,data,button){
  if(type!=="idea")beginOperation(type);
  const controller=new AbortController();
  if(type==="idea")state.activeIdeaController=controller;
- const timeout=setTimeout(()=>controller.abort(),type==="idea"?39000:69000);
+ const timeout=setTimeout(()=>controller.abort(),type==="idea"?36000:52000);
  try{
   const response=await fetch("/api/"+type,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data),signal:controller.signal});
   const body=await response.json().catch(()=>({error:"Phản hồi AI không đúng định dạng."}));
@@ -524,7 +524,7 @@ async function generateGdd(){
     $("operationTitle").textContent="AI soạn GDD · "+done+"/"+total+" chương";
     $("operationChipTitle").textContent="GDD · "+done+"/"+total+" chương";
     $("operationDescription").textContent=phase==="error"
-     ?"Nhóm "+group+"/"+groups+" gặp lỗi: "+String(error||"Không rõ nguyên nhân.").slice(0,150)
+     ?"Một nhóm chương chưa hoàn thành; hệ thống đang xử lý các nhóm còn lại."
      :"Đang viết và lưu từng nhóm chương ("+group+"/"+groups+"). Bạn có thể chuyển trang, quay từ khóa hoặc chỉnh chương khác.";
    },
    onBatch:({sections,title})=>{
