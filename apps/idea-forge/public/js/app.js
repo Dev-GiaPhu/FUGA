@@ -294,7 +294,12 @@ function styleForEditable(el){
  const style=el.style,out={};
  if(style.fontSize){const n=parseFloat(style.fontSize);if(n>=8&&n<=144)out.fontSize=n;}
  if(style.fontFamily)out.fontFamily=style.fontFamily.replace(/["']/g,"").slice(0,42);
- if(style.color&&/^#[a-f\d]{6}$/i.test(style.color))out.color=style.color;
+ if(style.color){
+  const direct=String(style.color).trim();
+  const rgb=direct.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+  if(/^#[a-f\d]{6}$/i.test(direct))out.color=direct;
+  else if(rgb)out.color="#"+rgb.slice(1,4).map(n=>Math.min(255,Number(n)).toString(16).padStart(2,"0")).join("");
+ }
  if(["left","right","center","justify"].includes(style.textAlign))out.textAlign=style.textAlign;
  return out;
 }
