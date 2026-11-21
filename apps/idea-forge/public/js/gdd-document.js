@@ -3,13 +3,14 @@ import {sanitizeRichHTML} from "./gdd-richtext.js";
 export const GDD_FOOTER_URL="https://ideaforge.fgassets.id.vn";
 export const DEFAULT_GAMEPAD_SVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 170"><rect width="240" height="170" rx="24" fill="#241f23"/><path d="M56 62c-17 1-27 13-32 34l-8 33c-5 21 10 33 27 25l36-27h82l36 27c17 8 32-4 27-25l-8-33c-5-21-15-33-32-34H56Z" fill="#282327" stroke="#ec6935" stroke-width="8" stroke-linejoin="round"/><path d="M64 88v34M47 105h34" stroke="#f7e8dc" stroke-width="10" stroke-linecap="round"/><circle cx="166" cy="94" r="9" fill="#fa955f"/><circle cx="190" cy="116" r="9" fill="#fa955f"/><circle cx="115" cy="112" r="6" fill="#eec9ad"/></svg>';
 export const DEFAULT_GAMEPAD_URI="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(DEFAULT_GAMEPAD_SVG);
-export const EMPTY_COVER=Object.freeze({author:"",team:"",members:"",version:"1.0",date:"",contact:"",logoData:"",credit:"Trình soạn GDD bởi IdeaForge",documentLabel:"GAME DESIGN DOCUMENT"});
+export const EMPTY_COVER=Object.freeze({author:"",team:"",members:"",version:"1.0",date:"",contact:"",logoData:"",logoWidth:56,credit:"Trình soạn GDD bởi IdeaForge",documentLabel:"GAME DESIGN DOCUMENT"});
 export function normalizeCover(raw){
  const x=raw&&typeof raw==="object"?raw:{};
  const clean=(k,n)=>String(x[k]||"").slice(0,n);
  const logo=clean("logoData",520000);
  return {author:clean("author",130),team:clean("team",130),members:clean("members",550),version:clean("version",40)||"1.0",date:clean("date",40),contact:clean("contact",160),credit:clean("credit",140)||EMPTY_COVER.credit,documentLabel:clean("documentLabel",110)||EMPTY_COVER.documentLabel,
   rich:normalizeRichEntries(x.rich),styles:normalizeEditorStyles(x.styles),
+  logoWidth:Number(x.logoWidth)>=25&&Number(x.logoWidth)<=85?Number(x.logoWidth):56,
   logoData:/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logo)?logo:""};
 }
 const RICH_FIELDS=["title","credit","documentLabel","author","team","members","version","date","contact"];
@@ -101,6 +102,8 @@ export function buildCover(host,project){
  page.dataset.page="cover";
  const logo=element(doc,"img","gdd-cover-logo");
  logo.src=cover.logoData||DEFAULT_GAMEPAD_URI;
+ logo.dataset.gddLogoWidth=String(cover.logoWidth);
+ logo.style.width=cover.logoWidth+"mm";logo.style.height="auto";logo.style.maxHeight="55mm";
  logo.alt="Logo game — tay cầm console";
  const credit=element(doc,"div","gdd-cover-credit",cover.credit);
  populateRich(credit,cover.rich?.credit,cover.credit);applyTextStyle(credit,cover.styles?.credit);
