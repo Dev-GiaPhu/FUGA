@@ -91,7 +91,22 @@ async function gemini(type,data,env){
    }
    const body=await res.json().catch(()=>null);
    aiLog("response",{id:diagnosticId,type,attempt:attempt+1,model:candidate,status:res.status,elapsedMs:Date.now()-startedAt,finishReason:String(body?.candidates?.[0]?.finishReason||"").slice(0,32)});
-   if(res.ok){result=body;success=true;break;}
+   if(res.ok){
+    const candidateText=(body?.candidates?.[0]?.content?.parts||[])
+     .filter(part=>!part.thought).map(part=>part.text||"").join("").trim();
+    try{
+     if(!candidateText)throw Error("EMPTY_OUTPUT");
+     normalize(type,JSON.parse(candidateText));
+     result=body;success=true;break;
+    }catch(error){
+     aiLog("invalid_response",{id:diagnosticId,type,attempt:attempt+1,model:candidate,
+      reason:candidateText?"INVALID_JSON_OR_SCHEMA":"EMPTY_OUTPUT",
+      finishReason:String(body?.candidates?.[0]?.finishReason||"").slice(0,32)});
+     if(backup&&candidate!==backup)useBackup=true;
+     if(attempt<2)continue;
+     throw Object.assign(Error("AI chưa trả đầy đủ nội dung hợp lệ. GDD hiện tại vẫn được giữ nguyên."),{status:502});
+    }
+   }
    if([503,429].includes(res.status)){
     if(backup&&backup!==model)useBackup=true;
     if(attempt<2)continue;
