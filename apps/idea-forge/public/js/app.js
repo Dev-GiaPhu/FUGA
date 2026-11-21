@@ -610,6 +610,8 @@ async function exportPDF(p,openForPrint=false,printTab=null){
  // about:blank or invoke window.print() on HTML; native browser headers
  // (date, URL, about:blank) are not controllable from the website.
  target.hidden=false;
+ const restorePosition=window.scrollY;
+ const savedCaret=captureGddCaret(target);
  renderGddPages(p,target);
  const button=$("exportMenu");
  const label=button.textContent;
@@ -633,10 +635,16 @@ async function exportPDF(p,openForPrint=false,printTab=null){
    }
   }else{
    download(pdf,filename);
-   notify("Đã xuất PDF A4 với trang bìa, đúng giao diện đã xem.");
+   notify("Đã xuất PDF A4 từ chính tài liệu đang chỉnh sửa.");
   }
  }finally{
   button.disabled=false;button.textContent=label;
+  // The PDF generator uses clean print DOM. Restore live editable sheets after
+  // success or failure, so exporting never leaves the document read-only.
+  if(currentProject()?.id===p.id){
+   refreshGddPreview(savedCaret);
+   window.scrollTo({top:restorePosition,behavior:"instant"});
+  }
  }
 }
 async function exportDocument(type){
