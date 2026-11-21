@@ -701,13 +701,14 @@ async function exportPDF(p,openForPrint=false){
    }
   });
   const filename=slug(p.gdd.title)+".pdf";
+  const pageTotal=target.querySelectorAll(".gdd-sheet").length;
   if(openForPrint){
    // The new tab is opened only after the last page has been rasterized.
    const url=URL.createObjectURL(pdf);
    setGddPdfOverlay({
     title:"PDF ĐÃ SẴN SÀNG",
     message:"Đã kết xuất xong toàn bộ "+target.querySelectorAll(".gdd-sheet").length+" trang A4. Đang mở tài liệu...",
-    page:1,total:1,ready:true
+    page:pageTotal,total:pageTotal,ready:true
    });
    let tab=null;
    try{tab=window.open(url,"_blank");}catch{}
@@ -718,7 +719,7 @@ async function exportPDF(p,openForPrint=false){
     notify("Đã mở PDF hoàn chỉnh trong tab mới. Chọn In trong trình đọc PDF.");
    }else{
     state.gddPdfUrl=url;state.gddPdfBlob=pdf;state.gddPdfFilename=filename;
-    showGddPdfReady(target.querySelectorAll(".gdd-sheet").length);
+    showGddPdfReady(pageTotal);
    }
   }else{
    setGddPdfOverlay({
