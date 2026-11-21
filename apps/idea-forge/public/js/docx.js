@@ -27,10 +27,10 @@ function styledParagraph(text,paragraphStyle,format={}){
 function paragraph(s,style="Normal"){
  return '<w:p><w:pPr><w:pStyle w:val="'+esc(style)+'"/></w:pPr>'+textRun(s)+'</w:p>';
 }
-function imageParagraph(logoBytes){
+function imageParagraph(logoBytes,widthMM=56){
  // PNG IHDR supplies the actual dimensions. Fit inside the cover slot without stretching.
  const size=pngSize(logoBytes);
- const maxW=2016000,maxH=1728000;
+ const maxW=Math.round(Math.max(25,Math.min(85,Number(widthMM)||56))*36000),maxH=1980000;
  const scale=Math.min(maxW/size.width,maxH/size.height);
  const cx=Math.max(1,Math.round(size.width*scale));
  const cy=Math.max(1,Math.round(size.height*scale));
@@ -96,7 +96,7 @@ function coverMetaTable(cover){
 function coverParagraphs(project,logoBytes){
  const g=project.gdd||{},c=g.cover&&typeof g.cover==="object"?g.cover:{};
  return styledParagraph(c.credit||"Trình soạn GDD bởi IdeaForge","CoverCredit",c.styles?.credit)+
-  imageParagraph(logoBytes)+
+  imageParagraph(logoBytes,c.logoWidth)+
   styledParagraph(c.documentLabel||"GAME DESIGN DOCUMENT","CoverType",c.styles?.documentLabel)+
   styledParagraph(g.title||project.title||"Untitled Game","Title",c.styles?.title)+
   coverMetaTable(c);
