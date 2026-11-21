@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/fg-design-system.css">
   <link rel="stylesheet" href="/gdd-pages.css">
   <link rel="stylesheet" href="/gdd-v21.css">
+  <link rel="stylesheet" href="/gdd-richtext.css">
   <link rel="stylesheet" href="/idea-banners.css">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("fg-idea-forge-theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
   <script src="/js/theme-sync.js"></script>
@@ -142,7 +143,7 @@
       <section id="translationPanel" class="translation-panel" hidden aria-live="polite"><div class="translation-title"><span class="section-kicker">02 / INTERPRETATION</span><span>EN → VI</span></div><div id="translations" class="translation-grid"></div><div class="translation-actions"><div><strong>Ý tưởng bắt đầu từ sự kết hợp.</strong><span>Nhờ AI phát triển thành gameplay hoàn chỉnh.</span></div><div class="action-row"><button id="copyKeywords" class="secondary-btn compact" data-icon="copy">SAO CHÉP</button><button id="analyzeButton" class="primary-btn compact" data-icon="brain-circuit">PHÂN TÍCH BẰNG AI <span>↗</span></button></div></div></section>
 
       <section id="analysisPanel" class="analysis-panel" hidden aria-live="polite"><div class="section-top compact-top"><div><span class="section-kicker">03 / GAME CONCEPT STUDIO</span><h2>From words to worlds<span class="accent">.</span></h2><p id="analysisState">Phân tích và phát triển ý tưởng game.</p></div><div class="action-row"><button id="retryAnalysis" class="secondary-btn compact" data-icon="refresh-cw">TẠO PHƯƠNG ÁN KHÁC</button><button id="copyIdea" class="secondary-btn compact" data-icon="copy">SAO CHÉP CONCEPT</button><button id="saveIdea" class="secondary-btn compact" data-icon="bookmark">LƯU Ý TƯỞNG</button></div></div><div id="analysisNotice" class="analysis-notice" role="status" aria-live="polite" hidden></div><div id="analysisContent"></div><div class="concept-footer"><span>TIẾP TỤC PHÁT TRIỂN</span><button id="createGdd" class="primary-btn" data-icon="file-plus-2">CHUYỂN THÀNH GDD <span>↗</span></button></div></section>
-      <div class="foot-note"><span>IDEAFORGE / CREATIVE TOOLS</span><span>DESIGNED FOR GAME MAKERS · V1.7.0</span></div>
+      <div class="foot-note"><span>IDEAFORGE / CREATIVE TOOLS</span></div>
     </section>
 
     <section id="libraryView" class="view" aria-label="Thư viện ý tưởng">
@@ -156,10 +157,10 @@
       <div id="studioEmpty" class="empty-state"><span class="empty-glyph">▤</span><h3>Chưa chọn tài liệu.</h3><p>Tạo GDD trống hoặc chuyển một ý tưởng từ mục Idea Forge / Thư viện.</p><button class="primary-btn" id="emptyNewGdd">TẠO GDD MỚI ↗</button></div>
       <div id="studioWorkspace" class="studio-workspace" hidden>
         <aside class="document-sidebar"><div class="doc-sidebar-title">DOCUMENT OUTLINE</div><div id="chapterList" class="chapter-list"></div><button id="addChapter" class="add-chapter" data-icon="plus">+ THÊM CHƯƠNG</button><div class="chapter-controls"><button id="renameChapter" title="Đổi tên chương" data-icon="pencil">ĐỔI TÊN</button><button id="moveChapterUp" title="Đưa chương lên trên" data-icon="arrow-up">↑</button><button id="moveChapterDown" title="Đưa chương xuống dưới" data-icon="arrow-down">↓</button><button id="deleteChapter" title="Xóa chương" data-icon="trash-2">XÓA</button></div><div class="doc-side-bottom"><span id="wordCount">0 TỪ</span><span id="saveStatus">ĐÃ LƯU</span></div></aside>
-        <div class="document-main"><div class="document-toolbar"><div class="doc-identity"><input id="gddTitle" type="text" aria-label="Tên GDD" placeholder="Tên dự án"><span id="gddMeta">GAME DESIGN DOCUMENT / V1.0</span></div><div class="document-actions"><button id="snapshotGdd" class="toolbar-btn" data-icon="save">LƯU PHIÊN BẢN</button><button id="restoreGdd" class="toolbar-btn" data-icon="history">LỊCH SỬ</button><button id="toggleGddPreview" class="toolbar-btn gdd-preview-toggle" data-icon="book-open" aria-pressed="false">ẨN KHUNG CHỈNH SỬA</button><div class="export-wrap"><button id="exportMenu" class="toolbar-btn emphasized" data-icon="download">XUẤT TÀI LIỆU ▾</button><div id="exportOptions" class="export-menu" hidden><button data-export="markdown">Markdown (.md)</button><button data-export="json">Dữ liệu (.json)</button><button data-export="docx">Word (.docx)</button><button data-export="pdf">Xuất PDF (.pdf)</button><button data-export="print">Mở PDF để in</button></div></div></div></div>
+        <div class="document-main"><div class="document-toolbar"><div class="doc-identity"><input id="gddTitle" type="text" aria-label="Tên GDD" placeholder="Tên dự án"><span id="gddMeta">GAME DESIGN DOCUMENT / V1.0</span></div><div class="document-actions"><button id="snapshotGdd" class="toolbar-btn" data-icon="save">LƯU PHIÊN BẢN</button><button id="restoreGdd" class="toolbar-btn" data-icon="history">LỊCH SỬ</button><button id="toggleGddPreview" class="toolbar-btn gdd-preview-toggle" data-icon="book-open" aria-pressed="false" aria-controls="gddEditorPanel" aria-expanded="true" title="Ẩn hoặc hiện bộ soạn thảo. Các trang A4 vẫn hiển thị.">ẨN BỘ SOẠN THẢO</button><div class="export-wrap"><button id="exportMenu" class="toolbar-btn emphasized" data-icon="download">XUẤT TÀI LIỆU ▾</button><div id="exportOptions" class="export-menu" hidden><button data-export="markdown">Markdown (.md)</button><button data-export="json">Dữ liệu (.json)</button><button data-export="docx">Word (.docx)</button><button data-export="pdf">Xuất PDF (.pdf)</button><button data-export="print">Mở PDF để in</button></div></div></div></div>
           <div id="gddCoverSettings" class="gdd-cover-settings">
             <h3>CHỈNH SỬA TRANG BÌA</h3>
-            <p>Trang bìa hiển thị ngay bên dưới. Bạn có thể thay logo tay cầm và điền thông tin dự án tại đây.</p>
+            <p>Điền thông tin và đổi logo tay cầm mặc định. Trang bìa được cập nhật trong bản xem trước A4 phía dưới.</p>
             <div class="gdd-cover-logo-row">
               <img id="gddCoverLogoPreview" class="gdd-cover-logo-preview" alt="Logo trang bìa">
               <button id="gddChooseLogo" type="button">TẢI LOGO CỦA BẠN</button>
@@ -175,14 +176,56 @@
               <label class="gdd-cover-field">Liên hệ<input data-gdd-cover="contact" maxlength="160" autocomplete="off" placeholder="Email hoặc thông tin liên hệ"></label>
             </div>
           </div>
+          <div id="gddEditorPanel" class="gdd-editor-panel">
+            <div class="gdd-editor-panel-title">BỘ SOẠN THẢO · CHƯƠNG ĐANG CHỌN</div>
+            <div id="gddFormatToolbar" class="gdd-format-toolbar" role="toolbar" aria-label="Định dạng văn bản GDD">
+              <label class="gdd-format-field">Phông chữ<select data-rich="font" aria-label="Phông chữ">
+                <option value="Be Vietnam Pro">Be Vietnam Pro</option><option value="Arial">Arial</option>
+                <option value="Times New Roman">Times New Roman</option><option value="Georgia">Georgia</option>
+                <option value="Verdana">Verdana</option><option value="Tahoma">Tahoma</option>
+                <option value="Courier New">Courier New</option><option value="Inter">Inter</option>
+              </select></label>
+              <label class="gdd-format-field gdd-size-field">Cỡ chữ<select data-rich="size" aria-label="Cỡ chữ (px)">
+                <option value="10">10</option><option value="12">12</option><option value="14" selected>14</option>
+                <option value="16">16</option><option value="18">18</option><option value="20">20</option>
+                <option value="24">24</option><option value="28">28</option><option value="32">32</option>
+                <option value="36">36</option><option value="48">48</option>
+              </select></label>
+              <span class="gdd-format-separator" aria-hidden="true"></span>
+              <button type="button" data-command="bold" title="In đậm (Ctrl/Cmd+B)" aria-label="In đậm"><b>B</b></button>
+              <button type="button" data-command="italic" title="In nghiêng (Ctrl/Cmd+I)" aria-label="In nghiêng"><i>I</i></button>
+              <button type="button" data-command="underline" title="Gạch chân" aria-label="Gạch chân"><u>U</u></button>
+              <button type="button" data-command="strikeThrough" title="Gạch ngang chữ" aria-label="Gạch ngang chữ"><s>S</s></button>
+              <span class="gdd-format-separator" aria-hidden="true"></span>
+              <label class="gdd-color-control" title="Màu chữ">Màu chữ <input data-rich="color" type="color" value="#282529" aria-label="Chọn màu chữ"></label>
+              <label class="gdd-color-control" title="Tô màu nền chữ">Tô nền <input data-rich="highlight" type="color" value="#fff4a5" aria-label="Chọn màu tô nền chữ"></label>
+              <span class="gdd-format-separator" aria-hidden="true"></span>
+              <button type="button" data-command="justifyLeft" title="Căn trái" aria-label="Căn trái">≡←</button>
+              <button type="button" data-command="justifyCenter" title="Căn giữa" aria-label="Căn giữa">≡</button>
+              <button type="button" data-command="justifyRight" title="Căn phải" aria-label="Căn phải">→≡</button>
+              <button type="button" data-command="justifyFull" title="Căn đều hai bên" aria-label="Căn đều hai bên">☷</button>
+              <span class="gdd-format-separator" aria-hidden="true"></span>
+              <button type="button" data-command="insertUnorderedList" title="Danh sách dấu chấm" aria-label="Danh sách dấu chấm">• Danh sách</button>
+              <button type="button" data-command="insertOrderedList" title="Danh sách đánh số" aria-label="Danh sách đánh số">1. Danh sách</button>
+              <span class="gdd-format-separator" aria-hidden="true"></span>
+              <button type="button" data-command="removeFormat" title="Xóa định dạng vùng chọn">Xóa định dạng</button>
+              <button type="button" data-command="undo" title="Hoàn tác">↶</button>
+              <button type="button" data-command="redo" title="Làm lại">↷</button>
+            </div>
+            <div class="document-paper" id="gddEditorPaper">
+              <h2 id="chapterTitle">Tổng quan</h2>
+              <p id="chapterHint" class="chapter-hint">Nội dung thiết kế trò chơi.</p>
+              <div id="chapterEditor" class="chapter-editor gdd-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Nội dung chương GDD, hỗ trợ định dạng" data-placeholder="Viết nội dung chương tại đây..."></div>
+            </div>
+          </div>
+          <div class="gdd-preview-heading"><strong>BẢN XEM TRƯỚC A4</strong><span>Bao gồm trang bìa và toàn bộ các chương · định dạng giống bản xuất PDF</span></div>
           <div id="gddPagesPreview" class="gdd-pages-preview" aria-label="Bản xem trước toàn bộ GDD theo từng trang A4"></div>
-          <div id="gddEditorPanel" class="gdd-editor-panel"><div class="gdd-editor-panel-title">CHỈNH SỬA CHƯƠNG ĐANG CHỌN</div><div class="document-paper" id="gddEditorPaper"><h2 id="chapterTitle">Tổng quan</h2><p id="chapterHint" class="chapter-hint">Nội dung thiết kế trò chơi.</p><div id="chapterEditor" class="chapter-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Nội dung chương" data-placeholder="Viết nội dung chương tại đây..."></div></div></div>
           <div class="editor-bottom"><div><span class="system-dot"></span><span>LOCAL AUTOSAVE ENABLED</span></div><div class="action-row"><button id="aiRefine" class="secondary-btn compact" data-icon="wand-sparkles">AI VIẾT LẠI CHƯƠNG</button><button id="aiReview" class="primary-btn compact" data-icon="scan-search">AI REVIEW GDD ↗</button></div></div>
         </div>
       </div>
     </section>
   </main>
-  <footer class="footer"><div><strong><img src="/logo.png" alt="" class="footer-logo"> Idea<span>Forge</span></strong><span>GAME IDEA GENERATION & DESIGN WORKSPACE</span></div><div>© IdeaForge · V2.1.1 </div></footer>
+  <footer class="footer"><div><strong><img src="/logo.png" alt="" class="footer-logo"> Idea<span>Forge</span></strong><span>GAME IDEA GENERATION & DESIGN WORKSPACE</span></div><div>© IdeaForge · V2.2.0 </div></footer>
   <aside id="operationPanel" class="operation-panel" role="status" aria-live="polite" hidden>
     <div class="operation-header"><span class="operation-label" data-icon="sparkles">IDEAFORGE / AI WORKSPACE</span><button id="operationHide" type="button" aria-label="Ẩn bảng tiến trình" data-icon="minimize-2"></button></div>
     <div class="operation-main"><div class="operation-visual" aria-hidden="true"><span class="op-orbit op-a"></span><span class="op-orbit op-b"></span><span class="op-nucleus"><span class="op-nucleus-icon">✳</span></span></div>
