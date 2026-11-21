@@ -96,3 +96,19 @@
  .gdd-sheet{zoom:1!important;box-shadow:none!important}
  .gdd-cover-sheet{padding:28mm 22mm 22mm!important}
 }
+
+/* GDD V2.2 cover credit and running footer, same visual treatment in PDF. */
+.gdd-cover-credit{
+ position:absolute;top:15mm;left:20mm;right:20mm;
+ font:750 10pt/1.5 "Be Vietnam Pro",Arial,sans-serif;
+ color:#6f6865;text-align:center;letter-spacing:.01em;
+}
+.gdd-content-sheet .gdd-sheet-footer{justify-content:space-between;gap:10mm}
+.gdd-sheet-footer .gdd-footer-brand{
+ white-space:nowrap;font:650 8pt/1.5 "Be Vietnam Pro",Arial,sans-serif;
+ color:#6b6460;letter-spacing:0;
+}
+.gdd-content-sheet .gdd-sheet-footer .gdd-page-number{margin-left:auto}
+@media(max-width:680px){
+ .gdd-sheet-footer .gdd-footer-brand{font-size:8pt}
+}
