@@ -2,6 +2,7 @@ import {GROUPS,diversePick,validSelection,getKeywords} from "./keywords.js";
 import {generateOfflineConcept,generateOfflineGdd} from "./offline-engine.js";
 import {createDocx} from "./docx.js";
 import {createGddPDF} from "./gdd-pdf.js";
+import {plainToRichHTML,sanitizeRichHTML,initGddRichToolbar} from "./gdd-richtext.js";
 import {runGddGeneration} from "./gdd-workflow.js";
 import {renderGddPages,fullPrintHTML,normalizeCover,EMPTY_COVER,DEFAULT_GAMEPAD_URI,coverRows} from "./gdd-document.js";
 import {icon,applyIcons} from "./icons.js";
@@ -340,7 +341,8 @@ function refreshGddPreview(){
  target.hidden=false;
  const result=renderGddPages(p,target);
  $("gddEditorPanel").hidden=!!state.gddPreview;
- $("toggleGddPreview").textContent=state.gddPreview?"HIỆN KHUNG CHỈNH SỬA":"ẨN KHUNG CHỈNH SỬA";
+ $("toggleGddPreview").textContent=state.gddPreview?"HIỆN BỘ SOẠN THẢO":"ẨN BỘ SOẠN THẢO";
+ $("toggleGddPreview").setAttribute("aria-expanded",String(!state.gddPreview));
  $("toggleGddPreview").setAttribute("aria-pressed",String(state.gddPreview));
  $("gddMeta").textContent="GAME DESIGN DOCUMENT / "+result.total+" TRANG / "+p.gdd.sections.length+" CHƯƠNG";
 }
@@ -349,12 +351,34 @@ function toggleGddPreview(){
  if(!state.gddPreview)flushChapter();
  state.gddPreview=!state.gddPreview;
  refreshGddPreview();
- if(!state.gddPreview)renderChapter();
+ if(!state.gddPreview){
+  renderChapter();
+  $("gddEditorPanel").scrollIntoView({behavior:"smooth",block:"nearest"});
+ }else{
+  $("gddPagesPreview").scrollIntoView({behavior:"smooth",block:"nearest"});
+ }
 }
 function renderChapters(){const p=currentProject();if(!p)return;$("chapterList").innerHTML=p.gdd.sections.map((s,i)=>'<button class="chapter-link'+(i===state.chapterIndex?" active":"")+'" data-chapter="'+i+'"><span>'+String(i+1).padStart(2,"0")+'</span>'+escapeHTML(s.title)+'</button>').join("");}
-function renderChapter(){const p=currentProject();if(!p)return;const section=p.gdd.sections[state.chapterIndex];if(!section)return;$("chapterTitle").textContent=section.title;$("chapterHint").textContent=CHAPTERS.find(c=>c[0]===section.id)?.[2]||"Chương tùy chỉnh";$("chapterEditor").textContent=section.content||"";updateWordCount();}
+function renderChapter(){
+ const p=currentProject();if(!p)return;
+ const section=p.gdd.sections[state.chapterIndex];if(!section)return;
+ $("chapterTitle").textContent=section.title;
+ $("chapterHint").textContent=CHAPTERS.find(c=>c[0]===section.id)?.[2]||"Chương tùy chỉnh";
+ $("chapterEditor").innerHTML=section.html
+  ?sanitizeRichHTML(section.html,document)
+  :plainToRichHTML(section.content||"");
+ updateWordCount();
+}
 function updateWordCount(){const p=currentProject();if(!p)return;const text=p.gdd.sections.map(s=>s.content||"").join(" ");$("wordCount").textContent=(text.trim()?text.trim().split(/\s+/).length:0)+" TỪ";}
-function saveChapter(){const p=currentProject();if(!p)return;const chapter=p.gdd.sections[state.chapterIndex];if(!chapter)return;chapter.content=$("chapterEditor").innerText.replace(/\u00a0/g," ");p.updatedAt=now();$("saveStatus").textContent="ĐANG LƯU...";clearTimeout(state.saveTimer);state.saveTimer=setTimeout(()=>{persist();updateWordCount();refreshGddPreview();},520);}
+function saveChapter(){
+ const p=currentProject();if(!p)return;
+ const chapter=p.gdd.sections[state.chapterIndex];if(!chapter)return;
+ chapter.html=sanitizeRichHTML($("chapterEditor").innerHTML,document);
+ chapter.content=$("chapterEditor").innerText.replace(/\u00a0/g," ").slice(0,14000);
+ p.updatedAt=now();$("saveStatus").textContent="ĐANG LƯU...";
+ clearTimeout(state.saveTimer);
+ state.saveTimer=setTimeout(()=>{persist();updateWordCount();refreshGddPreview();},440);
+}
 function flushChapter(){clearTimeout(state.saveTimer);saveChapter();clearTimeout(state.saveTimer);persist();}
 function switchChapter(i){const p=currentProject();if(!p||i<0||i>=p.gdd.sections.length)return;flushChapter();if(state.gddPreview)toggleGddPreview();state.chapterIndex=i;renderChapters();renderChapter();}
 async function modifyChapter(action){
@@ -436,6 +460,7 @@ async function generateGdd(){
       skippedEdits++;continue;
      }
      chapter.content=incoming.content;
+     chapter.html=""; // New AI text replaces the previous rich-text snapshot only when unedited.
      changedByAI++;
     }
     p.updatedAt=now();
@@ -453,7 +478,7 @@ async function generateGdd(){
    const replacements=new Map((fallback.sections||[]).map(x=>[String(x.id),x]));
    for(const chapter of p.gdd.sections){
     if(!String(chapter.content||"").trim()&&replacements.has(String(chapter.id)))
-     chapter.content=String(replacements.get(String(chapter.id)).content||"");
+     {chapter.content=String(replacements.get(String(chapter.id)).content||"");chapter.html="";}
    }
    persist();
    endOperation(false,"Gemini chưa trả chương hoàn chỉnh. Đã giữ bản nháp không-AI, không xóa tài liệu.");
@@ -495,7 +520,7 @@ async function refineChapter(){
    // Save snapshot but do not call createRevision(), which re-renders the editor.
    p.gdd.revisions.push({id:uid(),date:now(),title:p.gdd.title,cover:structuredClone(p.gdd.cover),sections:JSON.parse(JSON.stringify(p.gdd.sections))});
    p.gdd.revisions=p.gdd.revisions.slice(-20);
-   chapter.content=result.content;p.updatedAt=now();persist();renderStudio();notify("Đã áp dụng nội dung mới vào GDD.");
+   chapter.content=result.content;chapter.html="";p.updatedAt=now();persist();renderStudio();notify("Đã áp dụng nội dung mới vào GDD.");
  },"Áp dụng nội dung");
 }
 async function reviewGdd(){
@@ -589,7 +614,7 @@ async function exportDocument(type){
  }
 }
 function backup(){download(new Blob([JSON.stringify({app:"fg-idea-forge",version:1,exportedAt:now(),projects:state.projects},null,2)],{type:"application/json"}),"fg-idea-forge-backup-"+new Date().toISOString().slice(0,10)+".json");notify("Đã tải bản sao lưu.");}
-async function importBackup(file){if(!file)return;if(file.size>5_000_000){notify("Tệp sao lưu quá lớn (tối đa 5 MB).","error");return;}try{const data=JSON.parse(await file.text());if(data.app!=="fg-idea-forge"||!Array.isArray(data.projects))throw Error("Đây không phải bản sao lưu IdeaForge.");let added=0;for(const p of data.projects.slice(0,200)){if(!p||typeof p.id!=="string"||typeof p.title!=="string")continue;if(state.projects.some(v=>v.id===p.id))continue;const sections=Array.isArray(p.gdd?.sections)?p.gdd.sections.slice(0,22).map(s=>({id:String(s.id||uid()).slice(0,60),title:String(s.title||"Untitled").slice(0,100),content:String(s.content||"").slice(0,14000)})):null;state.projects.push({id:p.id,title:p.title.slice(0,160),createdAt:p.createdAt||now(),updatedAt:p.updatedAt||now(),selection:validSelection(p.selection)?p.selection:null,keywords:Array.isArray(p.keywords)?p.keywords.slice(0,3):[],concept:p.concept&&typeof p.concept==="object"?p.concept:null,gdd:sections?{title:String(p.gdd.title||p.title).slice(0,160),sections,cover:normalizeCover(p.gdd.cover),revisions:[]}:null});added++;}persist();renderLibrary();notify("Đã nhập "+added+" dự án mới.");}catch(e){notify(e.message||"Không nhập được dữ liệu.","error");}finally{$("backupFile").value="";}}
+async function importBackup(file){if(!file)return;if(file.size>5_000_000){notify("Tệp sao lưu quá lớn (tối đa 5 MB).","error");return;}try{const data=JSON.parse(await file.text());if(data.app!=="fg-idea-forge"||!Array.isArray(data.projects))throw Error("Đây không phải bản sao lưu IdeaForge.");let added=0;for(const p of data.projects.slice(0,200)){if(!p||typeof p.id!=="string"||typeof p.title!=="string")continue;if(state.projects.some(v=>v.id===p.id))continue;const sections=Array.isArray(p.gdd?.sections)?p.gdd.sections.slice(0,22).map(s=>({id:String(s.id||uid()).slice(0,60),title:String(s.title||"Untitled").slice(0,100),content:String(s.content||"").slice(0,14000),html:String(s.html||"").slice(0,160000)})):null;state.projects.push({id:p.id,title:p.title.slice(0,160),createdAt:p.createdAt||now(),updatedAt:p.updatedAt||now(),selection:validSelection(p.selection)?p.selection:null,keywords:Array.isArray(p.keywords)?p.keywords.slice(0,3):[],concept:p.concept&&typeof p.concept==="object"?p.concept:null,gdd:sections?{title:String(p.gdd.title||p.title).slice(0,160),sections,cover:normalizeCover(p.gdd.cover),revisions:[]}:null});added++;}persist();renderLibrary();notify("Đã nhập "+added+" dự án mới.");}catch(e){notify(e.message||"Không nhập được dữ liệu.","error");}finally{$("backupFile").value="";}}
 function attachEvents(){
  document.querySelectorAll("[data-view]").forEach(btn=>btn.addEventListener("click",()=>setView(btn.dataset.view)));
  $("menuToggle").addEventListener("click",()=>{const opened=document.querySelector(".nav").classList.toggle("mobile-open");$("menuToggle").setAttribute("aria-expanded",String(opened));});
@@ -615,6 +640,7 @@ function attachEvents(){
   notify("Đã khôi phục logo tay cầm mặc định.");
  });
  $("gddCoverLogoFile").addEventListener("change",e=>loadCoverLogo(e.target.files?.[0]));
+ initGddRichToolbar($("gddFormatToolbar"),$("chapterEditor"),saveChapter);
  $("chapterEditor").addEventListener("input",saveChapter);$("chapterEditor").addEventListener("blur",flushChapter);
  $("chapterEditor").addEventListener("paste",e=>{e.preventDefault();const t=e.clipboardData.getData("text/plain");document.execCommand("insertText",false,t);});
  let titlePreviewTimer=null;
