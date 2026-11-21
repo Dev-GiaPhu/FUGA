@@ -482,7 +482,7 @@ test("hub footer uses a right-aligned version instead of an invented slogan",()=
  const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  assert.doesNotMatch(hub,/ONE ECOSYSTEM\. DISTINCT IDEAS\./);
  assert.match(hub,/<span class="footer-version">FG&amp;UA <strong>V1\.8\.1<\/strong><\/span>/);
- assert.match(idea,/© IdeaForge · V1\.8\.1/);
+ assert.match(idea,/© IdeaForge · V2\.0\.0/);
  const css=readFileSync(new URL("../public/fg-design-system.css",import.meta.url),"utf8");
  assert.match(css,/--fg-hero-display-font:"Be Vietnam Pro"/);
  assert.match(css,/html\[data-site="ideaforge"\] \.hero\.hero-clean h1/);

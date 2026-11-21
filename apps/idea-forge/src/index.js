@@ -7,9 +7,35 @@ function keywords(data){if(!Array.isArray(data?.keywords)||data.keywords.length!
 function chapters(data){return Array.isArray(data)?data.slice(0,22).map(v=>({id:str(v.id,60),title:str(v.title,100),content:str(v.content,9500)})):[];}
 function prompt(type,data){
  if(type==="idea")return "Dựa trên đúng 3 từ khóa "+JSON.stringify(keywords(data))+" hãy tạo game indie nguyên bản cho nhóm 2-5 người. Phân tích quan hệ, cơ chế bổ trợ, giải quyết mâu thuẫn, core loop tuần tự cụ thể, chi phí MVP. Trả JSON object chỉ với các trường title(string),tagline(string),pitch(string 80-120 từ),keywordAnalysis(string),coreLoop(string 4-6 bước),mechanics(array 4-6 string mô tả quy tắc),uniqueHook(string),progression(string),mvp(string vertical slice 2-4 tuần),risks(array 3-4 string),scope(string). Biến tấu phải có tác động trực tiếp đến gameplay.";
- if(type==="gdd")return "Tạo GDD chi tiết cho nhóm indie, thống nhất xuyên các chương, từ keywords "+JSON.stringify(keywords(data))+" và concept "+JSON.stringify(data.concept||{}).slice(0,14000)+". Nếu có chương cũ tham khảo "+JSON.stringify(chapters(data.sections)).slice(0,13000)+". Trả JSON object title(string),summary(string),sections(array chính xác 11 phần theo id/title/hướng dẫn "+JSON.stringify(CHAPTERS)+"). Mỗi phần có id,title,content là string nhiều đoạn có tiểu mục và bullet dùng dấu gạch ngang. Mỗi chương khoảng 90-150 từ, viết quy tắc, số liệu giả định, ví dụ, edge cases, MVP và cách test; không nói chung chung.";
+ if(type==="gdd"){
+  const catalog=CHAPTERS.map(([id,title,hint])=>({id,title,hint}));
+  const custom=Array.isArray(data.targets)&&data.targets.length
+   ?data.targets.slice(0,4).map(x=>({id:str(x.id,60),title:str(x.title,100),hint:str(x.hint,220)}))
+   :catalog;
+  if(!custom.length||custom.some(x=>!x.id||!x.title))throw Error("Chưa có chương GDD hợp lệ.");
+  const previous=chapters(data.sections).map(x=>({id:x.id,title:x.title,outline:x.content.slice(0,500)}));
+  return "Viết đầy đủ các chương GDD được yêu cầu cho một dự án game indie. Keywords: "+
+   JSON.stringify(keywords(data))+". Concept: "+JSON.stringify(data.concept||{}).slice(0,8000)+
+   ". Bối cảnh các chương khác (chỉ để giữ nhất quán): "+JSON.stringify(previous).slice(0,7000)+
+   ". CHỈ TẠO ĐÚNG "+custom.length+" CHƯƠNG: "+JSON.stringify(custom)+
+   ". Trả JSON object title(string tên game), summary(string), sections(array đúng "+
+   custom.length+" phần, đúng id và title mỗi phần, theo thứ tự đã yêu cầu). Mỗi sections[].content là một tài liệu HOÀN CHỈNH khoảng 220-360 từ tiếng Việt / chương, cấu trúc có các tiểu mục bắt đầu '## ', các đoạn diễn giải và danh sách '- '. "+
+   "Nội dung phải có mục tiêu, gameplay/điều kiện/ràng buộc, quy tắc cụ thể, ví dụ có số liệu giả định, tác động tới các hệ thống khác, trường hợp ngoại lệ, MVP và tiêu chí kiểm thử. "+
+   "Không tóm tắt cả GDD vào một trang; đây là CHỈ MỘT NHÓM chương trong một tài liệu nhiều trang, cần có nội dung sâu và độc lập để ghép vào toàn bộ GDD. "+
+   "Giữ các từ khóa và quyết định trong concept xuyên suốt. Không trả Markdown fence, chỉ JSON.";
+ }
  if(type==="refine"){if(!str(data.title))throw Error("Chưa chọn chương.");return "Viết lại chương GDD tên "+JSON.stringify(str(data.title,100))+" thuộc dự án "+JSON.stringify(str(data.projectTitle,100))+" từ nội dung "+JSON.stringify(str(data.content,9000))+". Hướng dẫn "+JSON.stringify(str(data.instructions,800)||"Nâng cấp chất lượng, độ rõ và khả năng triển khai, giữ các quyết định hiện có.")+". Trả JSON object content(string hoàn chỉnh thay thế),note(string tóm tắt thay đổi).";}
- if(type==="review"){const s=chapters(data.sections);if(!s.length)throw Error("GDD trống.");return "Review GDD "+JSON.stringify({title:str(data.title,100),sections:s}).slice(0,28500)+". Nhận diện mâu thuẫn gameplay, thiếu quy tắc, phạm vi quá lớn, khả năng test. Trả JSON object summary(string), strengths(array 3-5 string), issues(array 3-6 string nêu mức ưu tiên), recommendations(array 3-6 string hành động cụ thể). Không khẳng định đã test game.";}
+ if(type==="review"){
+  const sections=chapters(data.sections);
+  const list=sections.length?sections:CHAPTERS.map(([id,title])=>({id,title,content:""}));
+  const filled=list.filter(x=>x.content.trim().length>0).length;
+  const context={title:str(data.title,100),sections:list,filled,total:list.length};
+  const instruction=filled===0
+   ?"Tài liệu mới là GDD TRỐNG. Đừng xem đây là lỗi và KHÔNG khẳng định đã có gameplay hay nội dung thiết kế. Đánh giá mức độ sẵn sàng, các quyết định cần xác định, thứ tự bắt đầu viết và gợi ý câu hỏi/chuyên mục cần điền theo danh sách chương. strengths có thể là các ưu điểm CẤU TRÚC mẫu (không bịa chất lượng gameplay). issues phải chỉ ra thiếu nội dung quan trọng. recommendations đề nghị checklist cụ thể."
+   :"Kiểm tra mâu thuẫn gameplay giữa các phần, quy tắc chưa rõ, phần còn bỏ trống, phạm vi quá lớn, khả năng kiểm thử và nhất quán. KHÔNG bịa kết quả playtest.";
+  return "Review Game Design Document. "+JSON.stringify(context).slice(0,29000)+". "+instruction+
+   " Trả JSON object summary(string),strengths(array 2-5 string),issues(array 3-7 string có mức ưu tiên),recommendations(array 3-7 string hành động cụ thể).";
+ }
  throw Error("Endpoint không tồn tại.");
 }
 function normalize(type,x){if(!x||Array.isArray(x)||typeof x!=="object")throw Error("AI trả JSON không hợp lệ.");
@@ -90,7 +116,7 @@ export default {async fetch(request,env){
  const type=url.pathname.slice(5);if(!["idea","gdd","refine","review"].includes(type))return output({error:"Endpoint không tồn tại."},404);
  if(!env.GEMINI_API_KEY)return output({error:"Chưa có GEMINI_API_KEY. Hãy cài Secret trong Cloudflare (xem README)."},503);
  if(Number(request.headers.get("content-length")||0)>45000)return output({error:"Yêu cầu quá lớn."},413);
- if(env.AI_LIMITER){const key=(request.headers.get("cf-connecting-ip")||"anonymous").slice(0,128);const r=await env.AI_LIMITER.limit({key,delta:type==="gdd"?3:1});if(!r.success)return output({error:"Đã vượt lượt AI mỗi phút. Hãy thử lại sau."},429);}
+ if(env.AI_LIMITER){const key=(request.headers.get("cf-connecting-ip")||"anonymous").slice(0,128);const r=await env.AI_LIMITER.limit({key,delta:1});if(!r.success)return output({error:"Đã vượt lượt AI mỗi phút. Hãy thử lại sau."},429);}
  try{const raw=await request.text();if(raw.length>45000)return output({error:"Yêu cầu quá lớn."},413);const data=JSON.parse(raw);if(!data||Array.isArray(data)||typeof data!=="object")return output({error:"JSON không hợp lệ."},400);prompt(type,data);return output({ok:true,result:await gemini(type,data,env)});}
  catch(e){const bad=/Cần đúng|Thiếu nội dung|Chưa chọn|GDD trống|Endpoint/.test(e.message);return output({error:str(e.message,300)},e.status||(bad?400:502));}
  }};
