@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {GROUPS,pickRandom,diversePick,validSelection,getKeywords} from "../public/js/keywords.js";
+import {manualKeywordsFromValues,validProjectKeywords,keywordValues,sameKeywordValues} from "../public/js/manual-keywords.js";
 import {generateOfflineConcept,generateOfflineGdd} from "../public/js/offline-engine.js";
 import hubWorker,{resolveAssetPath} from "../src/ecosystem.js";
 import {SITES} from "../public/ecosystem/sites.js";
@@ -15,6 +16,53 @@ test("three large bilingual categories",()=>{
  for(const group of GROUPS){assert.ok(group.items.length>=45);assert.ok(group.items.every(pair=>pair[0]&&pair[1]));assert.equal(new Set(group.items.map(x=>x[0])).size,group.items.length);}
 });
 test("random picker avoids previous index and stays in bounds",()=>{for(let i=0;i<50;i++){const n=pickRandom(GROUPS[0].items,0);assert.ok(n>0&&n<GROUPS[0].items.length);}});
+test("manual entry accepts three original keywords without roulette lookup or invented translations",()=>{
+ const text=["Phiêu lưu giải đố","Tua ngược thời gian","Thế giới âm nhạc"];
+ const k=manualKeywordsFromValues(text);
+ assert.equal(k.length,3);
+ assert.deepEqual(k.map(x=>x.group),["genre","mechanic","twist"]);
+ assert.deepEqual(k.map(x=>x.en),text);
+ assert.deepEqual(k.map(x=>x.vi),text);
+ assert.ok(validProjectKeywords(k));
+ assert.ok(sameKeywordValues(k,text));
+ assert.deepEqual(keywordValues(k),text);
+ assert.throws(()=>manualKeywordsFromValues(["Thiếu","Hai từ"]),/đúng 3/);
+ assert.throws(()=>manualKeywordsFromValues(["Phiêu lưu","","Công nghệ"]),/Chưa nhập từ khóa 2/);
+ assert.throws(()=>manualKeywordsFromValues(["A".repeat(81),"B","C"]),/80 ký tự/);
+ assert.equal(validProjectKeywords([]),false);
+ assert.deepEqual(keywordValues([]),["","",""]);
+});
+test("manual ideas feed exact user phrases into AI concept and GDD prompts",()=>{
+ const terms=["Sinh tồn dưới đại dương","Âm thanh định hướng","Thế giới không có ánh sáng"];
+ const keywords=manualKeywordsFromValues(terms);
+ const conceptPrompt=prompt("idea",{keywords});
+ const gddPrompt=prompt("gdd",{keywords,concept:{title:"Abyss Game"},targets:[{id:"overview",title:"Tổng quan"}]});
+ for(const word of terms){
+  assert.ok(conceptPrompt.includes(word),"Concept prompt lost a user keyword");
+  assert.ok(gddPrompt.includes(word),"GDD prompt lost a user keyword");
+ }
+});
+test("IdeaForge manual and random modes share a project-safe GDD creation workflow",()=>{
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/manual-keywords.css",import.meta.url),"utf8");
+ for(const id of ["keywordModeSpin","keywordModeManual","manualKeywordsPanel",
+  "applyManualKeywords","manualCreateGdd","gddKeywordSetup","saveGddKeywords"]){
+  assert.match(html,new RegExp('id="'+id+'"'));
+ }
+ assert.equal((html.match(/data-manual-keyword="\d"/g)||[]).length,3);
+ assert.equal((html.match(/data-gdd-keyword="\d"/g)||[]).length,3);
+ assert.match(css,/data-keyword-mode="manual"/);
+ assert.match(app,/getActiveKeywords\(\)/);
+ assert.match(app,/state\.keywordMode==="manual"/);
+ assert.match(app,/p\.keywordSource=source/);
+ assert.match(app,/function createDirectManualGdd\(/);
+ assert.match(app,/function saveGddKeywordValues\(/);
+ assert.match(app,/const keywords=p\.keywords;/);
+ assert.doesNotMatch(app,/p\.keywords\?\.length===3\?p\.keywords:getKeywords\(state\.selection\)/);
+ assert.match(app,/selection:null,keywordSource:"manual",keywords:\[\]/);
+ assert.match(app,/keywordSource:p\.keywordSource==="manual"/);
+});
 test("selections validation and translated keywords",()=>{assert.ok(validSelection([0,1,2]));assert.equal(validSelection([0,1,1000]),false);const k=getKeywords([0,1,2]);assert.equal(k.length,3);assert.ok(k.every(x=>x.en&&x.vi));});
 test("server prompts validate and contain exact three keywords",()=>{const keywords=getKeywords([0,1,2]);const content=prompt("idea",{keywords});assert.ok(content.includes(keywords[0].en));assert.throws(()=>prompt("idea",{keywords:[]}));assert.equal(CHAPTERS.length,11);});
 test("AI output normalization refuses missing concept",()=>{assert.throws(()=>normalize("idea",{title:"A"}));const p=normalize("idea",{title:"A",pitch:"B",coreLoop:"C",mechanics:["M"]});assert.equal(p.mechanics.length,1);});
