@@ -5,6 +5,9 @@ import {generateOfflineConcept,generateOfflineGdd} from "../public/js/offline-en
 import hubWorker,{resolveAssetPath} from "../src/ecosystem.js";
 import {SITES} from "../public/ecosystem/sites.js";
 import {createDocx} from "../public/js/docx.js";
+import {gddBatches,runGddGeneration} from "../public/js/gdd-workflow.js";
+import {normalizeCover,coverRows,contentBlocks,fullPrintHTML,GDD_FOOTER_URL,DEFAULT_GAMEPAD_URI} from "../public/js/gdd-document.js";
+import {documentXML,headerXML,footerXML} from "../public/js/docx.js";
 import worker,{prompt,normalize,CHAPTERS} from "../src/index.js";
 test("three large bilingual categories",()=>{
  assert.equal(GROUPS.length,3);
@@ -486,4 +489,142 @@ test("hub footer uses a right-aligned version instead of an invented slogan",()=
  assert.match(css,/html\[data-site="freegames"\] \.hero \.hero-copy h1/);
  assert.match(css,/font-weight:850/);
  assert.match(css,/font-style:italic!important/);
+});
+
+
+test("AI generation writes every GDD chapter across multiple small requests",async()=>{
+ const sections=CHAPTERS.map(([id,title])=>({id,title,content:""}));
+ const project={title:"Test Game",gdd:{title:"Test Game",sections}};
+ assert.equal(gddBatches(sections).length,4);
+ assert.deepEqual(gddBatches(sections).map(x=>x.length),[3,3,3,2]);
+ const calls=[],saved=[],progress=[];
+ const result=await runGddGeneration({
+  project,keywords:getKeywords([0,1,2]),concept:{title:"Test Game"},
+  fetcher:async(_url,init)=>{
+   const data=JSON.parse(init.body);
+   calls.push(data.targets);
+   assert.ok(data.targets.length<=3);
+   return new Response(JSON.stringify({result:{title:"Test Game",sections:data.targets.map(x=>({
+    id:x.id,title:x.title,content:"## Mục tiêu\n- Gameplay quan trọng của "+x.title
+   }))}}),{status:200});
+  },
+  onBatch:({sections:incoming})=>{
+   saved.push(...incoming);
+   for(const item of incoming){
+    const original=project.gdd.sections.find(x=>x.id===item.id);
+    original.content=item.content;
+   }
+  },
+  onProgress:x=>progress.push(x)
+ });
+ assert.equal(calls.length,4);
+ assert.equal(result.done,11);
+ assert.equal(result.total,11);
+ assert.equal(result.failed.length,0);
+ assert.equal(saved.length,11);
+ assert.ok(sections.every(x=>x.content.startsWith("## Mục tiêu")));
+ assert.equal(progress.at(-1).done,11);
+});
+
+test("GDD background batches preserve successful chapters if a later batch fails",async()=>{
+ const sections=CHAPTERS.map(([id,title])=>({id,title,content:""}));
+ const result=await runGddGeneration({
+  project:{gdd:{sections}},keywords:getKeywords([0,1,2]),concept:{},
+  fetcher:async(_url,init)=>{
+   const data=JSON.parse(init.body);
+   if(data.targets[0]?.id===CHAPTERS[3][0])return new Response(JSON.stringify({error:"Gemini 503"}),{status:503});
+   return new Response(JSON.stringify({result:{sections:data.targets.map(x=>({...x,content:"Nội dung "+x.title}))}}),{status:200});
+  },
+  onBatch:({sections:incoming})=>{
+   for(const item of incoming)sections.find(x=>x.id===item.id).content=item.content;
+  }
+ });
+ assert.equal(result.done,8);
+ assert.equal(result.failed.length,3);
+ assert.equal(sections.filter(x=>x.content).length,8);
+});
+
+test("blank GDD can be reviewed by AI as a planning checklist",()=>{
+ const empty=CHAPTERS.map(([id,title])=>({id,title,content:""}));
+ const text=prompt("review",{title:"Untitled",sections:empty});
+ assert.match(text,/GDD TRỐNG/);
+ assert.match(text,/quy tắc|cần điền/);
+ assert.match(text,/recommendations/);
+ const group=prompt("gdd",{keywords:getKeywords([0,1,2]),concept:{title:"Game"},
+  targets:CHAPTERS.slice(0,3).map(([id,title,hint])=>({id,title,hint}))});
+ assert.match(group,/CHỈ TẠO ĐÚNG 3 CHƯƠNG/);
+ assert.match(group,/220-360 từ/);
+ assert.ok(group.includes(CHAPTERS[0][0]));
+});
+
+test("GDD cover has editable metadata, default console icon and optional PNG upload",()=>{
+ const normalized=normalizeCover({author:"Gia Phú",team:"Studio",version:"2.0",date:"2026-11-21",
+  logoData:"data:image/png;base64,aGVsbG8="});
+ assert.equal(normalized.author,"Gia Phú");
+ assert.equal(normalized.version,"2.0");
+ assert.ok(normalized.logoData.startsWith("data:image/png;base64,"));
+ assert.equal(normalizeCover({logoData:"javascript:alert(1)"}).logoData,"");
+ assert.equal(coverRows(normalized).length,5);
+ assert.match(DEFAULT_GAMEPAD_URI,/gamepad|svg/);
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ for(const id of ["gddCoverSettings","gddChooseLogo","gddResetLogo","gddCoverLogoFile","gddPagesPreview","toggleGddPreview"]){
+  assert.match(html,new RegExp('id="'+id+'"'));
+ }
+ const page=readFileSync(new URL("../public/js/gdd-document.js",import.meta.url),"utf8");
+ assert.match(page,/gdd-cover-sheet/);
+ assert.match(page,/gdd-sheet-header/);
+ assert.match(page,/gdd-sheet-footer/);
+ assert.match(page,/String\(number\)\.padStart\(2,"0"\)/);
+ assert.match(page,/GAME DESIGN DOCUMENT - /);
+ assert.equal(GDD_FOOTER_URL,"https://ideaforge.fgassets.id.vn");
+});
+
+test("print and in-app preview share A4 layout and keep all paragraphs",()=>{
+ const css=readFileSync(new URL("../public/gdd-pages.css",import.meta.url),"utf8");
+ assert.match(css,/width:210mm;height:297mm/);
+ assert.match(css,/@page\{size:A4;margin:0\}/);
+ assert.match(css,/\.gdd-cover-sheet/);
+ assert.match(css,/\.gdd-sheet-footer/);
+ const blocks=contentBlocks("## Hệ thống\n- Phần tử 1\n1. Bước đầu\nMô tả gameplay");
+ assert.deepEqual(blocks.map(x=>x.tag),["h3","p","p","p"]);
+ assert.equal(blocks[1].kind,"bullet");
+ const printable=fullPrintHTML({title:"Demo",gdd:{title:"Demo"}},'<section class="gdd-sheet">Nội dung</section>');
+ assert.match(printable,/gdd-pages\.css/);
+ assert.match(printable,/Nội dung/);
+ assert.match(printable,/window\.print\(\)/);
+ assert.match(printable,/Be\+Vietnam\+Pro/);
+});
+
+test("DOCX has cover, editable logo, running header/footer and page field",async()=>{
+ const project={title:"Demo",gdd:{title:"Demo",cover:{author:"Tester",team:"Game team",version:"1.2"},
+  sections:[{id:"overview",title:"Tổng quan",content:"## Loop\n- Nhiệm vụ đầu tiên"}]}};
+ const doc=createDocx(project);
+ const bytes=new Uint8Array(await doc.arrayBuffer());
+ const all=new TextDecoder().decode(bytes);
+ assert.match(all,/word\/header1\.xml/);
+ assert.match(all,/word\/footer1\.xml/);
+ assert.match(all,/word\/media\/cover\.png/);
+ assert.match(all,/GAME DESIGN DOCUMENT - Demo/);
+ assert.match(all,/Idea Forge - ideaforge\.fgassets\.id\.vn/);
+ assert.match(all,/w:titlePg/);
+ assert.match(all,/w:pgNumType w:start="0"/);
+ assert.match(all,/w:fldSimple w:instr="PAGE"/);
+ assert.match(all,/Game team/);
+ assert.match(all,/Tổng quan/);
+ assert.match(documentXML(project),/w:headerReference/);
+ assert.match(headerXML(project),/GAME DESIGN DOCUMENT - Demo/);
+ assert.match(footerXML(),/PAGE/);
+});
+
+test("GDD generation no longer locks other UI actions and print persists the cover",()=>{
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ assert.match(app,/runGddGeneration\(\{/);
+ assert.match(app,/state\.gddJob=job/);
+ assert.match(app,/onBatch:/);
+ assert.match(app,/onProgress:/);
+ assert.match(app,/if\(document\.activeElement!==\$\("chapterEditor"\)\)/);
+ assert.match(app,/fullPrintHTML\(p,target\.innerHTML\)/);
+ assert.match(app,/renderGddPages\(p,target\)/);
+ assert.match(app,/cover:normalizeCover\(p\.gdd\.cover\)/);
+ assert.match(app,/state\.gddPreview/);
 });

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/donate/coffee.css">
   <link rel="stylesheet" href="/donate/coffee-widget.css">
   <link rel="stylesheet" href="/fg-design-system.css">
+  <link rel="stylesheet" href="/gdd-pages.css">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("fg-idea-forge-theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
   <script src="/js/theme-sync.js"></script>
   <script defer src="/js/theme.js"></script>
@@ -149,14 +150,32 @@
       <div id="studioEmpty" class="empty-state"><span class="empty-glyph">▤</span><h3>Chưa chọn tài liệu.</h3><p>Tạo GDD trống hoặc chuyển một ý tưởng từ mục Idea Forge / Thư viện.</p><button class="primary-btn" id="emptyNewGdd">TẠO GDD MỚI ↗</button></div>
       <div id="studioWorkspace" class="studio-workspace" hidden>
         <aside class="document-sidebar"><div class="doc-sidebar-title">DOCUMENT OUTLINE</div><div id="chapterList" class="chapter-list"></div><button id="addChapter" class="add-chapter" data-icon="plus">+ THÊM CHƯƠNG</button><div class="chapter-controls"><button id="renameChapter" title="Đổi tên chương" data-icon="pencil">ĐỔI TÊN</button><button id="moveChapterUp" title="Đưa chương lên trên" data-icon="arrow-up">↑</button><button id="moveChapterDown" title="Đưa chương xuống dưới" data-icon="arrow-down">↓</button><button id="deleteChapter" title="Xóa chương" data-icon="trash-2">XÓA</button></div><div class="doc-side-bottom"><span id="wordCount">0 TỪ</span><span id="saveStatus">ĐÃ LƯU</span></div></aside>
-        <div class="document-main"><div class="document-toolbar"><div class="doc-identity"><input id="gddTitle" type="text" aria-label="Tên GDD" placeholder="Tên dự án"><span id="gddMeta">GAME DESIGN DOCUMENT / V1.0</span></div><div class="document-actions"><button id="snapshotGdd" class="toolbar-btn" data-icon="save">LƯU PHIÊN BẢN</button><button id="restoreGdd" class="toolbar-btn" data-icon="history">LỊCH SỬ</button><div class="export-wrap"><button id="exportMenu" class="toolbar-btn emphasized" data-icon="download">XUẤT TÀI LIỆU ▾</button><div id="exportOptions" class="export-menu" hidden><button data-export="markdown">Markdown (.md)</button><button data-export="json">Dữ liệu (.json)</button><button data-export="docx">Word (.docx)</button><button data-export="pdf">In / Lưu PDF</button></div></div></div></div>
-          <div class="document-paper"><div class="doc-topline">IDEAFORGE — GAME DESIGN DOCUMENT</div><div class="doc-edition">PROJECT DOCUMENT / WORKING DRAFT</div><h2 id="chapterTitle">Tổng quan</h2><p id="chapterHint" class="chapter-hint">Nội dung thiết kế trò chơi.</p><div id="chapterEditor" class="chapter-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Nội dung chương" data-placeholder="Viết nội dung chương tại đây..."></div><div class="doc-bottomline">© IDEAFORGE · GAME DESIGN WORKSPACE</div></div>
+        <div class="document-main"><div class="document-toolbar"><div class="doc-identity"><input id="gddTitle" type="text" aria-label="Tên GDD" placeholder="Tên dự án"><span id="gddMeta">GAME DESIGN DOCUMENT / V1.0</span></div><div class="document-actions"><button id="snapshotGdd" class="toolbar-btn" data-icon="save">LƯU PHIÊN BẢN</button><button id="restoreGdd" class="toolbar-btn" data-icon="history">LỊCH SỬ</button><button id="toggleGddPreview" class="toolbar-btn gdd-preview-toggle" data-icon="book-open" aria-pressed="false">XEM TOÀN BỘ</button><div class="export-wrap"><button id="exportMenu" class="toolbar-btn emphasized" data-icon="download">XUẤT TÀI LIỆU ▾</button><div id="exportOptions" class="export-menu" hidden><button data-export="markdown">Markdown (.md)</button><button data-export="json">Dữ liệu (.json)</button><button data-export="docx">Word (.docx)</button><button data-export="pdf">In / Lưu PDF</button></div></div></div></div>
+          <div id="gddCoverSettings" class="gdd-cover-settings">
+            <h3>TRANG BÌA / THÔNG TIN TÀI LIỆU</h3>
+            <p>Điền thông tin người thực hiện và thay logo cho trang bìa. Trang bìa không có header, footer hoặc số trang.</p>
+            <div class="gdd-cover-logo-row">
+              <img id="gddCoverLogoPreview" class="gdd-cover-logo-preview" alt="Logo trang bìa">
+              <button id="gddChooseLogo" type="button">TẢI LOGO CỦA BẠN</button>
+              <button id="gddResetLogo" type="button">DÙNG LOGO TAY CẦM</button>
+              <input id="gddCoverLogoFile" type="file" accept="image/png,image/jpeg,image/webp">
+            </div>
+            <div class="gdd-cover-grid">
+              <label class="gdd-cover-field">Người thực hiện<input data-gdd-cover="author" maxlength="130" autocomplete="off" placeholder="Họ và tên"></label>
+              <label class="gdd-cover-field">Nhóm / Studio<input data-gdd-cover="team" maxlength="130" autocomplete="off" placeholder="Nhóm phát triển hoặc studio"></label>
+              <label class="gdd-cover-field">Phiên bản<input data-gdd-cover="version" maxlength="40" autocomplete="off" placeholder="1.0"></label>
+              <label class="gdd-cover-field">Ngày<input data-gdd-cover="date" type="date"></label>
+              <label class="gdd-cover-field">Liên hệ<input data-gdd-cover="contact" maxlength="160" autocomplete="off" placeholder="Email hoặc thông tin liên hệ"></label>
+            </div>
+          </div>
+          <div class="document-paper" id="gddEditorPaper"><div class="doc-topline">IDEAFORGE — GAME DESIGN DOCUMENT</div><div class="doc-edition">PROJECT DOCUMENT / WORKING DRAFT</div><h2 id="chapterTitle">Tổng quan</h2><p id="chapterHint" class="chapter-hint">Nội dung thiết kế trò chơi.</p><div id="chapterEditor" class="chapter-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Nội dung chương" data-placeholder="Viết nội dung chương tại đây..."></div><div class="doc-bottomline">© IDEAFORGE · GAME DESIGN WORKSPACE</div></div>
+          <div id="gddPagesPreview" class="gdd-pages-preview" aria-label="Xem toàn bộ Game Design Document theo trang A4" hidden></div>
           <div class="editor-bottom"><div><span class="system-dot"></span><span>LOCAL AUTOSAVE ENABLED</span></div><div class="action-row"><button id="aiRefine" class="secondary-btn compact" data-icon="wand-sparkles">AI VIẾT LẠI CHƯƠNG</button><button id="aiReview" class="primary-btn compact" data-icon="scan-search">AI REVIEW GDD ↗</button></div></div>
         </div>
       </div>
     </section>
   </main>
-  <footer class="footer"><div><strong><img src="/logo.png" alt="" class="footer-logo"> Idea<span>Forge</span></strong><span>GAME IDEA GENERATION & DESIGN WORKSPACE</span></div><div>© IdeaForge · V1.8.1 </div></footer>
+  <footer class="footer"><div><strong><img src="/logo.png" alt="" class="footer-logo"> Idea<span>Forge</span></strong><span>GAME IDEA GENERATION & DESIGN WORKSPACE</span></div><div>© IdeaForge · V2.0.0 </div></footer>
   <aside id="operationPanel" class="operation-panel" role="status" aria-live="polite" hidden>
     <div class="operation-header"><span class="operation-label" data-icon="sparkles">IDEAFORGE / AI WORKSPACE</span><button id="operationHide" type="button" aria-label="Ẩn bảng tiến trình" data-icon="minimize-2"></button></div>
     <div class="operation-main"><div class="operation-visual" aria-hidden="true"><span class="op-orbit op-a"></span><span class="op-orbit op-b"></span><span class="op-nucleus"><span class="op-nucleus-icon">✳</span></span></div>

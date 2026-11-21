@@ -1,14 +1,14 @@
 {
   "name": "fg-idea-forge",
   "private": true,
-  "version": "1.8.1",
+  "version": "2.0.0",
   "type": "module",
   "description": "FG Idea Forge — game idea roulette, Gemini concept generator and GDD Studio on Cloudflare Workers",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check src/index.js && node --check public/js/app.js && node --check public/js/docx.js && node --check public/js/keywords.js && node --check public/js/theme.js && node --check public/js/offline-engine.js && node --check public/js/genre-extra.js && node --check public/js/mechanic-extra.js && node --check public/js/twist-extra.js && node --check public/js/icons.js && node --check public/js/reel-engine.js && node --check public/js/donate.js && node --check public/js/coffee-dock.js && node --check src/ecosystem.js && node --check public/ecosystem/hub.js && node --check public/ecosystem/sites.js && npm test",
+    "check": "node --check src/index.js && node --check public/js/app.js && node --check public/js/docx.js && node --check public/js/gdd-document.js && node --check public/js/gdd-workflow.js && node --check public/js/keywords.js && node --check public/js/theme.js && node --check public/js/offline-engine.js && node --check public/js/genre-extra.js && node --check public/js/mechanic-extra.js && node --check public/js/twist-extra.js && node --check public/js/icons.js && node --check public/js/reel-engine.js && node --check public/js/donate.js && node --check public/js/coffee-dock.js && node --check src/ecosystem.js && node --check public/ecosystem/hub.js && node --check public/ecosystem/sites.js && npm test",
     "dev:hub": "wrangler dev --config wrangler.ecosystem.jsonc",
     "deploy:hub": "wrangler deploy --config wrangler.ecosystem.jsonc"
   },

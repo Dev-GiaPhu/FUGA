@@ -204,3 +204,15 @@ Cloudflare Static Assets mặc định dùng auto-trailing-slash; có thể chuy
 - Trang chủ bỏ khẩu hiệu ONE ECOSYSTEM. DISTINCT IDEAS. tại góc phải footer, thay bằng FG&UA V1.8.1.
 - Tiêu đề hero IdeaForge và Free Games cùng font Be Vietnam Pro; cùng nét đậm 850, line-height 1.025, letter spacing -.078em; các từ nhấn em nghiêng 800. Kích thước Free Games giữ responsive, không thay nội dung chữ.
 - Hai repo dùng cùng tệp fg-design-system.css để tránh lệch kiểu chữ giữa các trang.
+
+
+## V2.0.0 — GDD đa chương, trình xem và xuất bản đúng trang A4
+
+- AI GDD tách tất cả 11 chương (và chương tùy chỉnh) thành các nhóm tối đa 3 chương, mỗi chương có nội dung dài theo tiểu mục, ví dụ, edge case, MVP và test. Mỗi nhóm được lưu vào dự án ngay khi nhận; lỗi một nhóm không xóa các nhóm khác. Sửa tay trong lúc AI chạy được giữ nguyên, không bị AI ghi đè.
+- Tác vụ tạo GDD là background async trong giao diện; không bật global `state.working`, nên vẫn chuyển Forge/Thư viện/Studio, quay từ khóa hoặc chỉnh dự án khác trong lúc đang tạo. Bảng tiến trình cho biết số chương đã hoàn thành. Không thực hiện công việc khi đóng tab.
+- AI Review khi tất cả các chương trống chuyển sang đánh giá độ sẵn sàng của mẫu và gợi ý checklist thay vì báo lỗi GDD trống. Khi Gemini lỗi, UI phân biệt rõ checklist không-AI với kết quả AI.
+- GDD Studio có chế độ XEM TOÀN BỘ theo A4; trang bìa chứa GAME DESIGN DOCUMENT, tên game, logo tay cầm console mặc định có thể tải hình PNG/JPG/WebP thay thế, trường Người thực hiện/Nhóm/Studio/Phiên bản/Ngày/Liên hệ. Trang bìa không có header, footer, số trang.
+- Tất cả trang nội dung A4 có header `GAME DESIGN DOCUMENT - {Tên game}`, footer `Idea Forge - ideaforge.fgassets.id.vn`, số trang phía đối diện; trang nội dung được tự chia theo chiều cao thật của khung A4, không bỏ sót đoạn dài. In/Lưu PDF sử dụng **chính DOM trang đã xem**, không còn template độc lập.
+- Word DOCX vẫn là Office Open XML/ZIP thật, được mở rộng thêm trang bìa, ảnh logo PNG (gồm ảnh tải lên), header, footer, số trang động và A4. Markdown/JSON vẫn giữ lựa chọn xuất; JSON/backup giữ metadata bìa.
+- `public/js/gdd-workflow.js`, `public/js/gdd-document.js`, `public/gdd-pages.css` mới; kiểm thử hồi quy cho 11 chương, fallback từng nhóm, in A4, bìa, Word và đánh giá GDD trống.
+- Chữ ký URL ở footer bản in theo yêu cầu: `ideaforge.fgassets.id.vn`. Tên miền website đang chạy có thể vẫn dùng `creator.fgassets.id.vn`; tên miền in ra không tự động thay đổi DNS.
