@@ -213,7 +213,7 @@ function setTheme(mode){
   const button=$("theme-toggle");
   if(button)button.setAttribute("aria-label",chosen==="dark"?"Chuyển sang giao diện sáng":"Chuyển sang giao diện tối");
   try{localStorage.setItem("fgua-theme",chosen)}catch{}
-  window.FGEcosystemTheme?.save(chosen);
+  if(typeof window!=="undefined")window.FGEcosystemTheme?.save(chosen);
 }
 $("theme-toggle")?.addEventListener("click",()=>{
   setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
