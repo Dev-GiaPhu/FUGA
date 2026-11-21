@@ -68,10 +68,9 @@ function docSections(project){
  return result;
 }
 function coverMetaTable(cover){
- const keys={"Người thực hiện":"author","Nhóm / Studio":"team","Thành viên dự án":"members","Phiên bản":"version","Ngày":"date","Liên hệ":"contact"};
- const rows=[["Người thực hiện",cover.author],["Nhóm / Studio",cover.team],
-  ["Thành viên dự án",cover.members],["Phiên bản",cover.version||"1.0"],
-  ["Ngày",cover.date],["Liên hệ",cover.contact]];
+ const rows=[["author","Người thực hiện",cover.author],["team","Nhóm / Studio",cover.team],
+  ["members","Thành viên dự án",cover.members],["version","Phiên bản",cover.version||"1.0"],
+  ["date","Ngày",cover.date],["contact","Liên hệ",cover.contact]];
  let table='<w:tbl><w:tblPr><w:tblW w:w="9200" w:type="dxa"/>'+
   '<w:tblInd w:w="0" w:type="dxa"/><w:tblLayout w:type="fixed"/>'+
   '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/>'+
@@ -79,16 +78,17 @@ function coverMetaTable(cover){
   '<w:tblCellMar><w:top w:w="85" w:type="dxa"/><w:bottom w:w="85" w:type="dxa"/>'+
   '<w:left w:w="0" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr>'+
   '<w:tblGrid><w:gridCol w:w="2500"/><w:gridCol w:w="6700"/></w:tblGrid>';
- for(const [caption,value] of rows){
+ for(const [key,fallback,value] of rows){
   if(!String(value||"").trim())continue;
-  const txt=String(value).replace(/\r/g,"").slice(0,caption==="Thành viên dự án"?550:160).split("\n")
+  const caption=String(cover.labels?.[key]||fallback).slice(0,65);
+  const txt=String(value).replace(/\r/g,"").slice(0,key==="members"?550:160).split("\n")
    .map(v=>esc(v)).join("</w:t><w:br/><w:t xml:space=\"preserve\">");
   table+='<w:tr><w:tc><w:tcPr><w:tcW w:w="2500" w:type="dxa"/></w:tcPr><w:p><w:pPr>'+
    '<w:pStyle w:val="CoverMeta"/></w:pPr><w:r><w:rPr><w:b/><w:color w:val="77716E"/></w:rPr>'+
    '<w:t>'+esc(caption)+'</w:t></w:r></w:p></w:tc>'+
    '<w:tc><w:tcPr><w:tcW w:w="6700" w:type="dxa"/></w:tcPr><w:p>'+
    '<w:pPr><w:pStyle w:val="CoverMeta"/></w:pPr>'+
-   '<w:r>'+(runProperties(cover.styles?.[keys[caption]])?'<w:rPr>'+runProperties(cover.styles?.[keys[caption]])+'</w:rPr>':"")+
+   '<w:r>'+(runProperties(cover.styles?.[key])?'<w:rPr>'+runProperties(cover.styles?.[keys[caption]])+'</w:rPr>':"")+
    '<w:t xml:space="preserve">'+txt+'</w:t></w:r></w:p></w:tc></w:tr>';
  }
  return table+'</w:tbl>';
