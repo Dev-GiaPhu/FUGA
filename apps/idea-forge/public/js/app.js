@@ -289,9 +289,38 @@ function syncCoverFields(project){
  const img=$("gddPagesPreview")?.querySelector(".gdd-cover-logo");
  if(img)img.src=normalizeCover(project.gdd.cover).logoData||DEFAULT_GAMEPAD_URI;
 }
-function updateCoverField(key,value){
+function styleForEditable(el){
+ if(!el)return {};
+ const style=el.style,out={};
+ if(style.fontSize){const n=parseFloat(style.fontSize);if(n>=8&&n<=144)out.fontSize=n;}
+ if(style.fontFamily)out.fontFamily=style.fontFamily.replace(/["']/g,"").slice(0,42);
+ if(style.color&&/^#[a-f\d]{6}$/i.test(style.color))out.color=style.color;
+ if(["left","right","center","justify"].includes(style.textAlign))out.textAlign=style.textAlign;
+ return out;
+}
+function updateCoverField(key,value,field){
  const p=currentProject();if(!p||!Object.hasOwn(EMPTY_COVER,key))return;
  p.gdd.cover[key]=String(value).slice(0,key==="members"?550:key==="contact"?160:key==="credit"||key==="documentLabel"?140:130);
+ p.gdd.cover.rich||={};p.gdd.cover.styles||={};
+ if(field){
+  p.gdd.cover.rich[key]=sanitizeRichHTML(field.innerHTML,document).slice(0,6000);
+  p.gdd.cover.styles[key]=styleForEditable(field);
+ }
+ p.updatedAt=now();persist();
+}
+function updatePageDecoration(key,value,field){
+ const p=currentProject();if(!p)return;
+ const decor=p.gdd.pageDecor||={};
+ if(key==="pageNumber"){
+  decor.pageNumbers||={};
+  const n=String(field?.dataset.gddPageNumber||"");
+  if(/^\d{1,4}$/.test(n))decor.pageNumbers[n]=String(value).slice(0,12);
+ }else if(key==="header"||key==="footer"){
+  decor[key]=String(value).slice(0,200);
+  decor.rich||={};decor.styles||={};
+  decor.rich[key]=sanitizeRichHTML(field.innerHTML,document).slice(0,5000);
+  decor.styles[key]=styleForEditable(field);
+ }
  p.updatedAt=now();persist();
 }
 async function loadCoverLogo(file){
@@ -329,7 +358,7 @@ async function loadCoverLogo(file){
 function activePageEditor(){
  const root=$("gddPagesPreview");
  const active=document.activeElement;
- if(active&&root.contains(active)&&active.matches?.('.gdd-page-editor,[data-chapter-title],[data-gdd-title],[data-gdd-cover]'))
+ if(active&&root.contains(active)&&active.matches?.('.gdd-page-editor,.gdd-chapter-name,[data-gdd-title],[data-gdd-cover],[data-gdd-header],[data-gdd-footer],[data-gdd-page-number]'))
   return active;
  if(state.activeSheetEditor&&root.contains(state.activeSheetEditor))return state.activeSheetEditor;
  return root.querySelector('.gdd-page-editor[data-chapter-index="'+state.chapterIndex+'"]')
@@ -354,16 +383,24 @@ function refreshGddPreview(bookmark=null){
   },
   onChapterInput:(index)=>saveChapter(index),
   onChapterBlur:()=>schedulePageLayout(),
-  onCoverInput:(key,value)=>updateCoverField(key,value),
+  onCoverInput:(key,value,el)=>updateCoverField(key,value,el),
   onCoverBlur:()=>{const page=currentProject();if(page)persist();},
-  onTitleInput:(index,value)=>{
+  onPageDecorInput:(key,value,el)=>updatePageDecoration(key,value,el),
+  onPageDecorBlur:()=>persist(),
+  onTitleInput:(index,value,el)=>{
    const page=currentProject();if(!page)return;
    if(index===-1){
     page.gdd.title=value.slice(0,160);
     page.title=page.gdd.title||"Untitled";
+    page.gdd.cover.rich||={};page.gdd.cover.styles||={};
+    page.gdd.cover.rich.title=sanitizeRichHTML(el.innerHTML,document).slice(0,6000);
+    page.gdd.cover.styles.title=styleForEditable(el);
     $("gddTitle").value=page.gdd.title;
    }else{
-    page.gdd.sections[index].title=value.slice(0,100);
+    const chapter=page.gdd.sections[index];
+    chapter.title=value.slice(0,100);
+    chapter.richTitle=sanitizeRichHTML(el.innerHTML,document).slice(0,6000);
+    chapter.titleStyle=styleForEditable(el);
     state.chapterIndex=index;renderChapters();
    }
    page.updatedAt=now();persist();
@@ -783,6 +820,11 @@ function attachEvents(){
  $("gddExportOpen").addEventListener("click",openPendingGddPdf);
  $("gddExportDownload").addEventListener("click",downloadPendingGddPdf);
  $("gddExportClose").addEventListener("click",()=>hideGddPdfOverlay(true));
+ const formatToolbar=$("gddFormatToolbar");
+ const syncGddToolbarHeight=()=>document.documentElement.style.setProperty(
+  "--gdd-toolbar-height",Math.ceil(formatToolbar.getBoundingClientRect().height)+"px");
+ if(typeof ResizeObserver!=="undefined")new ResizeObserver(syncGddToolbarHeight).observe(formatToolbar);
+ requestAnimationFrame(syncGddToolbarHeight);
  initGddRichToolbar($("gddFormatToolbar"),activePageEditor,editor=>{
   // Formatting a selection modifies the actual printed paper and autosaves it.
   editor.dispatchEvent(new Event("input",{bubbles:true}));
