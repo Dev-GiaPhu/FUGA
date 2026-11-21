@@ -70,8 +70,8 @@ export function bindGddInlinePages(root,{onChapterFocus,onChapterInput,onChapter
   coverTitle.addEventListener("input",()=>onTitleInput?.(-1,coverTitle.textContent||"",coverTitle));
   coverTitle.addEventListener("blur",()=>onTitleBlur?.(-1,coverTitle));
  }
- for(const field of cover.querySelectorAll("[data-gdd-cover]")){
-  const key=field.dataset.gddCover;
+ for(const field of cover.querySelectorAll("[data-gdd-cover],[data-gdd-cover-label]")){
+  const key=field.hasAttribute("data-gdd-cover-label")?"label:"+field.dataset.gddCoverLabel:field.dataset.gddCover;
   field.contentEditable="true";
   field.spellcheck=true;
   field.setAttribute("role","textbox");
