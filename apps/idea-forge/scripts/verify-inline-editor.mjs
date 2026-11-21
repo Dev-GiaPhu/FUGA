@@ -15,8 +15,25 @@ page.on("pageerror",error=>errors.push(error.message));
 function assert(value,message){if(!value)throw Error(message);}
 try{
  await page.goto(site,{waitUntil:"domcontentloaded",timeout:60000});
+ await page.locator("#keywordModeManual").click();
+ assert(await page.locator("#manualKeywordsPanel").isVisible(),"Manual keyword entry mode did not open");
+ assert(!(await page.locator(".reels").isVisible()),"Roulette must be hidden in manual mode");
+ await page.locator('[data-manual-keyword="0"]').fill("Phiêu lưu giải đố");
+ await page.locator('[data-manual-keyword="1"]').fill("Tua ngược thời gian");
+ await page.locator('[data-manual-keyword="2"]').fill("Thành phố âm nhạc");
+ assert(await page.locator("#manualCreateGdd").isVisible(),"Direct custom-keyword GDD action missing");
+ await page.locator("#keywordModeSpin").click();
+ assert(await page.locator(".reels").isVisible(),"Roulette must remain available");
  await page.locator('button[data-view="studio"]').click();
  await page.locator("#emptyNewGdd").click();
+ assert(await page.locator("#gddKeywordSetup").getAttribute("open")!==null,
+  "A blank GDD should ask for keywords instead of using roulette defaults");
+ await page.locator('[data-gdd-keyword="0"]').fill("Sinh tồn đại dương");
+ await page.locator('[data-gdd-keyword="1"]').fill("Điều hướng bằng âm thanh");
+ await page.locator('[data-gdd-keyword="2"]').fill("Không có ánh sáng");
+ await page.locator("#saveGddKeywords").click();
+ assert((await page.locator("#gddKeywordStatus").textContent()).includes("Sinh tồn đại dương"),
+  "Manual GDD keywords were not saved");
  const root=page.locator("#gddPagesPreview");
  await root.locator(".gdd-cover-sheet").waitFor({timeout:20000});
  const initialPages=await root.locator(".gdd-sheet").count();
@@ -57,6 +74,8 @@ try{
  await page.locator('button[data-view="library"]').click();
  await page.locator("[data-document]").first().click();
  await root.locator(".gdd-cover-title").waitFor();
+ assert((await page.locator("#gddKeywordStatus").textContent()).includes("Sinh tồn đại dương"),
+  "Manual GDD keywords disappeared after reload");
  assert((await root.locator(".gdd-cover-title").innerText()).includes("KIỂM THỬ GDD TRỰC TIẾP"),"Edited cover title was not persisted");
  assert((await root.locator('[data-gdd-cover="author"]').innerText()).includes("Người kiểm thử"),"Edited cover metadata was not persisted");
  assert((await root.locator('.gdd-page-editor[data-chapter-index="0"]').first().innerText()).includes(richText),"Edited chapter text was not persisted");
