@@ -1,0 +1,489 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {GROUPS,pickRandom,diversePick,validSelection,getKeywords} from "../public/js/keywords.js";
+import {generateOfflineConcept,generateOfflineGdd} from "../public/js/offline-engine.js";
+import hubWorker,{resolveAssetPath} from "../src/ecosystem.js";
+import {SITES} from "../public/ecosystem/sites.js";
+import {createDocx} from "../public/js/docx.js";
+import worker,{prompt,normalize,CHAPTERS} from "../src/index.js";
+test("three large bilingual categories",()=>{
+ assert.equal(GROUPS.length,3);
+ for(const group of GROUPS){assert.ok(group.items.length>=45);assert.ok(group.items.every(pair=>pair[0]&&pair[1]));assert.equal(new Set(group.items.map(x=>x[0])).size,group.items.length);}
+});
+test("random picker avoids previous index and stays in bounds",()=>{for(let i=0;i<50;i++){const n=pickRandom(GROUPS[0].items,0);assert.ok(n>0&&n<GROUPS[0].items.length);}});
+test("selections validation and translated keywords",()=>{assert.ok(validSelection([0,1,2]));assert.equal(validSelection([0,1,1000]),false);const k=getKeywords([0,1,2]);assert.equal(k.length,3);assert.ok(k.every(x=>x.en&&x.vi));});
+test("server prompts validate and contain exact three keywords",()=>{const keywords=getKeywords([0,1,2]);const content=prompt("idea",{keywords});assert.ok(content.includes(keywords[0].en));assert.throws(()=>prompt("idea",{keywords:[]}));assert.equal(CHAPTERS.length,11);});
+test("AI output normalization refuses missing concept",()=>{assert.throws(()=>normalize("idea",{title:"A"}));const p=normalize("idea",{title:"A",pitch:"B",coreLoop:"C",mechanics:["M"]});assert.equal(p.mechanics.length,1);});
+test("missing Gemini secret is reported without leaking credentials",async()=>{const req=new Request("https://local.example/api/idea",{method:"POST",headers:{"origin":"https://local.example","content-type":"application/json"},body:JSON.stringify({keywords:getKeywords([0,1,2])})});const res=await worker.fetch(req,{ASSETS:{fetch:()=>new Response("ok")}});assert.equal(res.status,503);assert.match((await res.json()).error,/GEMINI_API_KEY/);});
+test("status works without AI",async()=>{const res=await worker.fetch(new Request("https://local.example/api/status"),{});assert.equal(res.status,200);const state=await res.json();assert.equal(state.aiConfigured,false);assert.equal(state.model,"gemini-3.8-flash");});
+test("DOCX exporter writes valid ZIP header and 4 files",async()=>{const doc=createDocx({title:"Test",gdd:{title:"Test",sections:[{title:"Tổng quan",content:"Xin chào\nMục tiêu"}]}});const bytes=new Uint8Array(await doc.arrayBuffer());assert.equal(String.fromCharCode(...bytes.slice(0,2)),"PK");const all=new TextDecoder().decode(bytes);assert.ok(all.includes("word/document.xml"));assert.ok(all.includes("[Content_Types].xml"));});
+
+test("configured model is visible in status and can be overridden",async()=>{const res=await worker.fetch(new Request("https://local.example/api/status"),{GEMINI_MODEL:"gemini-3.5-flash-lite",GEMINI_API_KEY:"redacted-secret"});const result=await res.json();assert.equal(result.model,"gemini-3.5-flash-lite");assert.equal(result.aiConfigured,true);assert.equal(JSON.stringify(result).includes("redacted-secret"),false);});
+
+import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+import {buildScrollSequence,scrollOffsets,verticalKeyframes,isValidLanding} from "../public/js/reel-engine.js";
+test("FG Assets ecosystem theme integrated into all views",()=>{const page=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");const css=readFileSync(new URL("../public/ecosystem.css",import.meta.url),"utf8");assert.match(page,/href="\/ecosystem\.css"/);assert.match(page,/id="themeToggle"/);assert.match(page,/class="utility"/);assert.match(page,/class="hero hero-clean"/);assert.doesNotMatch(page,/hero-art-grid/);assert.match(page,/src="\/logo.png"/);assert.match(css,/#f5f2ef/);assert.match(css,/#ee6331/);assert.match(css,/html\[data-theme="dark"\]/);for(const view of ["forgeView","libraryView","studioView"])assert.ok(page.includes('id="'+view+'"'));});
+
+test("expanded keyword library is diverse and preserves old ordering",()=>{
+ assert.deepEqual(GROUPS.map(g=>g.items.length),[199,234,214]);
+ for(const group of GROUPS){
+  assert.equal(group.items.length,new Set(group.items.map(x=>x[0].toLocaleLowerCase("en"))).size);
+  assert.ok(group.items.every(pair=>pair[0].trim()&&pair[1].trim()));
+ }
+ assert.equal(GROUPS[0].items[0][0],"Roguelite");
+ assert.equal(GROUPS[1].items[0][0],"Time Rewind");
+ assert.equal(GROUPS[2].items[0][0],"Living World");
+});
+test("diverse selection avoids recent entries",()=>{
+ const previous=12,history=Array.from({length:18},(_,i)=>i+17);
+ for(let i=0;i<100;i++){
+  const next=diversePick(0,previous,history);
+  assert.notEqual(next,previous);
+  assert.ok(!history.includes(next));
+ }
+});
+test("offline idea produces complete clearly labeled concept",()=>{
+ const c=generateOfflineConcept(getKeywords([0,1,2]));
+ for(const field of ["title","pitch","keywordAnalysis","coreLoop","mvp","uniqueHook","progression","scope"])assert.ok(c[field]);
+ assert.equal(c.source,"offline");
+ assert.ok(c.mechanics.length>=4);
+ assert.ok(c.risks.length>0);
+});
+test("UI handles AI waiting and retains offline fallback",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ assert.match(app,/generateOfflineConcept/);
+ assert.match(app,/analysisNotice/);
+ assert.match(app,/AbortController/);
+ assert.match(html,/id="analysisNotice"/);
+ assert.match(html,/id="keywordCount"/);
+});
+
+test("IdeaForge identity, editorial hero, and operation interface",()=>{
+ const page=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const style=readFileSync(new URL("../public/studio-v13.css",import.meta.url),"utf8");
+ assert.match(page,/Ideas are/);
+ assert.match(page,/everywhere/);
+ assert.match(page,/id="operationPanel"/);
+ assert.match(page,/id="modal"/);
+ assert.match(page,/id="prev0"/);
+ assert.match(page,/id="next2"/);
+ assert.doesNotMatch(page,/FG&UA|FGUA|FG ASSETS/);
+ assert.match(style,/if-slot-land/);
+ assert.match(style,/thinking-panel/);
+});
+test("native prompts replaced by IdeaForge modals",()=>{
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ assert.match(app,/function askText/);
+ assert.match(app,/function askConfirm/);
+ assert.match(app,/function beginOperation/);
+ assert.match(app,/function thoughtMarkup/);
+ assert.doesNotMatch(app,/(?:window\.)?(?:prompt|confirm|alert)\s*\(/);
+});
+test("Gemini 503 retries automatically then returns a valid concept",async()=>{
+ const fetchBefore=globalThis.fetch;
+ let requests=0;
+ globalThis.fetch=async()=>{requests++;return requests===1?
+  new Response(JSON.stringify({error:{message:"overloaded"}}),{status:503,headers:{"content-type":"application/json"}}):
+  new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({title:"Reef of Echoes",pitch:"An original game",coreLoop:"Observe, change, test",mechanics:["Mechanic"]})}]}}]}),{status:200,headers:{"content-type":"application/json"}});
+ };
+ try{
+  const req=new Request("https://local.example/api/idea",{method:"POST",headers:{"origin":"https://local.example","content-type":"application/json"},body:JSON.stringify({keywords:getKeywords([0,1,2])})});
+  const result=await worker.fetch(req,{GEMINI_API_KEY:"mock-not-a-real-key"});
+  assert.equal(result.status,200);
+  const body=await result.json();
+  assert.equal(body.result.title,"Reef of Echoes");
+  assert.equal(requests,2);
+ }finally{globalThis.fetch=fetchBefore;}
+});
+
+test("Vertical Flow moves real stacked cards rather than rotating a cylinder",()=>{
+ const engine=readFileSync(new URL("../public/js/reel-engine.js",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/reel-v4.css",import.meta.url),"utf8");
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ assert.match(engine,/\.if-scroll-viewport/);
+ assert.match(engine,/\.if-scroll-track/);
+ assert.match(engine,/create\("div","if-scroll-card"\)/);
+ assert.match(engine,/translate3d\(/);
+ assert.doesNotMatch(engine,/rotateX\(|rotateY\(/);
+ assert.match(css,/\.if-scroll-track/);
+ assert.match(css,/\.if-scroll-card/);
+ assert.match(css,/prefers-reduced-motion/);
+ assert.match(html,/href="\/reel-v4\.css"/);
+ assert.match(app,/spinRotor\(/);
+ assert.match(app,/resetRotor\(/);
+ assert.match(app,/window\.addEventListener\("resize"/);
+});
+test("AI progress minimizes to a clickable restore chip",()=>{
+ const page=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ assert.match(page,/id="operationChip"/);
+ assert.match(page,/id="operationPanel"/);
+ assert.match(app,/function setOperationMinimized/);
+ assert.match(app,/\$\("operationChip"\)\.addEventListener\("click"/);
+ assert.match(app,/\$\("operationHide"\)\.addEventListener\("click"/);
+ assert.match(page,/href="https:\/\/fgassets\.id\.vn\/"/);
+});
+test("offline GDD fallback creates eleven editable chapters",()=>{
+ const draft=generateOfflineGdd(generateOfflineConcept(getKeywords([0,1,2])),getKeywords([0,1,2]));
+ assert.equal(draft.source,"offline");
+ assert.equal(draft.sections.length,11);
+ assert.ok(draft.sections.every(s=>s.id&&s.title&&s.content.length>90));
+ assert.match(draft.sections[0].content,/CHƯA PHẢI KẾT QUẢ PHÂN TÍCH AI/);
+});
+test("ecosystem site registry links only to grounded projects",()=>{
+ assert.deepEqual(SITES.map(s=>s.id),["freegames","ideaforge"]);
+ assert.equal(SITES[0].url,"https://freegames.fgassets.id.vn/");
+ assert.equal(SITES[1].url,"https://creator.fgassets.id.vn/");
+ const html=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
+ assert.match(html,/FG Assets/);
+ assert.match(html,/siteGrid/);
+ assert.match(html,/id="themeToggle"/);
+ assert.match(html,/class="website-list"/);
+ assert.doesNotMatch(html,/id="searchInput"/);
+ assert.doesNotMatch(html,/id="menuToggle"/);
+ assert.doesNotMatch(html,/class="hero"/);
+});
+test("ecosystem root worker serves homepage, not IdeaForge API",async()=>{
+ const seen=[];
+ const env={ASSETS:{fetch:async request=>{seen.push(new URL(request.url).pathname);return new Response("ok");}}};
+ let result=await hubWorker.fetch(new Request("https://fgassets.id.vn/"),env);
+ assert.equal(result.status,200);
+ assert.equal(seen[0],"/ecosystem/index.html");
+ result=await hubWorker.fetch(new Request("https://fgassets.id.vn/ecosystem/hub.css"),env);
+ assert.equal(result.status,200);
+ assert.equal(seen[1],"/ecosystem/hub.css");
+ result=await hubWorker.fetch(new Request("https://fgassets.id.vn/api/status"),env);
+ assert.equal(result.status,404);
+});
+
+test("hub resolves homepage aliases without 404",async()=>{
+ assert.equal(resolveAssetPath("/"),"/ecosystem/index.html");
+ assert.equal(resolveAssetPath("/ecosystem"),"/ecosystem/index.html");
+ assert.equal(resolveAssetPath("/ecosystem/"),"/ecosystem/index.html");
+ assert.equal(resolveAssetPath("/ecosystem/index.html"),"/ecosystem/index.html");
+ assert.equal(resolveAssetPath("/index.html"),"/ecosystem/index.html");
+ assert.equal(resolveAssetPath("/favicon.ico"),"/logo.png");
+ assert.equal(resolveAssetPath("/ecosystem/hub.css"),"/ecosystem/hub.css");
+ assert.equal(resolveAssetPath("/ecosystem/hub.js"),"/ecosystem/hub.js");
+ assert.equal(resolveAssetPath("/api/status"),null);
+ assert.equal(resolveAssetPath("/no-such-file"),null);
+ const seen=[];
+ const env={ASSETS:{fetch:async request=>{seen.push(new URL(request.url).pathname);return new Response("homepage",{status:200});}}};
+ for(const url of ["/","/index.html","/ecosystem","/ecosystem/","/ecosystem/index.html"]){
+  const res=await hubWorker.fetch(new Request("https://fgassets.id.vn"+url),env);
+  assert.equal(res.status,200,"Should resolve "+url);
+  assert.equal(await res.text(),"homepage");
+ }
+ assert.deepEqual(seen,Array.from({length:5},()=>"/ecosystem/index.html"));
+ const config=JSON.parse(readFileSync(new URL("../wrangler.ecosystem.jsonc",import.meta.url),"utf8"));
+ assert.equal(config.assets.html_handling,"none");
+ assert.equal(config.name,"fg-assets-hub");
+});
+
+
+test("minimal hub includes only brand, theme toggle and website directory",()=>{
+ const html=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
+ const js=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
+ assert.match(html,/FG Assets — Ecosystem/);
+ assert.match(html,/src="\/logo.png"/);
+ assert.match(html,/id="siteGrid"/);
+ assert.match(html,/id="themeToggle"/);
+ assert.match(html,/Giao diện sáng/);
+ assert.match(html,/href="\/ecosystem\/hub\.css"/);
+ assert.match(html,/src="\/ecosystem\/hub\.js"/);
+ assert.doesNotMatch(html,/class="hero"|id="about"|id="next"|class="filters"|id="searchInput"/);
+ assert.doesNotMatch(html,/primary-nav|mobile-nav|menuToggle|hero-art|section-intro/);
+ assert.match(css,/:root\[data-theme="dark"\]/);
+ assert.match(css,/--accent: #ee6331/);
+ assert.match(css,/@media \(max-width: 470px\)/);
+ assert.match(js,/SITES\.map\(createCard\)/);
+ assert.match(js,/setTheme/);
+ assert.doesNotMatch(js,/searchInput|data-filter|noResults|heroCount/);
+ assert.equal(SITES.length,2);
+});
+
+
+test("other websites link only to ecosystem landing page",()=>{
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const top=html.slice(html.indexOf('<header class="topbar">'),html.indexOf('</header>')+9);
+ assert.match(top,/Hệ sinh thái/);
+ assert.match(top,/https:\/\/fgassets\.id\.vn\//);
+ assert.doesNotMatch(html,/href="https:\/\/freegames\.fgassets\.id\.vn\//);
+ const hub=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
+ assert.match(hub,/site-showcase/);
+ assert.match(hub,/showcase-reel/);
+ assert.match(hub,/showcase-game-tile/);
+ const css=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
+ assert.match(css,/\.site-showcase/);
+ assert.match(css,/\.website-card:hover/);
+});
+
+
+test("Vertical Flow scrolls cards upward to the selected keyword without changing it",()=>{
+ const items=GROUPS[0].items;
+ const previous=2,selected=19;
+ const first=buildScrollSequence(items,previous,selected,0,()=>.42);
+ const third=buildScrollSequence(items,previous,selected,2,()=>.42);
+ assert.equal(first.indices[first.startIndex],previous);
+ assert.equal(first.indices[first.landingIndex],selected);
+ assert.equal(third.indices[third.landingIndex],selected);
+ assert.ok(third.landingIndex>first.landingIndex);
+ assert.equal(first.indices[first.landingIndex+1],selected+1);
+ assert.equal(isValidLanding(2,19,items.length),true);
+ assert.equal(isValidLanding(2,items.length,items.length),false);
+ const plan=scrollOffsets(78,210,first.startIndex,first.landingIndex);
+ assert.ok(plan.end<plan.start);
+ assert.ok(plan.distance<-1500);
+ assert.equal(plan.start+(first.startIndex+.5)*78,105);
+ assert.equal(plan.end+(first.landingIndex+.5)*78,105);
+ const frames=verticalKeyframes(plan.start,plan.end);
+ assert.equal(frames[0].offset,0);
+ assert.equal(frames.at(-1).offset,1);
+ assert.ok(frames.every(frame=>frame.transform.startsWith("translate3d(")));
+ assert.equal(frames[0].transform,'translate3d(0,'+plan.start.toFixed(3)+'px,0)');
+ assert.equal(frames.at(-1).transform,'translate3d(0,'+plan.end.toFixed(3)+'px,0)');
+ assert.throws(()=>verticalKeyframes(0,10));
+ const reducedCSS=readFileSync(new URL("../public/reel-v4.css",import.meta.url),"utf8");
+ assert.match(reducedCSS,/@media\(prefers-reduced-motion:reduce\)/);
+});
+test("coffee QR and public config exactly match Free Games source Git blobs",()=>{
+ const gitBlobSha=bytes=>createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
+ const qr=readFileSync(new URL("../public/donate/qr.png",import.meta.url));
+ const config=readFileSync(new URL("../public/donate/config.json",import.meta.url));
+ assert.equal(gitBlobSha(qr),"2fd6f478b92cac7068f70cd6d28c04be2bbb647a");
+ assert.equal(gitBlobSha(config),"e22e018e0da03f3f03bc705ccb73b6489b31f03f");
+ const values=JSON.parse(config.toString("utf8"));
+ assert.equal(values.enabled,true);
+ assert.equal(values.qrImage,"/donate/qr.png");
+ for(const key of ["bankName","accountHolder","accountNumber","message"])assert.ok(values[key]);
+});
+
+test("coffee UI works on both IdeaForge and the ecosystem homepage",()=>{
+ for(const path of ["../public/index.html","../public/ecosystem/index.html"]){
+  const html=readFileSync(new URL(path,import.meta.url),"utf8");
+  assert.equal((html.match(/id="coffee-open"/g)||[]).length,1);
+  assert.equal((html.match(/id="coffee-dialog"/g)||[]).length,1);
+  assert.match(html,/id="coffee-details"/);
+  assert.match(html,/href="\/donate\/coffee.css"/);
+  assert.match(html,/src="\/js\/donate.js"/);
+ }
+ const js=readFileSync(new URL("../public/js/donate.js",import.meta.url),"utf8");
+ assert.match(js,/fetch\("\/donate\/config\.json"/);
+ assert.match(js,/navigator\.clipboard/);
+ assert.match(js,/validImage/);
+ const css=readFileSync(new URL("../public/donate/coffee.css",import.meta.url),"utf8");
+ assert.match(css,/\.coffee-dialog/);
+ assert.match(css,/\.coffee-qr/);
+ assert.match(css,/\.coffee-float\.coffee-idea/);
+});
+
+test("hub worker explicitly serves original QR and donation code without exposing API",async()=>{
+ const paths=["/donate/config.json","/donate/qr.png","/donate/coffee.css","/js/donate.js"];
+ for(const p of paths)assert.equal(resolveAssetPath(p),p);
+ assert.equal(resolveAssetPath("/donate/unknown.txt"),null);
+ const calls=[];
+ const env={ASSETS:{fetch:async request=>{calls.push(new URL(request.url).pathname);return new Response("ok");}}};
+ for(const path of paths){
+  const response=await hubWorker.fetch(new Request("https://fgassets.id.vn"+path),env);
+  assert.equal(response.status,200);
+ }
+ assert.deepEqual(calls,paths);
+});
+
+test("coffee dock is compact and theme-matched in IdeaForge and FG Assets Hub",()=>{
+ const widget=readFileSync(new URL("../public/donate/coffee-widget.css",import.meta.url),"utf8");
+ const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const hub=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
+ const original=readFileSync(new URL("../public/donate/coffee.css",import.meta.url),"utf8");
+ for(const html of [idea,hub]){
+  assert.match(html,/href="\/donate\/coffee\.css"/);
+  assert.match(html,/href="\/donate\/coffee-widget\.css"/);
+  assert.ok(html.indexOf("coffee-widget.css")>html.indexOf("coffee.css"));
+  assert.match(html,/id="coffee-open"[^>]+aria-label="Mời cà phê"/);
+  assert.match(html,/id="coffee-dialog"/);
+  assert.match(html,/src="\/js\/donate\.js"/);
+ }
+ assert.match(widget,/:root\s*\{/);
+ assert.match(widget,/html\[data-theme="dark"\]\s*\{/);
+ assert.match(widget,/--coffee-panel-bg:#fffdfa/);
+ assert.match(widget,/--coffee-panel-bg:#1d1e22/);
+ assert.match(widget,/--coffee-panel-ink:#f2eee9/);
+ assert.match(widget,/background:var\(--coffee-panel-bg\)/);
+ assert.match(widget,/color:var\(--coffee-panel-ink\)/);
+ assert.match(widget,/\.coffee-qr\s*\{/);
+ assert.match(widget,/background:#fff/);
+ assert.match(widget,/@media\(hover:hover\) and \(pointer:fine\)/);
+ assert.match(widget,/@media\(hover:none\),\(pointer:coarse\)/);
+ assert.match(widget,/\.coffee-float:hover\s*>\s*span/);
+ assert.match(widget,/\.coffee-float:focus-visible/);
+ assert.match(widget,/bottom:auto/);
+ assert.match(widget,/top:clamp\(118px/);
+ assert.match(widget,/\.coffee-float\.coffee-idea/);
+ assert.match(original,/\.coffee-dialog/);
+ const ideaTheme=readFileSync(new URL("../public/js/theme.js",import.meta.url),"utf8");
+ const hubTheme=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
+ assert.match(ideaTheme,/root\.dataset\.theme=theme/);
+ assert.match(hubTheme,/document\.documentElement\.dataset\.theme=theme/);
+});
+
+test("coffee drag-to-edge and persistent snap works on all three websites",async()=>{
+ const {closestEdge,dockLocation,storedDock,DOCK_KEY}=await import("../public/js/coffee-dock.js");
+ assert.equal(DOCK_KEY,"fg-coffee-dock-v4");
+ assert.equal(closestEdge(16,200,900,600),"left");
+ assert.equal(closestEdge(852,200,900,600),"right");
+ assert.equal(closestEdge(300,14,900,600),"top");
+ assert.equal(closestEdge(300,545,900,600),"bottom");
+ for(const edge of ["left","right","top","bottom"]){
+  const p=dockLocation(edge,.44,900,600,48,12);
+  const saved=storedDock(edge,p.x,p.y,900,600,48,12);
+  const restored=dockLocation(saved.edge,saved.ratio,900,600,48,12);
+  assert.ok(Math.abs(restored.x-p.x)<2);
+  assert.ok(Math.abs(restored.y-p.y)<2);
+ }
+ for(const file of ["../public/index.html","../public/ecosystem/index.html"]){
+  const html=readFileSync(new URL(file,import.meta.url),"utf8");
+  assert.match(html,/src="\/js\/coffee-dock\.js"/);
+  assert.match(html,/href="\/fg-design-system\.css"/);
+ }
+ const css=readFileSync(new URL("../public/donate/coffee-widget.css",import.meta.url),"utf8");
+ assert.match(css,/--coffee-dock-left/);
+ assert.match(css,/data-coffee-align="right"/);
+ assert.match(css,/data-coffee-dragging="true"/);
+});
+
+test("same design language: Vietnamese typeface, 12px cards, square brand marks",()=>{
+ const css=readFileSync(new URL("../public/fg-design-system.css",import.meta.url),"utf8");
+ assert.match(css,/Be\+Vietnam\+Pro/);
+ assert.match(css,/--fg-radius-card:12px/);
+ assert.match(css,/--fg-radius-logo:0px/);
+ assert.match(css,/font-style:italic/);
+ assert.match(css,/html\[data-site="ideaforge"\]/);
+ assert.match(css,/html\[data-site="hub"\]/);
+ const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const hub=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
+ assert.match(idea,/data-site="ideaforge"/);
+ assert.match(hub,/data-site="hub"/);
+ const hubcss=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
+ assert.match(hubcss,/grid-template-columns:repeat\(2,minmax\(0,365px\)\)/);
+ assert.match(hubcss,/aspect-ratio:16\/9/);
+ assert.match(hubcss,/site-cover-image/);
+ assert.match(hubcss,/grid-template-columns:minmax\(0,1fr\)/);
+ const hubjs=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
+ assert.match(hubjs,/site\.cover/);
+ assert.match(hubjs,/showcase\.append\(visual\)/);
+ const sites=readFileSync(new URL("../public/ecosystem/sites.js",import.meta.url),"utf8");
+ assert.match(sites,/cover:null/);
+ assert.equal(SITES.length,2);
+ for(const p of ["/fg-design-system.css","/js/coffee-dock.js"]){
+  assert.equal(resolveAssetPath(p),p);
+ }
+});
+
+
+test("AI generation can coexist with keyword spin and ignores stale concept results",()=>{
+ const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
+ const spinStart=app.indexOf("async function spin(");
+ const spinEnd=app.indexOf("function busy(",spinStart);
+ const spin=app.slice(spinStart,spinEnd);
+ assert.match(spin,/if\(state\.spinning\)return/);
+ assert.doesNotMatch(spin,/if\(state\.spinning\|\|state\.working\)return/);
+ assert.match(spin,/state\.activeIdeaController\.abort\(\)/);
+ assert.match(app,/state\.ideaRevision\+\+/);
+ assert.match(app,/revision!==state\.ideaRevision/);
+ assert.match(app,/controller\.cancelledBySpin/);
+ assert.match(app,/if\(type==="idea"\)state\.activeIdeaController=controller/);
+});
+
+test("ecosystem theme buttons use identical live captions and gutters",()=>{
+ const css=readFileSync(new URL("../public/fg-design-system.css",import.meta.url),"utf8");
+ const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const hub=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
+ const theme=readFileSync(new URL("../public/js/theme.js",import.meta.url),"utf8");
+ const hubjs=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
+ assert.match(idea,/class="theme-label">Giao diện sáng/);
+ assert.match(hub,/id="themeLabel">Giao diện sáng/);
+ assert.match(theme,/label\.textContent=theme==="dark"\?"Giao diện tối":"Giao diện sáng"/);
+ assert.match(hubjs,/label\.textContent=theme==="dark"\?"Giao diện tối":"Giao diện sáng"/);
+ assert.match(css,/font-style:normal!important/);
+ assert.match(css,/--fg-layout-width:1350px/);
+ assert.match(css,/--fg-layout-gutter:36px/);
+ assert.match(css,/--fg-footer-bg:#111115/);
+ assert.match(css,/\.footer\.frame/);
+ assert.match(css,/\.topbar-inner,\.shell/);
+});
+
+test("coffee dragging starts from compact square, not hover-expanded rect",async()=>{
+ const {dragPosition,DOCK_KEY}=await import("../public/js/coffee-dock.js");
+ assert.equal(DOCK_KEY,"fg-coffee-dock-v4");
+ const unchanged=dragPosition(838,200,750,215,750,215,1000,650,48,14);
+ assert.equal(unchanged.x,838);
+ const move=dragPosition(838,200,750,215,774,224,1000,650,48,14);
+ assert.equal(move.x,862);
+ assert.equal(move.y,209);
+ const js=readFileSync(new URL("../public/js/coffee-dock.js",import.meta.url),"utf8");
+ assert.doesNotMatch(js,/button\.getBoundingClientRect\(/);
+ assert.match(js,/originX:origin\.x/);
+});
+
+test("GDD requests fall back from overloaded model to lower-cost model",async()=>{
+ const original=globalThis.fetch;
+ const calls=[];
+ globalThis.fetch=async(url)=>{
+  calls.push(String(url));
+  if(calls.length===1)return new Response(JSON.stringify({error:{message:"overloaded"}}),{status:503});
+  const doc={title:"Test GDD",summary:"GDD ready",sections:[{id:"overview",title:"Tổng quan",content:"Mô tả gameplay"}]};
+  return new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify(doc)}]}}]}),{status:200});
+ };
+ try{
+  const request=new Request("https://local.example/api/gdd",{
+   method:"POST",headers:{"origin":"https://local.example","content-type":"application/json"},
+   body:JSON.stringify({keywords:getKeywords([0,1,2]),concept:{title:"Prototype"}})
+  });
+  const response=await worker.fetch(request,{GEMINI_API_KEY:"redacted-key",GEMINI_MODEL:"gemini-3.8-flash"});
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.result.title,"Test GDD");
+  assert.ok(calls[0].includes("/gemini-3.8-flash:generateContent"));
+  assert.ok(calls[1].includes("/gemini-3.5-flash-lite:generateContent"));
+ }finally{globalThis.fetch=original}
+});
+
+
+test("appearance preference is shared using an opt-in same-site theme cookie",()=>{
+ const sync=readFileSync(new URL("../public/js/theme-sync.js",import.meta.url),"utf8");
+ const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ const hub=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
+ const theme=readFileSync(new URL("../public/js/theme.js",import.meta.url),"utf8");
+ const hubjs=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
+ assert.match(sync,/fg_ecosystem_theme/);
+ assert.match(sync,/Domain=fgassets\.id\.vn/);
+ assert.match(sync,/SameSite=Lax/);
+ assert.match(sync,/window\.FGEcosystemTheme/);
+ assert.match(idea,/src="\/js\/theme-sync\.js"/);
+ assert.match(hub,/src="\/js\/theme-sync\.js"/);
+ assert.ok(idea.indexOf('src="/js/theme-sync.js"')<idea.indexOf('src="/js/theme.js"'));
+ assert.ok(hub.indexOf('src="/js/theme-sync.js"')<hub.indexOf('src="/ecosystem/hub.js"'));
+ assert.match(theme,/FGEcosystemTheme\?\.save\(next\)/);
+ assert.match(hubjs,/FGEcosystemTheme\?\.save\(theme\)/);
+ assert.equal(resolveAssetPath("/js/theme-sync.js"),"/js/theme-sync.js");
+});
+
+
+test("hub footer uses a right-aligned version instead of an invented slogan",()=>{
+ const hub=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
+ const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+ assert.doesNotMatch(hub,/ONE ECOSYSTEM\. DISTINCT IDEAS\./);
+ assert.match(hub,/<span class="footer-version">FG&amp;UA <strong>V1\.8\.1<\/strong><\/span>/);
+ assert.match(idea,/© IdeaForge · V1\.8\.1/);
+ const css=readFileSync(new URL("../public/fg-design-system.css",import.meta.url),"utf8");
+ assert.match(css,/--fg-hero-display-font:"Be Vietnam Pro"/);
+ assert.match(css,/html\[data-site="ideaforge"\] \.hero\.hero-clean h1/);
+ assert.match(css,/html\[data-site="freegames"\] \.hero \.hero-copy h1/);
+ assert.match(css,/font-weight:850/);
+ assert.match(css,/font-style:italic!important/);
+});

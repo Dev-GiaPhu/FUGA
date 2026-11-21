@@ -6,7 +6,13 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "check": "node --test tests/*.test.mjs && node scripts/check-syntax.mjs"
+    "check": "node --test tests/*.test.mjs && node scripts/check-syntax.mjs",
+    "check:idea": "npm --prefix apps/idea-forge run check",
+    "check:all": "npm run check && npm run check:idea",
+    "dev:idea": "npm --prefix apps/idea-forge run dev",
+    "dev:hub": "npm --prefix apps/idea-forge run dev:hub",
+    "deploy:idea": "npm --prefix apps/idea-forge run deploy",
+    "deploy:hub": "npm --prefix apps/idea-forge run deploy:hub"
   },
   "devDependencies": {
     "wrangler": "^4.68.0"

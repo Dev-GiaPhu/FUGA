@@ -4,9 +4,13 @@ on:
     branches:
       - main
       - "refactor/**"
+    paths-ignore:
+      - "apps/idea-forge/**"
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - "apps/idea-forge/**"
 jobs:
   test:
     runs-on: ubuntu-latest

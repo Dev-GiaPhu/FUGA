@@ -59,3 +59,32 @@ node --test tests/catalog.test.mjs
 - Hero title: `Discover games.` / `Unlock deals.` (emphasized italic), matching IdeaForge's sentence-case headline. No other displayed text was modified.
 - The shared Be Vietnam Pro CSS and font weight/spacing remain the same on both pages. The Free Games Content Security Policy now allows only Google Fonts styles (`fonts.googleapis.com`) and font files (`fonts.gstatic.com`), fixing previous blocked font loading while retaining `script-src 'self'` and other security restrictions.
 - Added tests for the English heading and font-related CSP allowances.
+
+
+## Hệ sinh thái trong một repository (Monorepo, 21/11/2026)
+
+**Repository chính: FUGA.** Đã nhập bản sao đầy đủ mã IdeaForge và FG Assets Hub từ `Dev-GiaPhu/CREATOR_IDEA` (nguồn `main` commit `687738542146afbfddef93763963a7d9455c7f77`) vào `apps/idea-forge/`. Repository nguồn được giữ nguyên để làm bản sao lưu; không có dữ liệu nào bị xóa.
+
+| Thành phần | Thư mục | Cloudflare Worker | Tên miền | Triển khai |
+|---|---|---|---|---|
+| Free Games + Messenger + catalog | `/` (thư mục gốc như trước) | `free-games-messenger` | `freegames.fgassets.id.vn` | Workflow `deploy-cloudflare.yml` |
+| IdeaForge / GDD | `apps/idea-forge/` | `fg-idea-forge` | `creator.fgassets.id.vn` | Workflow `deploy-ecosystem.yml` |
+| FG Assets Hub | `apps/idea-forge/` (chia sẻ `public/` và logo với IdeaForge) | `fg-assets-hub` | `fgassets.id.vn` | Workflow `deploy-ecosystem.yml` |
+
+**Đảm bảo hoạt động độc lập:** Free Games ở nguyên vị trí, workflow gốc được cấu hình bỏ qua thay đổi riêng trong `apps/idea-forge/**`. Workflow của IdeaForge và Hub có các job deploy riêng, có thể bấm **Run workflow** và chọn `idea-forge`, `fg-assets-hub` hoặc `both`; thao tác push trong thư mục IdeaForge sẽ kiểm thử và triển khai hai Worker khi quyền Cloudflare cho phép.
+
+**Giữ nguyên dịch vụ hiện tại:** không đổi tên Worker, domain, KV namespace, queue, cron, bindings AI, Gemini hoặc rate limiter. Hai file Wrangler mới có `keep_vars: true` để bảo vệ biến và secret đã cấu hình trên Worker. Không cần tạo lại Worker hay namespace. Hệ thống Cloudflare/GitHub hiện có có thể cần kiểm tra quyền API Token trên hai Worker khác; nếu không đủ quyền, GitHub Actions sẽ ghi rõ lỗi và các Worker đang chạy không bị xóa.
+
+**Lệnh từ thư mục gốc FUGA:**
+
+```bash
+npm run check                      # Free Games
+npm install --prefix apps/idea-forge
+npm run check:idea                 # IdeaForge và Hub
+npm run dev:idea                   # chạy local IdeaForge
+npm run dev:hub                    # chạy local Hub
+npm run deploy:idea                # update worker fg-idea-forge đang tồn tại
+npm run deploy:hub                 # update worker fg-assets-hub đang tồn tại
+```
+
+**Chú ý:** không ngắt các Worker, không thay đổi tên miền, không xóa hay archive `CREATOR_IDEA` trước khi kiểm chứng pipeline mới và kiểm tra xem Cloudflare Workers Builds có đang kết nối với repository cũ không. Nếu Workers Builds cũ còn được bật, phải ngăn nó triển khai mã cũ để tránh ghi đè bản mới trong tương lai.

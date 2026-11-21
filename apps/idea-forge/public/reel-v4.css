@@ -1,0 +1,273 @@
+/* IdeaForge V1.6 — VERTICAL FLOW
+ * Real stacked keyword cards pass through a glass selection window.
+ * No cylindrical transforms. The track translates vertically as one strip.
+ */
+
+.reel .reel-window{
+  --if-row-height:78px;
+  position:relative;
+  isolation:isolate;
+  background:
+    radial-gradient(ellipse at 50% 50%,rgba(244,121,70,.09),transparent 65%),
+    repeating-linear-gradient(90deg,rgba(255,255,255,.018) 0 1px,transparent 1px 35px),
+    linear-gradient(180deg,#141419 0%,#242029 49%,#15151b 100%);
+}
+.reel .reel-window::before,
+.reel .reel-window::after{
+  pointer-events:none;
+  z-index:12;
+  height:43px;
+}
+.reel .reel-window::before{
+  background:linear-gradient(180deg,#111116 0%,rgba(17,17,22,.86) 24%,rgba(17,17,22,0) 100%);
+}
+.reel .reel-window::after{
+  background:linear-gradient(0deg,#121218 0%,rgba(17,17,22,.85) 24%,rgba(17,17,22,0) 100%);
+}
+.reel .reel-window .reel-grid{opacity:.14}
+.reel .reel-window .reel-selection-line{
+  z-index:10;
+  top:50%;
+  height:var(--if-row-height,78px);
+  left:4px;
+  right:4px;
+  transform:translateY(-50%);
+  border-top:1px solid rgba(255,156,91,.68);
+  border-bottom:1px solid rgba(255,156,91,.68);
+  box-shadow:
+    inset 0 0 28px rgba(247,114,55,.038),
+    0 0 19px rgba(238,99,49,.07);
+}
+.reel .reel-window .reel-selection-line:before,
+.reel .reel-window .reel-selection-line:after{
+  z-index:11;
+  width:11px;
+  height:21px;
+  background:linear-gradient(#ffa35d,#e9622b);
+  filter:drop-shadow(0 0 6px rgba(255,148,85,.55));
+}
+.reel.is-spinning .reel-selection-line{
+  box-shadow:inset 0 0 37px rgba(239,115,60,.13),0 0 26px rgba(244,106,47,.21);
+}
+.reel .reel-window .reel-cylinder{visibility:hidden!important}
+.reel .if-rotor-viewport{display:none!important}
+
+.if-scroll-viewport{
+  --if-row-height:78px;
+  position:absolute;
+  inset:0;
+  z-index:6;
+  overflow:hidden;
+  pointer-events:none;
+  transform:translateZ(0);
+  contain:layout paint;
+}
+.if-scroll-track{
+  position:absolute;
+  top:0;
+  left:0;
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  will-change:transform;
+  transform:translate3d(0,0,0);
+  backface-visibility:hidden;
+}
+.if-scroll-card{
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  height:calc(var(--if-row-height) - 10px);
+  min-height:0;
+  flex:0 0 auto;
+  margin:5px 9px;
+  padding:7px 11px;
+  gap:12px;
+  overflow:hidden;
+  background:
+    linear-gradient(111deg,rgba(255,255,255,.065) 0%,rgba(255,255,255,.028) 34%,rgba(255,255,255,.006) 100%),
+    linear-gradient(90deg,#242127 0%,#30252a 47%,#262027 100%);
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:6px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 4px 10px rgba(0,0,0,.11);
+  position:relative;
+  color:#f7eee9;
+  transition:border-color .25s,background .25s,box-shadow .25s;
+}
+.if-scroll-card::before{
+  content:"";
+  position:absolute;
+  top:7px;
+  bottom:7px;
+  left:0;
+  width:2px;
+  background:linear-gradient(180deg,transparent,rgba(236,122,74,.44),transparent);
+}
+.if-scroll-count{
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:31px;
+  height:31px;
+  color:rgba(253,179,137,.57);
+  background:rgba(0,0,0,.16);
+  border:1px solid rgba(255,255,255,.055);
+  border-radius:5px;
+  font:750 10px/1 var(--sans);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.025em;
+}
+.if-scroll-text{
+  min-width:0;
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:3px;
+  overflow:hidden;
+}
+.if-scroll-english{
+  font:850 clamp(14px,1.65vw,22px)/1.08 var(--sans);
+  letter-spacing:-.042em;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  line-clamp:2;
+  overflow:hidden;
+  color:#fbf2ea;
+}
+.if-scroll-vietnamese{
+  color:rgba(247,198,165,.58);
+  font:600 clamp(9px,.79vw,11px)/1.12 var(--sans);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.reel:not(.is-spinning) .if-scroll-card.is-winner{
+  background:
+    linear-gradient(115deg,rgba(241,110,54,.145),rgba(241,110,54,.045) 68%),
+    linear-gradient(90deg,#2c2428,#37282a);
+  border-color:rgba(249,154,93,.73);
+  box-shadow:
+    inset 0 1px 0 rgba(255,199,149,.11),
+    0 0 17px rgba(244,113,56,.12),
+    0 4px 13px rgba(0,0,0,.15);
+}
+.reel:not(.is-spinning) .if-scroll-card.is-winner::before{
+  background:#ffa66d;
+  box-shadow:0 0 12px rgba(251,138,81,.62);
+}
+.reel:not(.is-spinning) .if-scroll-card.is-winner .if-scroll-count{
+  color:#ffb583;
+  background:rgba(240,111,61,.1);
+  border-color:rgba(255,167,103,.20);
+}
+.reel:not(.is-spinning) .if-scroll-card.is-winner .if-scroll-english{
+  color:#fff7f0;
+  text-shadow:0 0 20px rgba(255,173,105,.19);
+}
+.reel:not(.is-spinning) .if-scroll-card.is-winner .if-scroll-vietnamese{
+  color:#efae87;
+}
+
+.if-scroll-scale{
+  pointer-events:none;
+  position:absolute;
+  z-index:8;
+  top:14px;
+  bottom:14px;
+  right:1px;
+  width:3px;
+  background:
+    repeating-linear-gradient(180deg,rgba(255,167,104,.24) 0 2px,transparent 2px 11px);
+  opacity:.75;
+}
+.if-scroll-shimmer{
+  position:absolute;
+  pointer-events:none;
+  z-index:9;
+  inset:0;
+  opacity:0;
+  transform:translateY(-90%);
+  background:linear-gradient(180deg,transparent 20%,rgba(255,153,85,.025) 40%,rgba(255,167,103,.17) 50%,rgba(255,153,85,.025) 60%,transparent 80%);
+}
+.reel.is-spinning .if-scroll-shimmer{
+  opacity:.85;
+  animation:if-vertical-scanner .8s linear infinite;
+}
+.reel.is-spinning .if-scroll-card{
+  border-color:rgba(255,255,255,.17);
+}
+.reel.is-spinning .if-scroll-track{
+  filter:contrast(1.025);
+}
+.reel .if-reel-stage{
+  position:absolute;
+  z-index:14;
+  bottom:7px;
+  right:16px;
+  letter-spacing:.105em;
+  color:#a59590;
+}
+.reel[data-reel-phase="tracking"] .if-reel-stage,
+.reel[data-reel-phase="resolving"] .if-reel-stage{
+  color:#ffab76;
+}
+.reel.is-landed .if-scroll-card.is-winner{
+  animation:if-selection-arrival .58s cubic-bezier(.19,.78,.2,1);
+}
+.reel.is-landed .if-scroll-viewport{
+  filter:drop-shadow(0 0 9px rgba(245,123,66,.045));
+}
+.reel.is-spinning .reel-beam{opacity:.33}
+.reel.is-landed{transform:translateY(-2px)}
+.reel[data-reel-phase="selected"] .if-reel-stage{color:#ffd2a7}
+
+/* Optically align the main card with the center marker. */
+.reel .if-scroll-viewport{mask-image:linear-gradient(180deg,transparent,black 13%,black 87%,transparent)}
+.reel.is-spinning .if-scroll-viewport{mask-image:linear-gradient(180deg,transparent,black 16%,black 84%,transparent)}
+
+@keyframes if-selection-arrival{
+  0%{filter:brightness(1.45)}
+  30%{filter:brightness(1.27)}
+  100%{filter:brightness(1)}
+}
+@keyframes if-vertical-scanner{
+  from{transform:translateY(-100%)}
+  to{transform:translateY(100%)}
+}
+
+@media(max-width:1120px){
+  .reel .reel-window{--if-row-height:68px}
+  .if-scroll-viewport{--if-row-height:68px}
+  .if-scroll-card{padding:6px 8px;gap:7px}
+  .if-scroll-count{height:27px;width:27px;font-size:9px}
+  .if-scroll-english{font-size:clamp(13px,1.5vw,20px)}
+  .if-scroll-vietnamese{font-size:9px}
+}
+@media(max-width:760px){
+  .reel .reel-window{--if-row-height:58px}
+  .if-scroll-viewport{--if-row-height:58px}
+  .if-scroll-card{height:calc(var(--if-row-height) - 7px);margin:3.5px 3px;padding:4px 5px;gap:4px;border-radius:4px}
+  .if-scroll-count{display:none}
+  .if-scroll-text{gap:2px;align-items:center}
+  .if-scroll-english{font-size:clamp(10px,2.5vw,15px);text-align:center}
+  .if-scroll-vietnamese{font-size:8px;text-align:center;max-width:100%}
+  .reel .if-reel-stage{font-size:6.5px;bottom:6px;right:7px}
+  .reel .reel-window::before,.reel .reel-window::after{height:26px}
+  .reel .reel-window .reel-selection-line{height:58px}
+}
+@media(max-width:420px){
+  .reel .reel-window{--if-row-height:56px}
+  .if-scroll-viewport{--if-row-height:56px}
+  .if-scroll-english{font-size:10px}
+  .if-scroll-vietnamese{font-size:7px}
+  .reel .reel-window .reel-selection-line{height:56px}
+}
+@media(prefers-reduced-motion:reduce){
+  .reel.is-spinning .if-scroll-shimmer,
+  .reel.is-landed .if-scroll-card.is-winner{animation:none!important}
+}
