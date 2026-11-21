@@ -97,8 +97,14 @@ try{
   await page.locator("#gddExportOpen").click();
   popup=await fallbackPopup;
  }
- assert((await page.locator("#gddExportTitle").textContent()).includes("PDF ĐÃ SẴN SÀNG"),
-  "Print tab opened before the PDF preparation finished");
+ const readyTitle=await page.locator("#gddExportTitle").textContent();
+ const readyState=await page.locator("#gddExportOverlay").getAttribute("data-export-state");
+ console.log("GDD_PRINT_TAB_READINESS",JSON.stringify({
+  readyTitle,readyState,overlayHidden:await overlay.isHidden(),
+  fallbackVisible:await page.locator("#gddExportOpen").isVisible()
+ }));
+ assert(readyState==="ready"&&readyTitle?.includes("PDF ĐÃ SẴN SÀNG"),
+  "Print tab opened before PDF preparation finished: "+JSON.stringify({readyTitle,readyState}));
  assert(popup.url().startsWith("blob:"),"Print tab did not open the generated PDF");
  await popup.close();
  console.log("GDD_REAL_BROWSER_OK",JSON.stringify({
