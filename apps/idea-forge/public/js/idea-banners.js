@@ -51,12 +51,34 @@ export function initIdeaBanners(){
  const slots=[...panel.querySelectorAll("[data-banner-slot]")];
  const active=[null,null,null];
  const owned=[];
- let frame=0;
+ // Two independent layers enable genuine cross-fades for all three banners.
+ const frames=[0,1].map(()=>{
+  const pane=document.createElement("span");
+  pane.className="idea-banner-frame";
+  pane.setAttribute("aria-hidden","true");
+  layer.appendChild(pane);
+  return pane;
+ });
+ let frame=0,front=-1,currentUrl="";
  const setFrame=index=>{
-  const available=active.map((url,i)=>url?i:-1).filter(i=>i!==-1);
-  if(!available.length){layer.style.backgroundImage="";layer.classList.remove("has-banner");return}
-  const picked=available[index%available.length];
-  layer.style.backgroundImage="linear-gradient(90deg,rgba(17,15,17,.97) 0%,rgba(17,15,17,.89) 36%,rgba(17,15,17,.12) 78%,rgba(17,15,17,.25) 100%),url("+JSON.stringify(active[picked])+")";
+  const available=active.filter(Boolean);
+  if(!available.length){
+   layer.classList.remove("has-banner");
+   frames.forEach(pane=>pane.classList.remove("is-visible"));
+   front=-1;currentUrl="";
+   return;
+  }
+  const url=available[((index%available.length)+available.length)%available.length];
+  if(url===currentUrl)return;
+  const next=front===0?1:0;
+  const pane=frames[next];
+  pane.classList.remove("is-visible");
+  pane.style.backgroundImage="linear-gradient(90deg,rgba(17,15,17,.97) 0%,rgba(17,15,17,.89) 36%,rgba(17,15,17,.12) 78%,rgba(17,15,17,.25) 100%),url("+JSON.stringify(url)+")";
+  // Ensure the new layer starts transparent even when it has been reused.
+  void pane.offsetWidth;
+  pane.classList.add("is-visible");
+  if(front>=0)frames[front].classList.remove("is-visible");
+  front=next;currentUrl=url;
   layer.classList.add("has-banner");
  };
  const update=(i,url,kind)=>{
@@ -76,14 +98,21 @@ export function initIdeaBanners(){
   return url;
  };
  const load=async()=>{
-  for(let i=0;i<3;i++){
+  // Fetch all published sources first to avoid displaying partial rotations.
+  const images=await Promise.all(BANNER_PATHS.map(async(url,i)=>{
    let local=null;
    try{local=await storedImage(i)}catch{}
-   if(local){update(i,toUrl(local),"local");continue}
-   const url=BANNER_PATHS[i];
-   if(await present(url))update(i,url,"github");
-   else update(i,null,"empty");
-  }
+   if(local)return {url:toUrl(local),kind:"local"};
+   return await present(url)?{url,kind:"github"}:{url:null,kind:"empty"};
+  }));
+  images.forEach((item,i)=>{
+   active[i]=item.url;
+   const section=slots[i],img=section?.querySelector("img");
+   if(img){img.src=item.url||"";img.hidden=!item.url}
+   const status=section?.querySelector("[data-banner-status]");
+   if(status)status.textContent=item.kind==="local"?"Đang dùng ảnh lưu trên trình duyệt này":item.kind==="github"?"Đã nhận ảnh từ GitHub":"Chưa tải ảnh";
+  });
+  setFrame(frame);
  };
  load();
  let timer=window.setInterval(()=>{frame++;setFrame(frame)},7400);
