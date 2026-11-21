@@ -3,7 +3,7 @@
  */
 import {sanitizeRichHTML} from "./gdd-richtext.js";
 
-export function bindGddInlinePages(root,{onChapterFocus,onChapterInput,onChapterBlur,onCoverInput,onCoverBlur,onTitleInput,onTitleBlur,onLogoClick}={}){
+export function bindGddInlinePages(root,{onChapterFocus,onChapterInput,onChapterBlur,onCoverInput,onCoverBlur,onTitleInput,onTitleBlur,onLogoClick,onPageDecorInput,onPageDecorBlur}={}){
  if(!root)return;
  for(const sheet of root.querySelectorAll(".gdd-content-sheet[data-chapter-index]")){
   const index=Number(sheet.dataset.chapterIndex);
@@ -36,6 +36,29 @@ export function bindGddInlinePages(root,{onChapterFocus,onChapterInput,onChapter
   text.addEventListener("input",()=>onChapterInput?.(index,text));
   text.addEventListener("blur",()=>onChapterBlur?.(index,text));
  }
+ // Header, footer and displayed page numbers are editable too. The page counter
+ // remains automatic unless the author explicitly changes a particular number.
+ for(const el of root.querySelectorAll("[data-gdd-header],[data-gdd-footer],[data-gdd-page-number]")){
+  const key=el.hasAttribute("data-gdd-header")?"header":el.hasAttribute("data-gdd-footer")?"footer":"pageNumber";
+  el.contentEditable="true";el.spellcheck=true;el.setAttribute("role","textbox");
+  el.setAttribute("aria-label",key==="pageNumber"?"Số trang có thể thay đổi":key==="header"?"Header tài liệu":"Footer tài liệu");
+  el.addEventListener("input",()=>onPageDecorInput?.(key,el.textContent||"",el));
+  el.addEventListener("blur",()=>onPageDecorBlur?.(key,el));
+ }
+ // In an actual word processor, Tab inserts an indent instead of moving focus.
+ // Keep the indentation visible and part of the saved rich/plain document data.
+ root.onkeydown=event=>{
+  if(event.key!=="Tab"||event.altKey||event.ctrlKey||event.metaKey)return;
+  const editor=event.target.closest('[contenteditable="true"]');
+  if(!editor||!root.contains(editor))return;
+  event.preventDefault();
+  if(event.shiftKey){
+   document.execCommand("outdent",false);
+  }else{
+   document.execCommand("insertText",false,"\u00a0\u00a0\u00a0\u00a0");
+  }
+  editor.dispatchEvent(new Event("input",{bubbles:true}));
+ };
  const cover=root.querySelector(".gdd-cover-sheet");
  if(!cover)return;
  const coverTitle=cover.querySelector("[data-gdd-title]");
