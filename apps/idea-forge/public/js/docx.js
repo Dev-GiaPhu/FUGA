@@ -30,7 +30,7 @@ function docSections(project){
   result+=paragraph(String(i+1).padStart(2,"0")+" / "+String(s.title||"Chương"),"Heading1");
   if(s.html&&typeof document!=="undefined"){
    result+=richHtmlToWordXML(s.html,document);
-   continue;
+   return;
   }
   for(const line of String(s.content||"").replace(/\r/g,"").split("\n")){
    const t=line.trim();
