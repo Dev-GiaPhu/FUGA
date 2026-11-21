@@ -10,10 +10,18 @@ export function normalizeCover(raw){
  const logo=clean("logoData",520000);
  return {author:clean("author",130),team:clean("team",130),members:clean("members",550),version:clean("version",40)||"1.0",date:clean("date",40),contact:clean("contact",160),credit:clean("credit",140)||EMPTY_COVER.credit,documentLabel:clean("documentLabel",110)||EMPTY_COVER.documentLabel,
   rich:normalizeRichEntries(x.rich),styles:normalizeEditorStyles(x.styles),
+  labels:normalizeCoverLabels(x.labels),
   logoWidth:Number(x.logoWidth)>=25&&Number(x.logoWidth)<=85?Number(x.logoWidth):56,
   logoData:/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logo)?logo:""};
 }
-const RICH_FIELDS=["title","credit","documentLabel","author","team","members","version","date","contact"];
+const COVER_META_KEYS=["author","team","members","version","date","contact"];
+const DEFAULT_COVER_LABELS=["Người thực hiện","Nhóm / Studio","Thành viên dự án","Phiên bản","Ngày","Liên hệ"];
+const RICH_FIELDS=["title","credit","documentLabel",...COVER_META_KEYS,...COVER_META_KEYS.map(k=>"label:"+k)];
+function normalizeCoverLabels(raw){
+ const result={},src=raw&&typeof raw==="object"?raw:{};
+ COVER_META_KEYS.forEach((key,i)=>result[key]=String(src[key]||DEFAULT_COVER_LABELS[i]).slice(0,65));
+ return result;
+}
 function normalizeRichEntries(raw){
  const out={},src=raw&&typeof raw==="object"?raw:{};
  for(const key of RICH_FIELDS)if(typeof src[key]==="string")out[key]=src[key].slice(0,6000);
@@ -48,7 +56,7 @@ function applyTextStyle(el,style){
 }
 export function coverRows(cover){
  const c=normalizeCover(cover);
- return [["Người thực hiện",c.author],["Nhóm / Studio",c.team],["Thành viên dự án",c.members],["Phiên bản",c.version],["Ngày",c.date],["Liên hệ",c.contact]];
+ return COVER_META_KEYS.map(key=>[c.labels[key],c[key]]);
 }
 export function contentBlocks(content){
  const result=[];
@@ -116,13 +124,16 @@ export function buildCover(host,project){
  populateRich(title,cover.rich?.title,name);applyTextStyle(title,cover.styles?.title);
  title.dataset.gddTitle="true";
  const details=element(doc,"dl","gdd-cover-details");
- for(const [caption,value] of coverRows(cover)){
-  const keys={"Người thực hiện":"author","Nhóm / Studio":"team","Thành viên dự án":"members","Phiên bản":"version","Ngày":"date","Liên hệ":"contact"};
+ for(const [index,[caption,value]] of coverRows(cover).entries()){
+  const key=COVER_META_KEYS[index];
   const label=element(doc,"dt","",caption);
+  label.dataset.gddCoverLabel=key;
+  populateRich(label,cover.rich?.["label:"+key],caption);
+  applyTextStyle(label,cover.styles?.["label:"+key]);
   const field=element(doc,"dd","",value);
-  field.dataset.gddCover=keys[caption];
-  populateRich(field,cover.rich?.[keys[caption]],value);
-  applyTextStyle(field,cover.styles?.[keys[caption]]);
+  field.dataset.gddCover=key;
+  populateRich(field,cover.rich?.[key],value);
+  applyTextStyle(field,cover.styles?.[key]);
   details.append(label,field);
  }
  page.append(credit,logo,label,title,details);
