@@ -1,12 +1,12 @@
 import {GROUPS,diversePick,validSelection,getKeywords} from "./keywords.js";
 import {manualKeywordsFromValues,validProjectKeywords,keywordValues,sameKeywordValues} from "./manual-keywords.js?v=2.4.1";
 import {generateOfflineConcept,generateOfflineGdd} from "./offline-engine.js";
-import {createDocx} from "./docx.js?v=2.4.0";
-import {createGddPDF,ensureGddPdfLibraries} from "./gdd-pdf.js?v=2.4.0";
-import {initGddRichToolbar,sanitizeRichHTML} from "./gdd-richtext.js?v=2.4.0";
-import {bindGddInlinePages,collectGddPageContent,captureGddCaret,restoreGddCaret} from "./gdd-inline-editor.js?v=2.4.0";
+import {createDocx} from "./docx.js?v=2.4.1";
+import {createGddPDF,ensureGddPdfLibraries} from "./gdd-pdf.js?v=2.4.1";
+import {initGddRichToolbar,sanitizeRichHTML} from "./gdd-richtext.js?v=2.4.1";
+import {bindGddInlinePages,collectGddPageContent,captureGddCaret,restoreGddCaret} from "./gdd-inline-editor.js?v=2.4.1";
 import {runGddGeneration} from "./gdd-workflow.js";
-import {renderGddPages,fullPrintHTML,normalizeCover,EMPTY_COVER,DEFAULT_GAMEPAD_URI,coverRows} from "./gdd-document.js?v=2.4.0";
+import {renderGddPages,fullPrintHTML,normalizeCover,EMPTY_COVER,DEFAULT_GAMEPAD_URI,coverRows} from "./gdd-document.js?v=2.4.1";
 import {icon,applyIcons} from "./icons.js";
 import {resetRotor,spinRotor} from "./reel-engine.js";
 const $=id=>document.getElementById(id);
