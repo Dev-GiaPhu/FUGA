@@ -24,7 +24,7 @@ test("DOCX exporter writes valid ZIP header and 4 files",async()=>{const doc=cre
 
 test("configured model is visible in status and can be overridden",async()=>{const res=await worker.fetch(new Request("https://local.example/api/status"),{GEMINI_MODEL:"gemini-3.5-flash-lite",GEMINI_API_KEY:"redacted-secret"});const result=await res.json();assert.equal(result.model,"gemini-3.5-flash-lite");assert.equal(result.aiConfigured,true);assert.equal(JSON.stringify(result).includes("redacted-secret"),false);});
 
-import {readFileSync} from "node:fs";
+import {readFileSync,statSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {buildScrollSequence,scrollOffsets,verticalKeyframes,isValidLanding} from "../public/js/reel-engine.js";
 test("FG Assets ecosystem theme integrated into all views",()=>{const page=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");const css=readFileSync(new URL("../public/ecosystem.css",import.meta.url),"utf8");assert.match(page,/href="\/ecosystem\.css"/);assert.match(page,/id="themeToggle"/);assert.match(page,/class="utility"/);assert.match(page,/class="hero hero-clean"/);assert.doesNotMatch(page,/hero-art-grid/);assert.match(page,/src="\/logo.png"/);assert.match(css,/#f5f2ef/);assert.match(css,/#ee6331/);assert.match(css,/html\[data-theme="dark"\]/);for(const view of ["forgeView","libraryView","studioView"])assert.ok(page.includes('id="'+view+'"'));});
@@ -664,24 +664,22 @@ test("two ecosystem homepage cards have ready-to-upload 4:3 PNG image slots",asy
 });
 
 
-test("banner uploader is visible on IdeaForge, with three GitHub slots and private preview",()=>{
+test("three published IdeaForge banners load and crossfade automatically without an uploader",()=>{
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  const js=readFileSync(new URL("../public/js/idea-banners.js",import.meta.url),"utf8");
  const css=readFileSync(new URL("../public/idea-banners.css",import.meta.url),"utf8");
- assert.match(html,/id="ideaBannerManage"/);
- assert.match(html,/id="ideaBannerPanel"/);
  assert.match(html,/id="ideaBannerLayer"/);
- assert.equal((html.match(/data-banner-slot="/g)||[]).length,3);
- assert.match(js,/\/banners\/idea-01\.png/);
- assert.match(js,/\/banners\/idea-02\.png/);
- assert.match(js,/\/banners\/idea-03\.png/);
- assert.match(js,/indexedDB\.open/);
- assert.match(js,/new Image\(\)/);
- assert.match(js,/new Image\(\)/);
+ assert.doesNotMatch(html,/ideaBannerManage|ideaBannerPanel|data-banner-slot|QUẢN LÝ BANNER/);
+ for(const file of ["idea-01.png","idea-02.png","idea-03.png"]){
+  assert.ok(js.includes("/banners/"+file));
+  const path=new URL("../public/banners/"+file,import.meta.url);
+  assert.ok(statSync(path).size>1024,"Public banner must exist: "+file);
+ }
+ assert.match(js,/Promise\.all\(BANNER_PATHS\.map\(imageReady\)\)/);
+ assert.match(js,/setInterval/);
  assert.match(js,/7400/);
- assert.match(css,/hero-clean/);
- assert.match(js,/BANNER_PATHS=\["\/banners\/idea-01\.png"/);
- assert.ok(readFileSync(new URL("../public/banners/README.md",import.meta.url),"utf8").includes("idea-03.png"));
+ assert.match(css,/\.idea-banner-frame\.is-visible/);
+ assert.doesNotMatch(js,/indexedDB|ideaBannerPanel|ideaBannerManage/);
 });
 
 test("GDD editing view includes a real cover and all A4 pages BEFORE chapter input",()=>{
