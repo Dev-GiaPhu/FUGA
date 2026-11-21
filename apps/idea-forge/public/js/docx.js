@@ -1,4 +1,4 @@
-import {richHtmlToWordXML} from "./docx-rich.js";
+import {richHtmlToWordXML} from "./docx-rich.js?v=2.4.2";
 /* IdeaForge DOCX (Office Open XML): A4 cover, running header/footer, logo,
  * page number field, and full chapter text. Independent of external libraries.
  */
