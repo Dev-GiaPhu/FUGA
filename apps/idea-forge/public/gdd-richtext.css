@@ -292,3 +292,18 @@ html[data-site="ideaforge"] .footer>div:first-child>strong{
  text-align:right;white-space:normal;
 }
 @media(max-width:800px){.gdd-selection-status{flex-basis:100%;text-align:left;padding-left:0}}
+
+html[data-site="ideaforge"] #gddFormatToolbar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:7px 9px;max-height:none;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:thin;overscroll-behavior-x:contain;overscroll-behavior-y:auto;min-width:0}
+#gddFormatToolbar>*{flex:0 0 auto}
+#gddFormatToolbar .gdd-format-field{display:inline-flex;flex-direction:row;align-items:center;gap:5px}
+#gddFormatToolbar .gdd-format-field select{width:auto;min-width:110px}
+#gddFormatToolbar .gdd-size-field select{min-width:58px}
+#gddFormatToolbar .gdd-format-separator{display:block;align-self:center;margin:0 3px}
+#gddFormatToolbar .gdd-selection-status{flex:0 0 auto;white-space:nowrap;max-width:none}
+html[data-site="ideaforge"] .gdd-ai-rail{position:static;inset:auto;transform:none;width:100%;box-sizing:border-box;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0;padding:10px;box-shadow:none;z-index:auto}
+html[data-site="ideaforge"] .gdd-ai-rail-label{width:auto}
+html[data-site="ideaforge"] .gdd-ai-action{flex:0 1 auto;min-width:0}
+html[data-site="ideaforge"] .document-main{min-width:0}
+html[data-site="ideaforge"] .document-sidebar{align-self:start;position:sticky;top:calc(var(--if-header-height,80px) + 8px);max-height:calc(100dvh - var(--if-header-height,80px) - 20px);overflow-y:auto}
+@media(max-width:760px){html[data-site="ideaforge"] .document-sidebar{position:static;max-height:none}html[data-site="ideaforge"] .gdd-ai-action{flex:1 1 135px}}
+@media print{html[data-site="ideaforge"] #gddFormatToolbar,html[data-site="ideaforge"] .gdd-ai-rail{display:none!important}}

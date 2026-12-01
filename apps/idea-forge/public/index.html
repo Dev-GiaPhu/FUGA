@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="/fg-design-system.css">
   <link rel="stylesheet" href="/gdd-pages.css">
   <link rel="stylesheet" href="/gdd-v21.css">
-  <link rel="stylesheet" href="/gdd-richtext.css?v=2.4.2">
+  <link rel="stylesheet" href="/gdd-richtext.css?v=2.4.2&amp;rev=3">
   <link rel="stylesheet" href="/idea-banners.css">
   <link rel="stylesheet" href="/manual-keywords.css?v=2.4.2">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("fg-idea-forge-theme")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
@@ -26,7 +26,7 @@
   <script defer src="/js/theme.js"></script>
   <script defer src="/vendor/html2canvas.min.js"></script>
   <script defer src="/vendor/jspdf.umd.min.js"></script>
-  <script type="module" src="/js/app.js?v=2.4.2&amp;rev=2"></script>
+  <script type="module" src="/js/app.js?v=2.4.2&amp;rev=3"></script>
   <script type="module" src="/js/idea-banners.js"></script>
   <script defer src="/js/donate.js"></script>
   <script type="module" src="/js/coffee-dock.js"></script>
@@ -170,7 +170,7 @@
     </section>
 
     <section id="studioView" class="view" aria-label="GDD Studio">
-      <div class="studio-intro"><div><span class="section-kicker">THE DOCUMENT WORKSPACE</span><h1>GDD Studio<span class="accent">.</span></h1><p>Tạo GDD từ concept hoặc nhập trực tiếp ba từ khóa riêng của dự án, sau đó chỉnh sửa và xuất bản.</p></div><div class="action-row"><button id="newGdd" class="secondary-btn compact" data-icon="file-plus-2">+ GDD TRỐNG</button><button id="generateGdd" class="primary-btn compact" data-icon="sparkles">AI TẠO GDD <span>↗</span></button></div></div>
+      <div class="studio-intro"><div><span class="section-kicker">THE DOCUMENT WORKSPACE</span><h1>GDD Studio<span class="accent">.</span></h1><p>Tạo GDD từ concept hoặc nhập trực tiếp ba từ khóa riêng của dự án, sau đó chỉnh sửa và xuất bản.</p></div><div class="action-row"><button id="newGdd" class="secondary-btn compact" data-icon="file-plus-2">+ TẠO GDD MỚI</button><button id="openGdd" class="primary-btn compact" data-icon="folder-open">MỞ GDD <span>↗</span></button></div></div>
       <div id="studioEmpty" class="empty-state"><span class="empty-glyph">▤</span><h3>Chưa chọn tài liệu.</h3><p>Tạo GDD trống hoặc chuyển một ý tưởng từ mục Idea Forge / Thư viện.</p><button class="primary-btn" id="emptyNewGdd">TẠO GDD MỚI ↗</button></div>
       <div id="studioWorkspace" class="studio-workspace" hidden>
         <details id="gddKeywordSetup" class="gdd-keyword-setup">
@@ -200,6 +200,11 @@
               <input id="gddCoverLogoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
             </div>
           </div>
+          <div class="gdd-ai-rail" role="group" aria-label="Công cụ AI dành riêng cho GDD">
+             <span class="gdd-ai-rail-label">GDD / AI TOOLS</span><button id="generateGdd" class="gdd-ai-action" type="button" data-icon="sparkles">AI SOẠN GDD</button>
+             <button id="aiRefine" class="gdd-ai-action" type="button" data-icon="wand-sparkles" title="Chỉnh sửa nhiều chương theo yêu cầu">AI CHỈNH SỬA GDD</button>
+             <button id="aiReview" class="gdd-ai-action gdd-ai-action-primary" type="button" data-icon="scan-search" title="Đánh giá toàn bộ GDD bằng AI">AI REVIEW GDD ↗</button>
+           </div>
             <div id="gddFormatToolbar" class="gdd-format-toolbar" role="toolbar" aria-label="Định dạng văn bản GDD">
               <label class="gdd-format-field">Phông chữ<select data-rich="font" aria-label="Phông chữ">
                 <option value="Be Vietnam Pro">Be Vietnam Pro</option><option value="Arial">Arial</option>
@@ -236,11 +241,7 @@
               <span id="gddSelectionStatus" class="gdd-selection-status" role="status" aria-live="polite">Chọn chữ trên trang A4 để xem định dạng</span>
             </div>
           <div id="gddPagesPreview" class="gdd-pages-preview gdd-document-editor" aria-label="Tài liệu GDD có thể chỉnh sửa trực tiếp theo thứ tự từ trang bìa đến các trang A4 tiếp theo"></div>
-          <div class="gdd-ai-rail" role="group" aria-label="Công cụ AI dành riêng cho GDD">
-             <span class="gdd-ai-rail-label">GDD / AI TOOLS</span>
-             <button id="aiRefine" class="gdd-ai-action" type="button" data-icon="wand-sparkles" title="Viết lại chương đang chọn bằng AI">AI VIẾT LẠI CHƯƠNG</button>
-             <button id="aiReview" class="gdd-ai-action gdd-ai-action-primary" type="button" data-icon="scan-search" title="Đánh giá toàn bộ GDD bằng AI">AI REVIEW GDD ↗</button>
-           </div>
+
            <div class="editor-bottom"><div><span class="system-dot"></span><span>LOCAL AUTOSAVE ENABLED</span></div></div>
         </div>
       </div>

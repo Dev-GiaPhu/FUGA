@@ -217,6 +217,7 @@ const taskNames={
  idea:["Phân tích gameplay","Đang phát triển concept từ ba từ khóa"],
  gdd:["Tạo Game Design Document","Đang xây dựng tài liệu theo từng chương"],
  refine:["Viết lại chương GDD","Đang biên soạn phiên bản nâng cấp"],
+ "edit-gdd":["Chỉnh sửa GDD","Đang phân tích tác động trên toàn bộ tài liệu"],
  review:["Đánh giá GDD","Đang kiểm tra tính nhất quán và phạm vi thiết kế"]
 };
 let operationHideTimer=null;
@@ -276,7 +277,7 @@ async function callAI(type,data,button){
  if(type!=="idea")beginOperation(type);
  const controller=new AbortController();
  if(type==="idea")state.activeIdeaController=controller;
- const timeout=setTimeout(()=>controller.abort(),type==="idea"?36000:52000);
+ const timeout=setTimeout(()=>controller.abort(),type==="idea"?36000:type==="edit-gdd"?125000:52000);
  try{
   const response=await fetch("/api/"+type,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data),signal:controller.signal});
   const body=await response.json().catch(()=>({error:"Phản hồi AI không đúng định dạng."}));
@@ -406,6 +407,11 @@ function removeProject(id){const p=state.projects.find(v=>v.id===id);if(!p)retur
 function blankGdd(title){return {title:title||"Untitled Game Design",sections:CHAPTERS.map(s=>({id:s[0],title:s[1],content:""})),revisions:[],cover:{...EMPTY_COVER}};}
 function ensureGdd(p){if(!p.gdd)p.gdd=blankGdd(p.title);if(!Array.isArray(p.gdd.revisions))p.gdd.revisions=[];p.gdd.cover=normalizeCover(p.gdd.cover);}
 function newDocument(){const p={id:uid(),title:"Untitled Game Design",createdAt:now(),updatedAt:now(),selection:null,keywordSource:"manual",keywords:[],concept:null,gdd:blankGdd("Untitled Game Design")};state.projects.unshift(p);state.projectId=p.id;state.chapterIndex=0;persist();renderStudio();notify("Đã tạo GDD mới.");}
+function chooseGdd(){
+ flushChapter();const projects=state.projects.filter(p=>p.gdd).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+ if(!projects.length){notify("Chưa có GDD đã lưu. Hãy tạo GDD mới.");return;}
+ showModal("Mở GDD",'<label class="form-label" for="gddOpenSelect">Chọn tài liệu đã lưu</label><select id="gddOpenSelect" class="form-input">'+projects.map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.gdd.title||p.title)+' · '+escapeHTML(formatDate(p.updatedAt))+'</option>').join("")+'</select>',()=>openDocument($("gddOpenSelect").value),"Mở tài liệu");
+}
 function openDocument(id){const p=state.projects.find(v=>v.id===id);if(!p)return;ensureGdd(p);state.projectId=id;state.chapterIndex=0;persist();setView("studio");}
 function renderStudio(){const p=currentProject();$("studioEmpty").hidden=!!p;$("studioWorkspace").hidden=!p;if(!p)return;ensureGdd(p);syncGddKeywordSetup(p);const sections=p.gdd.sections;if(!sections.length)p.gdd.sections=blankGdd(p.title).sections;if(state.chapterIndex>=p.gdd.sections.length)state.chapterIndex=0;$("gddTitle").value=p.gdd.title||p.title;$("gddMeta").textContent="GAME DESIGN DOCUMENT / "+p.gdd.sections.length+" SECTIONS / "+p.gdd.revisions.length+" REVISIONS";renderChapters();updateWordCount();refreshGddPreview();}
 function readGddKeywordValues(){
@@ -629,9 +635,26 @@ function flushChapter(){
  persist();
  updateWordCount();
 }
+let outlineFrame=0,outlineScrollUntil=0;
+function syncOutlineToViewport(){
+ if(outlineFrame)return;
+ outlineFrame=requestAnimationFrame(()=>{
+  outlineFrame=0;
+  if(!$("studioView").classList.contains("active")||!currentProject()||Date.now()<outlineScrollUntil)return;
+  const pages=[...$("gddPagesPreview").querySelectorAll(".gdd-content-sheet[data-chapter-index]")];
+  const top=Math.max(document.querySelector(".topbar")?.getBoundingClientRect().bottom||0,$("gddFormatToolbar").getBoundingClientRect().bottom)+12;
+  let best=null,score=0;
+  for(const page of pages){const rect=page.getBoundingClientRect(),visible=Math.max(0,Math.min(rect.bottom,window.innerHeight)-Math.max(rect.top,top));if(visible>score){score=visible;best=page;}}
+  if(!best)return;
+  const i=Number(best.dataset.chapterIndex);
+  if(!Number.isInteger(i)||i===state.chapterIndex)return;
+  state.chapterIndex=i;
+  $("chapterList").querySelectorAll("[data-chapter]").forEach(btn=>{const active=Number(btn.dataset.chapter)===i;btn.classList.toggle("active",active);btn.setAttribute("aria-current",active?"location":"false");});
+ });
+}
 function switchChapter(i){
  const p=currentProject();if(!p||i<0||i>=p.gdd.sections.length)return;
- flushChapter();state.chapterIndex=i;renderChapters();
+ flushChapter();outlineScrollUntil=Date.now()+850;state.chapterIndex=i;renderChapters();setTimeout(syncOutlineToViewport,900);
  const target=$("gddPagesPreview").querySelector('.gdd-content-sheet[data-chapter-index="'+i+'"]');
  target?.scrollIntoView({behavior:"smooth",block:"start"});
  target?.querySelector(".gdd-page-editor")?.focus({preventScroll:true});
@@ -777,31 +800,32 @@ async function generateGdd(){
  }
 }
 async function refineChapter(){
- const p=currentProject();if(!p||state.working)return;
+ const p=currentProject();if(!p||state.working||state.gddJob)return;
  flushChapter();
- const chapter=p.gdd.sections[state.chapterIndex];if(!chapter){notify("Chưa chọn chương GDD.","error");return;}
- const originalContent=chapter.content,originalHtml=chapter.html;
- const instructions=await askText("AI viết lại chương","Bạn muốn AI nâng cấp phần nào?", "",{
-  multiline:true,placeholder:"Ví dụ: Hãy bổ sung các điều kiện thắng/thua, ví dụ gameplay, tình huống ngoại lệ và hướng dẫn cho Unity...",
-  hint:"Bạn có thể viết hướng dẫn cụ thể hoặc chọn một gợi ý nhanh bên dưới. Nội dung chương hiện tại sẽ không bị thay đổi cho đến khi bạn xác nhận áp dụng.",
-  presets:[
-   "Làm rõ gameplay loop và các quy tắc tương tác.",
-   "Bổ sung ví dụ thực tế, tình huống ngoại lệ và điều kiện thắng/thua.",
-   "Tối ưu phạm vi cho một nhóm indie nhỏ, ưu tiên MVP.",
-   "Viết chuyên nghiệp hơn, dễ hiểu và có khả năng triển khai."
-  ],confirmText:"Bắt đầu biên soạn"
+ const instructions=await askText("AI chỉnh sửa toàn bộ GDD","Bạn muốn thay đổi điều gì trong game?", "",{
+  multiline:true,placeholder:"Ví dụ: Đổi sang co-op 4 người, cập nhật gameplay, kỹ thuật và kế hoạch sản xuất.",
+  hint:"AI đọc các chương, đề xuất những chương cần sửa và giữ nguyên chương không liên quan. Bạn duyệt trước khi áp dụng.",
+  presets:["Chuyển game thành co-op 4 người và đồng bộ các chương liên quan.","Thu gọn phạm vi MVP cho nhóm indie nhỏ.","Sửa mâu thuẫn giữa gameplay, progression và kỹ thuật."],confirmText:"Phân tích và đề xuất"
  });
- if(instructions===null)return;
- const result=await callAI("refine",{title:chapter.title,projectTitle:p.gdd.title,content:String(chapter.content||"").slice(0,12000),instructions:String(instructions||"").slice(0,2000),rawIdea:String(p.rawIdea||p.concept?.rawIdea||"").slice(0,4000),context:p.gdd.sections.filter(s=>s.id!==chapter.id).slice(0,12).map(s=>({title:s.title,content:String(s.content||"").slice(0,500)}))},$("aiRefine"));
+ if(instructions===null||!instructions.trim())return;
+ const original=JSON.stringify(p.gdd.sections);
+ const sections=p.gdd.sections.map(s=>({id:String(s.id),title:s.title,content:String(s.content||"")}));
+ const data={title:p.gdd.title,instructions,rawIdea:p.rawIdea||p.concept?.rawIdea||"",sections};
+ if(JSON.stringify(data).length>180000){notify("GDD vượt giới hạn 180.000 ký tự mỗi yêu cầu. Hãy rút gọn tài liệu.","error");return;}
+ const result=await callAI("edit-gdd",data,$("aiRefine"));
  if(!result)return;
- if(currentProject()?.id!==p.id||!p.gdd.sections.includes(chapter)){notify("Đã đổi dự án hoặc chương. Không áp dụng nội dung AI.","error");return;}
- showModal("Xem trước nội dung AI",'<p>'+escapeHTML(result.note||"AI đã biên soạn lại chương.")+'</p><div class="form-preview"><strong>Nội dung đề xuất</strong><div style="white-space:pre-wrap;max-height:340px;overflow:auto">'+escapeHTML(result.content)+'</div></div><p class="form-hint">Nội dung hiện tại chưa bị thay đổi. Chọn Áp dụng để lưu bản cũ và thay thế.</p>',()=>{
-   if(currentProject()?.id!==p.id||!p.gdd.sections.includes(chapter)||chapter.content!==originalContent||chapter.html!==originalHtml){notify("Chương đã thay đổi trong lúc AI xử lý. Hãy chạy lại để tránh mất nội dung.","error");return;}
-   // Save snapshot but do not call createRevision(), which re-renders the editor.
-   p.gdd.revisions.push({id:uid(),date:now(),title:p.gdd.title,keywords:structuredClone(p.keywords||[]),keywordSource:p.keywordSource||"spin",cover:structuredClone(p.gdd.cover),pageDecor:structuredClone(p.gdd.pageDecor||{}),sections:JSON.parse(JSON.stringify(p.gdd.sections))});
-   p.gdd.revisions=p.gdd.revisions.slice(-20);
-   chapter.content=result.content;chapter.html="";p.updatedAt=now();persist();renderStudio();notify("Đã áp dụng nội dung mới vào GDD.");
- },"Áp dụng nội dung");
+ if(currentProject()?.id!==p.id||JSON.stringify(p.gdd.sections)!==original){notify("GDD đã thay đổi trong lúc AI xử lý. Hãy chạy lại.","error");return;}
+ const changes=(result.changes||[]).filter(c=>sections.some(s=>s.id===c.id)&&c.content.trim()&&c.content!==sections.find(s=>s.id===c.id).content);
+ if(!changes.length){notify(result.note||"AI không đề xuất thay đổi nào.");return;}
+ showModal("Xem trước thay đổi toàn bộ GDD",'<p>'+escapeHTML(result.note||"")+'</p><div class="form-preview" style="max-height:50vh;overflow:auto">'+changes.map((c,i)=>'<details><summary><label><input type="checkbox" data-gdd-change="'+i+'" checked> '+escapeHTML(sections.find(s=>s.id===c.id).title)+'</label></summary><p>'+escapeHTML(c.reason||"")+'</p><div style="white-space:pre-wrap">'+escapeHTML(c.content)+'</div></details>').join("")+'</div><p class="form-hint">Bỏ chọn chương không muốn sửa. Phiên bản cũ được lưu trước khi áp dụng.</p>',()=>{
+  if(currentProject()?.id!==p.id||JSON.stringify(p.gdd.sections)!==original){notify("GDD đã thay đổi. Không ghi đè nội dung.","error");return;}
+  const selected=[...$("modalBody").querySelectorAll("[data-gdd-change]:checked")].map(el=>changes[Number(el.dataset.gddChange)]).filter(Boolean);
+  if(!selected.length){notify("Không có chương nào được chọn.");return;}
+  p.gdd.revisions.push({id:uid(),date:now(),title:p.gdd.title,keywords:structuredClone(p.keywords||[]),keywordSource:p.keywordSource||"spin",cover:structuredClone(p.gdd.cover),pageDecor:structuredClone(p.gdd.pageDecor||{}),sections:JSON.parse(original)});
+  p.gdd.revisions=p.gdd.revisions.slice(-20);
+  for(const change of selected){const chapter=p.gdd.sections.find(s=>String(s.id)===change.id);chapter.content=change.content;chapter.html="";}
+  p.updatedAt=now();persist();renderStudio();notify("Đã cập nhật "+selected.length+" chương GDD.");
+ },"Áp dụng các chương đã chọn");
 }
 async function reviewGdd(){
  const p=currentProject();if(!p)return;
@@ -1031,7 +1055,7 @@ function attachEvents(){
  $("librarySearch").addEventListener("input",renderLibrary);
  $("libraryList").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.open)openIdea(b.dataset.open);if(b.dataset.document)openDocument(b.dataset.document);if(b.dataset.delete)removeProject(b.dataset.delete);});
  $("backupExport").addEventListener("click",backup);$("backupImport").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>importBackup(e.target.files?.[0]));
- $("newGdd").addEventListener("click",newDocument);$("emptyNewGdd").addEventListener("click",newDocument);$("generateGdd").addEventListener("click",generateGdd);
+ $("newGdd").addEventListener("click",newDocument);$("openGdd").addEventListener("click",chooseGdd);$("emptyNewGdd").addEventListener("click",newDocument);$("generateGdd").addEventListener("click",generateGdd);
  $("chapterList").addEventListener("click",e=>{const b=e.target.closest("[data-chapter]");if(b)switchChapter(Number(b.dataset.chapter));});
  $("gddChooseLogo").addEventListener("click",()=>$("gddCoverLogoFile").click());
  $("gddResetLogo").addEventListener("click",()=>{
@@ -1053,7 +1077,9 @@ function attachEvents(){
  $("gddExportOpen").addEventListener("click",openPendingGddPdf);
  $("gddExportDownload").addEventListener("click",downloadPendingGddPdf);
  $("gddExportClose").addEventListener("click",()=>hideGddPdfOverlay(true));
+ window.addEventListener("scroll",syncOutlineToViewport,{passive:true});window.addEventListener("resize",syncOutlineToViewport,{passive:true});
  const formatToolbar=$("gddFormatToolbar");
+ formatToolbar.addEventListener("wheel",e=>{if(e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){formatToolbar.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
  const siteHeader=document.querySelector(".topbar");
  const syncGddToolbarHeight=()=>{
   const headerHeight=Math.ceil(siteHeader?.getBoundingClientRect().height||80);

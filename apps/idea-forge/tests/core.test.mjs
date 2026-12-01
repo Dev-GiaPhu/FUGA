@@ -860,7 +860,7 @@ test("GDD and ecosystem cache-bust the changed editor modules and styles",()=>{
  const hub=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
  assert.match(html,/src="\/js\/app\.js\?v=2\.4\.2(?:&amp;rev=\d+)?"/);
- assert.match(html,/href="\/gdd-richtext\.css\?v=2\.4\.2"/);
+ assert.match(html,/href="\/gdd-richtext\.css\?v=2\.4\.2(?:&amp;rev=\d+)?"/);
  assert.match(hub,/href="\/ecosystem\/hub\.css\?v=2\.3\.1"/);
  assert.match(app,/from "\.\/gdd-document\.js\?v=2\.4\.2"/);
 });
@@ -1034,3 +1034,5 @@ test("hub serves the canonical IdeaForge link and refreshes its registry",()=>{c
 
 test("one manual concept mode replaces duplicate free idea controls",()=>{const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");assert.doesNotMatch(html,/id="freeIdeaMode"|id="editSpinKeywords"/);assert.doesNotMatch(app,/\$\("freeIdeaMode"\)|\$\("editSpinKeywords"\)/);assert.match(html,/id="keywordModeManual"/);assert.match(html,/id="rawIdea"/);});
 test("refine recovers from Gemini HTTP 400 with compatible config",async()=>{const original=globalThis.fetch;const calls=[];globalThis.fetch=async(url,opts)=>{calls.push(JSON.parse(opts.body));if(calls.length===1)return new Response(JSON.stringify({error:{status:"INVALID_ARGUMENT"}}),{status:400});return new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({content:"Chương đã sửa",note:"Đã bổ sung"})}]}}]}),{status:200});};try{const request=new Request("https://local.example/api/refine",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:"Gameplay",projectTitle:"Game",content:"Nội dung gốc",instructions:"Sửa gameplay"})});const response=await worker.fetch(request,{GEMINI_API_KEY:"test-key"});assert.equal(response.status,200);assert.equal((await response.json()).result.content,"Chương đã sửa");assert.ok(calls[0].generationConfig.thinkingConfig);assert.equal(calls[1].generationConfig.thinkingConfig,undefined);}finally{globalThis.fetch=original;}});
+
+test("GDD workspace opens saved documents and supports multi-chapter AI edits",()=>{const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");assert.match(html,/id="openGdd"/);const sections=[{id:"a",title:"Gameplay",content:"single player"},{id:"b",title:"Technical",content:"offline"}];const request=prompt("edit-gdd",{title:"Game",instructions:"Co-op",sections});assert.ok(request.includes("single player")&&request.includes("offline"));const result=normalize("edit-gdd",{note:"Co-op",changes:[{id:"a",content:"Multiplayer"},{id:"b",content:"Networking"}]});assert.equal(result.changes.length,2);assert.throws(()=>normalize("edit-gdd",{changes:[{id:"a",content:"x"},{id:"a",content:"y"}]}));});

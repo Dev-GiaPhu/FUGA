@@ -30,6 +30,12 @@ function prompt(type,data){
    "Giữ các từ khóa và quyết định trong concept xuyên suốt. Không trả Markdown fence, chỉ JSON.";
  }
  if(type==="refine"){if(!str(data.title))throw Error("Chưa chọn chương.");return "Viết lại chương GDD tên "+JSON.stringify(str(data.title,100))+" thuộc dự án "+JSON.stringify(str(data.projectTitle,100))+" từ nội dung "+JSON.stringify(str(data.content,12000))+". Hướng dẫn "+JSON.stringify(str(data.instructions,2000)||"Nâng cấp chất lượng, độ rõ và khả năng triển khai, giữ các quyết định hiện có.")+". Ý tưởng gốc: "+JSON.stringify(ideaBrief(data))+". Bối cảnh các chương khác: "+JSON.stringify(chapters(data.context).map(s=>({title:s.title,content:s.content.slice(0,500)})))+". Giữ nội dung không được yêu cầu sửa, không tự đổi phạm vi game. Trả JSON object content(string hoàn chỉnh thay thế),note(string tóm tắt thay đổi).";}
+ if(type==="edit-gdd"){
+  const sections=Array.isArray(data.sections)?data.sections:[];
+  if(!sections.length||sections.length>22||!str(data.instructions,2000))throw Error("Thiếu nội dung GDD hoặc yêu cầu chỉnh sửa.");
+  const document=sections.map(s=>({id:str(s.id,60),title:str(s.title,100),content:String(s.content||"")}));
+  return "Chỉnh sửa Game Design Document. Yêu cầu: "+JSON.stringify(str(data.instructions,2000))+". Tên dự án: "+JSON.stringify(str(data.title,160))+". Ý tưởng gốc: "+JSON.stringify(ideaBrief(data))+". Toàn bộ các chương: "+JSON.stringify(document)+". Phân tích tác động xuyên chương, chỉ thay những chương cần thiết, đồng bộ các quyết định và giữ nội dung không liên quan. Không đổi id, không tạo chương mới. Trả JSON {note:string,changes:[{id:string,reason:string,content:string}]} với content là toàn bộ nội dung thay thế của chương được sửa. Nếu không cần thay đổi trả changes rỗng.";
+ }
  if(type==="review"){
   const sections=chapters(data.sections);
   const list=sections.length?sections:CHAPTERS.map(([id,title])=>({id,title,content:""}));
@@ -47,6 +53,7 @@ function normalize(type,x){if(!x||Array.isArray(x)||typeof x!=="object")throw Er
  if(type==="idea"){if(!x.title||!x.pitch||!x.coreLoop)throw Error("AI trả thiếu concept.");return {title:str(x.title,160),tagline:str(x.tagline,250),pitch:str(x.pitch,3500),keywordAnalysis:str(x.keywordAnalysis,3500),coreLoop:str(x.coreLoop,4000),mechanics:Array.isArray(x.mechanics)?x.mechanics.slice(0,9).map(v=>str(v,1300)):[],uniqueHook:str(x.uniqueHook,1800),progression:str(x.progression,2000),mvp:str(x.mvp,2500),risks:Array.isArray(x.risks)?x.risks.slice(0,8).map(v=>str(v,900)):[],scope:str(x.scope,1500)};}
  if(type==="gdd"){const s=chapters(x.sections);if(!s.length)throw Error("AI không tạo chương GDD.");return {title:str(x.title,160),summary:str(x.summary,1500),sections:s};}
  if(type==="refine"){if(!x.content)throw Error("AI chưa trả chương mới.");return {content:str(x.content,9500),note:str(x.note,700)};}
+ if(type==="edit-gdd"){if(!Array.isArray(x.changes))throw Error("AI chưa trả danh sách thay đổi.");const ids=new Set();const changes=x.changes.map(c=>{const id=str(c.id,60),content=String(c.content||"").trim();if(!id||!content||ids.has(id)||content.length>30000)throw Error("Thay đổi GDD không hợp lệ.");ids.add(id);return {id,content,reason:str(c.reason,1000)};});return {note:str(x.note,2000),changes};}
  if(type==="review")return {summary:str(x.summary,2500),strengths:Array.isArray(x.strengths)?x.strengths.slice(0,9).map(v=>str(v,1000)):[],issues:Array.isArray(x.issues)?x.issues.slice(0,10).map(v=>str(v,1000)):[],recommendations:Array.isArray(x.recommendations)?x.recommendations.slice(0,10).map(v=>str(v,1000)):[]};
 }
 // Cloudflare-only diagnostic counters. Never log prompts, user text, credentials or IP addresses.
@@ -62,7 +69,7 @@ async function gemini(type,data,env){
  if(backup&&!/^[A-Za-z0-9._-]+$/.test(backup))throw Error("Tên model dự phòng không hợp lệ.");
  let useBackup=false,compatibleConfig=false;
  const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),type==="idea"?30000:42000);
+ const timeout=setTimeout(()=>controller.abort(),type==="idea"?30000:type==="edit-gdd"?110000:42000);
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  let result=null,success=false;
  try{
@@ -85,7 +92,7 @@ async function gemini(type,data,env){
        temperature:type==="idea"?0.8:0.6,
        responseMimeType:"application/json",
        ...(!compatibleConfig?{thinkingConfig:{thinkingLevel:type==="gdd"?"medium":"low"}}:{}),
-       maxOutputTokens:type==="gdd"?10000:type==="idea"?3500:5000
+       maxOutputTokens:type==="edit-gdd"?30000:type==="gdd"?10000:type==="idea"?3500:5000
       }
      })
     });
@@ -150,11 +157,11 @@ export default {async fetch(request,env){
  if(!url.pathname.startsWith("/api/"))return env.ASSETS.fetch(request);
  if(request.method!=="POST")return output({error:"Method not allowed"},405);
  const origin=request.headers.get("origin");if(origin&&origin!==url.origin)return output({error:"Nguồn yêu cầu bị từ chối."},403);
- const type=url.pathname.slice(5);if(!["idea","gdd","refine","review"].includes(type))return output({error:"Endpoint không tồn tại."},404);
+ const type=url.pathname.slice(5);if(!["idea","gdd","refine","review","edit-gdd"].includes(type))return output({error:"Endpoint không tồn tại."},404);
  if(!env.GEMINI_API_KEY)return output({error:"Chưa có GEMINI_API_KEY. Hãy cài Secret trong Cloudflare (xem README)."},503);
- if(Number(request.headers.get("content-length")||0)>45000)return output({error:"Yêu cầu quá lớn."},413);
+ if(Number(request.headers.get("content-length")||0)>(type==="edit-gdd"?180000:45000))return output({error:"Yêu cầu quá lớn."},413);
  if(env.AI_LIMITER){const key=(request.headers.get("cf-connecting-ip")||"anonymous").slice(0,128);const r=await env.AI_LIMITER.limit({key,delta:1});if(!r.success)return output({error:"Đã vượt lượt AI mỗi phút. Hãy thử lại sau."},429);}
- try{const raw=await request.text();if(raw.length>45000)return output({error:"Yêu cầu quá lớn."},413);const data=JSON.parse(raw);if(!data||Array.isArray(data)||typeof data!=="object")return output({error:"JSON không hợp lệ."},400);prompt(type,data);return output({ok:true,result:await gemini(type,data,env)});}
+ try{const raw=await request.text();if(raw.length>(type==="edit-gdd"?180000:45000))return output({error:"Yêu cầu quá lớn."},413);const data=JSON.parse(raw);if(!data||Array.isArray(data)||typeof data!=="object")return output({error:"JSON không hợp lệ."},400);prompt(type,data);return output({ok:true,result:await gemini(type,data,env)});}
  catch(e){aiLog("request_error",{type,status:e.status||502});const bad=/Cần đúng|Thiếu nội dung|Chưa chọn|GDD trống|Endpoint/.test(e.message);return output({error:str(e.message,240)},e.status||(bad?400:502));}
  }};
 export {prompt,normalize,CHAPTERS};
