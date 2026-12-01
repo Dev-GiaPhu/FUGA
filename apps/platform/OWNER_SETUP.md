@@ -41,6 +41,24 @@ Sau khi điền, chạy npm run cf:prepare lần nữa. Dùng terminal riêng đ
 
 Lệnh cf:release chỉ được chạy với phê duyệt riêng và sau CI. Mặc định chỉ miền preview; main và website hiện có không bị thay đổi. Tạo Admin với cf:admin, lưu TOTP và recovery ngoại tuyến, xác nhận đăng nhập rồi xóa bootstrap key theo WORKER_SETUP.md. Nghiệm thu thật từng mục RELEASE_CHECK.md (bao gồm khôi phục backup, quét file, ký nhận email/OAuth và kiểm thử thiết bị). Không đánh dấu hoàn thành chỉ vì test mô phỏng thành công. Production và tích hợp Hub là bước riêng sau nghiệm thu. Không dùng chung secrets hoặc bucket preview/production.
 
+
+## Phương án máy macOS cũ: phát hành preview qua GitHub Actions
+
+Máy macOS Big Sur 11 không chạy được Wrangler/esbuild hiện hành. Không hạ phiên bản công cụ; Node.js vẫn dùng được để tạo cấu hình và Admin. Giữ checkout chứa `.cloudflare-config.json` đã tạo; không clone lồng thêm. Có thể bỏ qua npm install và cf:check trên máy cũ, vẫn chạy npm test và npm run cf:prepare. Thực hiện bước Resend, Sheets, OAuth và Cloudflare ở trên như bình thường.
+
+1. Sau khi điền JSON, chạy `npm run cf:prepare` để kiểm tra. Giữ bản cấu hình gốc ở máy riêng. Dùng `pbcopy < .cloudflare-config.json` trên Mac để sao chép cấu hình vào GitHub Secrets, không dán vào chat, file repo, issue, log hoặc commit.
+2. GitHub repository Settings → Environments → New environment, tên chính xác `fg-platform-preview`. Chỉ cho phép tag `fg-platform-preview-*` tại Deployment branches and tags (Selected branches and tags → Tag). Bật required reviewer nếu có người có thể phê duyệt. Trong Environment secrets, thêm 3 secret: `FG_PREVIEW_CONFIG_JSON` (JSON vừa copy), `FG_PREVIEW_CLOUDFLARE_ACCOUNT_ID` (Account ID), `FG_PREVIEW_CLOUDFLARE_API_TOKEN` (token riêng với quyền giới hạn ở bước 2). Không thay đổi secrets của các site hiện có.
+3. Từ checkout đang chứa config, chạy `git pull --ff-only origin feature/fg-platform` và kiểm tra Actions của HEAD: bốn job browser, legacy, test, worker đều phải xanh.
+4. Khi đã chấp thuận chi phí Workers/R2 và muốn triển khai preview, tạo và push tag duy nhất từ HEAD (không merge main):
+   ```sh
+   tag="fg-platform-preview-$(date -u +%Y%m%d-%H%M%S)"
+   git tag "$tag"
+   git push origin "$tag"
+   ```
+   Tag là thao tác phê duyệt phát hành; workflow không tự chạy khi push commit thông thường. Dùng GitHub Actions theo dõi job verify và preview. Workflow xác minh tag trỏ đúng HEAD đã qua bốn job CI, chạy trên Ubuntu, kiểm tra cấu hình, tạo bucket private còn thiếu, chạy cf:release. Chỉ domain platform-preview.fgassets.id.vn; tiền thật bị chặn. Nếu job lỗi, khắc phục nguyên nhân và chỉ tạo tag mới sau kiểm tra, không ép sửa tag cũ. Không mở production.
+5. Khi domain preview hoạt động, tạo Admin ở terminal riêng bằng cf:admin như WORKER_SETUP.md. Không chạy Admin trong Actions vì log có thể công khai. Sau khi đăng nhập thành công, xóa FG_BOOTSTRAP_KEY khỏi Worker preview trên Cloudflare, đặt bootstrapPending=false và xóa giá trị khóa trong file cấu hình local, chạy cf:prepare và cập nhật secret FG_PREVIEW_CONFIG_JSON. Giữ nguyên FG_FINANCE_KEY/FG_BACKUP_KEY.
+6. Nghiệm thu theo RELEASE_CHECK.md; quy trình này không thay thế kiểm thử dịch vụ thật. Không gửi bí mật qua chat.
+
 ## Quyết định thuộc chủ dự án
 
 Chọn gói dịch vụ phù hợp, chấp thuận chi phí, xác minh quyền phân phối từng tài sản, xác định mức phí/điều khoản/thuế và chính sách giải thưởng Game Jam. Không cần tự viết mã. Các công cụ cấu hình hiện có kiểm tra và chặn các thao tác có khả năng ghi đè tài nguyên hoặc bật tiền thật sai môi trường.
