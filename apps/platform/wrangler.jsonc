@@ -30,10 +30,7 @@
     }
   ],
   "triggers": {
-    "crons": [
-      "*/15 * * * *",
-      "0 17 * * *"
-    ]
+    "crons": []
   },
   "vars": {
     "FG_ORIGIN": "https://platform.fgassets.id.vn",

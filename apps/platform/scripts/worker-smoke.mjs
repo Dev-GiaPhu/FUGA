@@ -9,7 +9,7 @@ const directory=mkdtempSync(join(tmpdir(),'fg-workerd-'));
 const origin='http://127.0.0.1:8789';
 const testConfig='.wrangler-local-test-'+process.pid+'.json';
 const conf=JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url),'utf8'));conf.r2_buckets=[{binding:'BUILDS',bucket_name:'test-builds'},{binding:'BACKUPS',bucket_name:'test-backups'}];writeFileSync(testConfig,JSON.stringify(conf),{flag:'wx'});
-const child=spawn('node_modules/.bin/wrangler',['dev','--config',testConfig,'--local','--ip','127.0.0.1','--port','8789','--persist-to',directory,'--var','FG_ORIGIN:'+origin,'--var','FG_BACKUP_ENABLED:yes','--var','FG_BACKUP_KEY:'+'a'.repeat(64),'--var','FG_BOOTSTRAP_KEY:'+'b'.repeat(64),'--test-scheduled'],{stdio:'inherit',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+const child=spawn('node_modules/.bin/wrangler',['dev','--config',testConfig,'--local','--ip','127.0.0.1','--port','8789','--persist-to',directory,'--var','FG_ORIGIN:'+origin,'--var','FG_BACKUP_ENABLED:yes','--var','FG_BACKUP_KEY:'+'a'.repeat(64),'--var','FG_BOOTSTRAP_KEY:'+'b'.repeat(64)],{stdio:'inherit',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
 let exited=false;
 child.on('exit',()=>{exited=true});
 child.on('error',error=>{exited=true;console.error(error)});
@@ -33,7 +33,7 @@ try{
  assert.equal((await call('admin/dashboard',undefined,cookie)).status,403);
  assert.equal((await (await call('me',undefined,cookie)).json()).me.points,10);
  assert.equal((await fetch(origin+'/')).status,200);
- // Bảo vệ endpoint backup, chạy cron nội bộ trong workerd local, xác minh qua Admin MFA.
+ // Bảo vệ endpoint backup, kiểm tra alarm thật trong workerd local qua Admin MFA.
  assert.equal((await fetch(origin+'/internal/backup',{method:'POST'})).status,404);
  const init=await fetch(origin+'/api/setup/admin',{method:'POST',headers:{Authorization:'Bearer '+'b'.repeat(64),'Content-Type':'application/json'},body:JSON.stringify({email:'backup-admin@example.test',password:'local-backup-admin-123'})});
  assert.equal(init.status,201,await init.clone().text());const keys=await init.json();
@@ -41,12 +41,10 @@ try{
  const login=await call('login',{email:'backup-admin@example.test',password:'local-backup-admin-123',otp:totp(keys.secret,Math.floor(Date.now()/30000))});
  assert.equal(login.status,200,await login.clone().text());
  const adminCookie=login.headers.get('set-cookie').split(';')[0];
- const trigger=await fetch(origin+'/__scheduled?cron='+encodeURIComponent('0 17 * * *'));
- assert.equal(trigger.status,200,await trigger.clone().text());
  let completed=false;
  for(let i=0;i<30;i++){const r=await call('admin/dashboard',undefined,adminCookie);assert.equal(r.status,200);const d=await r.json();if(d.backup.length){assert.equal(d.backup[0].state,'ok');completed=true;break}await sleep(250)}
- assert.ok(completed,'Cron không lưu kết quả backup.');
- console.log('PASS: workerd, Durable Object SQLite, session, giao dịch điểm, RBAC, cron backup mã hóa.');
+ assert.ok(completed,'Durable Object alarm không lưu kết quả backup.');
+ console.log('PASS: workerd, Durable Object SQLite, session, giao dịch điểm, RBAC, alarm backup mã hóa.');
 }finally{
  if(!exited){child.kill('SIGTERM');for(let i=0;i<10&&!exited;i++)await sleep(200);if(!exited)child.kill('SIGKILL')}
  rmSync(directory,{recursive:true,force:true});rmSync(testConfig,{force:true});
