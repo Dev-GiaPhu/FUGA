@@ -301,8 +301,8 @@ test("minimal hub includes only brand, theme toggle and website directory",()=>{
  assert.match(html,/id="siteGrid"/);
  assert.match(html,/id="themeToggle"/);
  assert.match(html,/Giao diện sáng/);
- assert.match(html,/href="\/ecosystem\/hub\.css"/);
- assert.match(html,/src="\/ecosystem\/hub\.js"/);
+ assert.match(html,/href="\/ecosystem\/hub\.css(?:\?v=[\d.]+)?"/);
+ assert.match(html,/src="\/ecosystem\/hub\.js(?:\?v=[\d.]+)?"/);
  assert.doesNotMatch(html,/class="hero"|id="about"|id="next"|class="filters"|id="searchInput"/);
  assert.doesNotMatch(html,/primary-nav|mobile-nav|menuToggle|hero-art|section-intro/);
  assert.match(css,/:root\[data-theme="dark"\]/);
@@ -1027,3 +1027,5 @@ test("each GDD page supports direct editing of cover metadata and every chapter"
 });
 
 test("free-form brief allows zero or partial keywords and reaches GDD",()=>{const rawIdea="Quán cà phê trên tàu vũ trụ";assert.ok(prompt("idea",{rawIdea,keywords:[]}).includes(rawIdea));assert.ok(prompt("idea",{rawIdea,keywords:[{group:"twist",en:"Zero gravity",vi:"Không trọng lực"}]}).includes("Zero gravity"));assert.ok(prompt("gdd",{keywords:[],concept:{title:"Cafe",rawIdea}}).includes(rawIdea));assert.throws(()=>prompt("idea",{rawIdea:" ",keywords:[]}));});
+
+test("hub serves the canonical IdeaForge link and refreshes its registry",()=>{const html=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");const js=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");assert.equal(SITES.find(s=>s.id==="ideaforge").url,"https://ideaforge.fgassets.id.vn/");assert.ok(html.includes('href="https://ideaforge.fgassets.id.vn/"'));assert.match(html,/hub\.js\?v=2\.4\.3/);assert.match(js,/sites\.js\?v=2\.4\.3/);});
