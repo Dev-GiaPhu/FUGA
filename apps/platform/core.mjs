@@ -18,6 +18,7 @@ import {moderation} from './moderation.mjs';
 import {productImages} from './product-images.mjs';
 import {forum} from './forum.mjs';
 import {missions} from './missions.mjs';
+import {arcadeWorld} from './arcade-world.mjs';
 import pkg from './package.json' with {type:'json'};
 const version=pkg.version;
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -94,12 +95,13 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const financeService=finance({db,get,all,run,tx,fail,str,integer,date,audit,revenue:extra.revenue,provider:settlementProvider,paymentProvider:provider,verified:identityService.verified,encryptionKey:financeKey,clock:financeClock});
  const videoService=media({db,get,all,run,tx,fail,integer,date,audit,provider:mediaProvider,origin,verified:identityService.verified,maxPerUser:mediaMaxPerUser,maxTotal:mediaMaxTotal});
  const arcadeActivities=activities({db,get,run,all,tx,fail,clock:activityClock});
+ const world=arcadeWorld({db,get,run,tx,fail,integer,clock:activityClock});
  const images=productImages({db,get,all,run,tx,fail,integer,date,audit,storage:imageStorage});
  const forumService=forum({db,get,all,run,tx,fail,integer,str,date,audit,video,attachMedia:rows=>videoService.attach('post',rows)});
  const missionService=missions({db,get,all,run,tx,fail,integer,day,date,audit,balance,grant,verified:id=>identityService.verified(id)});
  const activeTheme=()=>{const r=get('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 1');return r?{id:r.id,value:JSON.parse(r.value)}:{id:0,value:defaultTheme}};
  const questions=[{q:'Trong C#, kiểu dữ liệu nào lưu true/false?',options:['int','bool','string'],answer:1},{q:'Unity dùng hàm nào cập nhật theo khung hình?',options:['Update','Awake','Start'],answer:0},{q:'Git commit dùng để làm gì?',options:['Xóa repo','Lưu một mốc thay đổi','Chạy game'],answer:1}];
- const files=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.mjs',['app.mjs','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/theme.mjs',['theme.mjs','text/javascript; charset=utf-8']],['/logo.png',['logo.png','image/png']],['/fg-design-system.css',['fg-design-system.css','text/css; charset=utf-8']],['/theme-sync.js',['theme-sync.js','text/javascript; charset=utf-8']]]);
+ const files=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.mjs',['app.mjs','text/javascript; charset=utf-8']],['/arcade-world.mjs',['arcade-world.mjs','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/theme.mjs',['theme.mjs','text/javascript; charset=utf-8']],['/logo.png',['logo.png','image/png']],['/fg-design-system.css',['fg-design-system.css','text/css; charset=utf-8']],['/theme-sync.js',['theme-sync.js','text/javascript; charset=utf-8']]]);
  // Đồng bộ định kỳ chỉ nhập nguồn chính thức; không công khai tự động.
  let syncing=false;async function syncAssets(id){if(syncing)fail(409,'Đang đồng bộ.');syncing=true;try{const rows=await sheetFetch();return tx(()=>{let added=0,unchanged=0;for(const item of rows){if(get('SELECT 1 FROM sheet_assets WHERE source_key=?',item.key)){unchanged++;continue}const n=run('INSERT INTO products(owner_id,kind,title,description,category,engine,platform,version,license,url,video,caption,price,status,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,'asset',item.title,'Liên kết nguồn chính thức từ danh mục. Không cung cấp file tải lại.',item.category,'Chưa xác minh','Chưa xác minh','Chưa xác minh','Kiểm tra giấy phép tại nguồn chính thức',item.url,'','',0,'pending',date());run('INSERT INTO sheet_assets VALUES(?,?)',item.key,n.lastInsertRowid);added++}audit(id,'assets.sync',added);return {added,unchanged}})}finally{syncing=false}}
  const timer=Number.isInteger(syncMinutes)&&syncMinutes>=5?setInterval(()=>{const owner=get("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1");if(owner)syncAssets(owner.id).catch(e=>console.error('Đồng bộ thất bại:',e.message))},syncMinutes*60000):null;timer?.unref();
@@ -150,6 +152,8 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(await uploads.route({p,m,req,res,json,a,id,body}))return;
    if(await extra.route({p,m,req,res,json,a,id,body}))return;
    if(await community.route({p,m,req,json,id,body}))return;
+   if(m==='GET'&&p==='/api/arcade/world')return json(world.view(id));
+   if(m==='POST'&&p==='/api/arcade/world/play')return json(world.play(id,await body(req)));
    if(await arcadeActivities.route({p,m,req,json,id,body}))return;
    if(m==='GET'&&p==='/api/me'){return json({me:publicUser(a),day:day(),rewardPolicy:rewardService.current(),checked:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='checkin' AND ref=?",id,day()),quest:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='quest' AND ref=?",id,day()),ledger:all('SELECT amount,reason,created FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100',id),library:all("SELECT p.id,p.title,p.kind,p.version,p.url FROM library l JOIN products p ON p.id=l.product_id WHERE l.user_id=? AND p.status='published'",id),projects:images.attach(all("SELECT p.*,COALESCE(r.revision,0) AS revision,COALESCE(r.reason,'') AS review_reason,COALESCE(c.amount,0) AS cashPrice FROM products p LEFT JOIN product_review_state r ON r.product_id=p.id LEFT JOIN cash_prices c ON c.product_id=p.id WHERE p.owner_id=? ORDER BY p.id DESC",id)),score:get('SELECT score FROM arcade WHERE user_id=? AND day=?',id,day())?.score??null})}
    if(m==='GET'&&p==='/api/admin/dashboard')return json({pending:images.attach(all("SELECT p.*,u.name AS creator,COALESCE(r.revision,0) AS revision FROM products p JOIN users u ON u.id=p.owner_id LEFT JOIN product_review_state r ON r.product_id=p.id WHERE p.status='pending' ORDER BY p.id")),reports:all("SELECT r.*,p.title FROM reports r JOIN posts p ON p.id=r.post_id WHERE r.state='open'"),rewardConfig:rewardService.current(),missionConfig:missionService.policy(),backup:all('SELECT created,state FROM backup_runs ORDER BY id DESC LIMIT 10'),themes:all('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 30'),audit:all('SELECT action,ref,created FROM audit ORDER BY id DESC LIMIT 50'),counts:{users:get('SELECT count(*) n FROM users').n,products:get('SELECT count(*) n FROM products').n,posts:get('SELECT count(*) n FROM posts').n}});
