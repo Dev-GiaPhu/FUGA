@@ -20,6 +20,7 @@ import {forum} from './forum.mjs';
 import {missions} from './missions.mjs';
 import {teamWorkspace} from './team-workspace.mjs';
 import {jamContest} from './jam-contest.mjs';
+import {portfolios} from './portfolio.mjs';
 import {arcadeWorld} from './arcade-world.mjs';
 import pkg from './package.json' with {type:'json'};
 const version=pkg.version;
@@ -105,6 +106,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const images=productImages({db,get,all,run,tx,fail,integer,date,audit,storage:imageStorage});
  const forumService=forum({db,get,all,run,tx,fail,integer,str,date,audit,video,attachMedia:rows=>videoService.attach('post',rows)});
  const missionService=missions({db,get,all,run,tx,fail,integer,day,date,audit,balance,grant,verified:id=>identityService.verified(id)});
+ const portfolioService=portfolios({db,get,all,run,tx,fail,str,integer,date,audit,publicStyle:membershipService.publicStyle,publicProducts:id=>images.attach(videoService.attach('product',extra.extendProducts(all(publicSelect+' AND p.owner_id=? ORDER BY p.id DESC LIMIT 50',id))))});
  const activeTheme=()=>{const r=get('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 1');return r?{id:r.id,value:JSON.parse(r.value)}:{id:0,value:defaultTheme}};
  const questions=[{q:'Trong C#, kiểu dữ liệu nào lưu true/false?',options:['int','bool','string'],answer:1},{q:'Unity dùng hàm nào cập nhật theo khung hình?',options:['Update','Awake','Start'],answer:0},{q:'Git commit dùng để làm gì?',options:['Xóa repo','Lưu một mốc thay đổi','Chạy game'],answer:1}];
  const files=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.mjs',['app.mjs','text/javascript; charset=utf-8']],['/arcade-world.mjs',['arcade-world.mjs','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/theme.mjs',['theme.mjs','text/javascript; charset=utf-8']],['/logo.png',['logo.png','image/png']],['/fg-design-system.css',['fg-design-system.css','text/css; charset=utf-8']],['/theme-sync.js',['theme-sync.js','text/javascript; charset=utf-8']]]);
@@ -154,9 +156,12 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(m==='POST'&&p==='/api/identity/reset'){limit('reset-confirm:'+ip,8,600000);return json(identityService.reset(await body(req)))}
    if(m==='POST'&&p==='/api/logout'){await body(req);const t=(req.headers.cookie||'').match(/(?:^|;\s*)fg_session=([a-f0-9]{64})(?:;|$)/)?.[1];if(t)run('DELETE FROM sessions WHERE token_hash=?',hash(t));loginCookie(res,'');return json({ok:true})}
    if(m==='GET'&&/^\/api\/posts\/\d+\/comments$/.test(p)){const id=Number(p.split('/')[3]);if(!get('SELECT id FROM posts WHERE id=? AND hidden=0',id))fail(404,'Không tìm thấy bài viết.');return json(all('SELECT c.id,c.body,c.created,u.name AS author FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.hidden=0 ORDER BY c.id LIMIT 200',id))}
-   if(m==='GET'&&/^\/api\/profiles\/\d+$/.test(p)){const id=Number(p.split('/').pop()),a=get('SELECT u.id,u.name,u.bio,u.skills,COALESCE(p.expires,0) AS premiumUntil FROM users u LEFT JOIN premium p ON p.user_id=u.id WHERE u.id=? AND u.public_profile=1',id);if(!a)fail(404,'Hồ sơ không công khai.');return json({profile:{...a,premiumAccent:membershipService.publicStyle(id)},games:all("SELECT id,title,description FROM products WHERE owner_id=? AND kind='game' AND status='published'",id)})}
+   if(m==='GET'&&/^\/api\/profiles\/\d+$/.test(p))return json(portfolioService.view(integer(Number(p.split('/').pop()),1,1e12),session(req)?.id));
    if(m==='GET'&&/^\/api\/reviews\/\d+$/.test(p)){const id=Number(p.split('/').pop());requireProduct(id);return json(all('SELECT r.rating,r.body,u.name AS author FROM reviews r JOIN users u ON u.id=r.user_id WHERE product_id=? LIMIT 100',id))}
    const a=auth(req,p.startsWith('/api/admin/'));const id=a.id;
+   if(m==='GET'&&p==='/api/portfolio')return json(portfolioService.view(id,id));
+   if(m==='POST'&&p==='/api/portfolio')return json(portfolioService.save(id,await body(req)));
+   if(m==='POST'&&p==='/api/portfolio/project')return json(portfolioService.project(id,await body(req)));
    if(m==='GET'&&p==='/api/rewards/calendar')return json(missionService.calendar(id,u));
    if(m==='GET'&&p==='/api/rewards/missions')return json(missionService.status(id));
    if(m==='GET'&&p==='/api/notifications')return json(forumService.notifications(id));

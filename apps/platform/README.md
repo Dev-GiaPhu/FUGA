@@ -127,3 +127,5 @@ Arcade Adventures thay UI ba nút chờ bằng hồ câu nhịp điệu 3 lần,
 Đội nhóm có danh mục phân trang và không gian riêng cho thành viên đã duyệt: tuyển dụng, vị trí, engine, liên kết dự án, bảng Kanban, phân công, hạn, nhật ký và quản lý thành viên. Chủ đội quản lý tất cả; thành viên chỉ sửa việc được phân công. Không công khai dữ liệu nội bộ.
 
 Game Jam mới có chủ đề/thể lệ, lịch nộp bài và bình chọn, trang sự kiện riêng, điểm 1–5 theo 3 tiêu chí, xác minh email, chống tự bình chọn, một phiếu có thể sửa trên mỗi game, khóa kết quả một lần sau khi đóng. Giải danh dự; chưa tự cấp tiền hoặc FG điểm. Sự kiện cũ vẫn đọc được, không tự mở bình chọn khi chưa có lịch.
+
+Portfolio có hồ sơ cấu trúc, trạng thái hợp tác, website/GitHub, kỹ năng, kinh nghiệm, 30 dự án cá nhân, sản phẩm đã công bố và xem trước riêng tư; không hiển thị email. Premium Analytics có số liệu 30 ngày từ quyền sở hữu và đơn thanh toán thật, không tạo lượt xem giả. Gói hiện có giữ nguyên quyền/giá.

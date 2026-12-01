@@ -15,6 +15,15 @@ export function membership({db,get,all,run,tx,fail,str,integer,date,audit,balanc
  async function route({p,m,json,id,req,body}){
   if(m==='GET'&&p==='/api/membership'){json({plans:list().filter(x=>x.enabled),current:current(id),accent:publicStyle(id)});return true}
   if(m==='GET'&&p==='/api/admin/membership'){json(list());return true}
+  if(m==='GET'&&p==='/api/membership/analytics-series'){
+   if(!current(id)?.analytics)fail(403,'Gói hiện tại chưa có quyền xem phân tích.');
+   // Chuỗi thời gian dùng dữ liệu giao dịch thực; ngày theo giờ Việt Nam, không giả lượt truy cập.
+   const since=new Date(Date.now()-29*86400000+7*3600000).toISOString().slice(0,10),today=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+   const owners=all("SELECT date(l.created,'+7 hours') AS day,count(*) AS n FROM library l JOIN products p ON p.id=l.product_id WHERE p.owner_id=? AND date(l.created,'+7 hours')>=? GROUP BY day",id,since);
+   const orders=all("SELECT date(paid_at,'+7 hours') AS day,count(*) AS n,COALESCE(SUM(amount),0) AS gross FROM orders WHERE seller=? AND state='paid' AND paid_at IS NOT NULL AND date(paid_at,'+7 hours')>=? GROUP BY day",id,since);
+   const days=[];for(let d=since;d<=today;d=new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10)){const o=orders.find(x=>x.day===d);days.push({day:d,owners:owners.find(x=>x.day===d)?.n||0,orders:o?.n||0,gross:o?.gross||0})}
+   json({days,period:30});return true;
+  }
   if(m==='GET'&&p==='/api/membership/analytics'){if(!current(id)?.analytics)fail(403,'Gói hiện tại chưa có quyền xem phân tích.');json(all(`SELECT p.id,p.title,(SELECT count(*) FROM library l WHERE l.product_id=p.id) AS owners,(SELECT count(*) FROM reviews r WHERE r.product_id=p.id) AS reviews,(SELECT AVG(rating) FROM reviews r WHERE r.product_id=p.id) AS rating,(SELECT COALESCE(SUM(amount),0) FROM orders o WHERE o.product_id=p.id AND o.state='paid') AS gross FROM products p WHERE p.owner_id=? ORDER BY p.id DESC LIMIT 200`,id));return true}
   if(m!=='POST'||!['/api/premium','/api/admin/membership','/api/membership/style'].includes(p))return false;const b=await body(req);
   if(p==='/api/premium'){const result=tx(()=>{const x=plan(b.slug||defaults.slug);if(!x.enabled||!x.points)fail(409,'Gói không bán bằng điểm.');if(!compatible(id,x))fail(409,'Gói đang sử dụng chưa hết hạn.');if(get("SELECT 1 FROM orders WHERE buyer=? AND kind='membership' AND state IN ('creating','pending','creation_unknown')",id))fail(409,'Cần đối soát đơn Premium trước.');if(balance(id)<x.points)fail(409,'Không đủ điểm.');grant(id,-x.points,'premium',token());return {expires:issue(id,x),points:balance(id)}});json(result);return true}
