@@ -307,3 +307,10 @@ html[data-site="ideaforge"] .document-main{min-width:0}
 html[data-site="ideaforge"] .document-sidebar{align-self:start;position:sticky;top:calc(var(--if-header-height,80px) + 8px);max-height:calc(100dvh - var(--if-header-height,80px) - 20px);overflow-y:auto}
 @media(max-width:760px){html[data-site="ideaforge"] .document-sidebar{position:static;max-height:none}html[data-site="ideaforge"] .gdd-ai-action{flex:1 1 135px}}
 @media print{html[data-site="ideaforge"] #gddFormatToolbar,html[data-site="ideaforge"] .gdd-ai-rail{display:none!important}}
+
+/* Layer contract: document controls < AI progress < confirmation dialogs < export overlay. */
+html[data-site="ideaforge"] body{--gdd-layer-toolbar:65;--gdd-layer-ai-chip:74;--gdd-layer-ai-progress:75;--gdd-layer-dialog:90}
+html[data-site="ideaforge"] #gddFormatToolbar{z-index:var(--gdd-layer-toolbar)}
+html[data-site="ideaforge"] #operationChip{z-index:var(--gdd-layer-ai-chip)}
+html[data-site="ideaforge"] #operationPanel{z-index:var(--gdd-layer-ai-progress);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+html[data-site="ideaforge"] .modal-backdrop{z-index:var(--gdd-layer-dialog)}
