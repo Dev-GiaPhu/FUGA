@@ -11,13 +11,14 @@
     "test": "node --experimental-sqlite --test tests/*.test.mjs",
     "preflight": "node --env-file-if-exists=.env preflight.mjs",
     "cf:check": "wrangler deploy --dry-run --outdir .wrangler-check",
-    "cf:r2": "wrangler r2 bucket create fg-platform-builds-private",
-    "cf:secrets": "wrangler secret bulk .cloudflare-secrets.json",
+    "cf:r2": "node scripts/resources-cloudflare.mjs",
+    "cf:secrets": "node -e \"console.error('Dùng cf:release sau nghiệm thu; không nạp secret vào Worker mặc định.');process.exit(1)\"",
     "cf:admin": "node scripts/setup-admin.mjs",
     "ecosystem:link": "node scripts/link-ecosystem.mjs",
     "cf:prepare": "node scripts/configure-cloudflare.mjs",
     "cf:release": "node scripts/release-cloudflare.mjs",
-    "backup": "node --experimental-sqlite scripts/backup-local.mjs"
+    "backup": "node --experimental-sqlite scripts/backup-local.mjs",
+    "cf:resources": "node scripts/resources-cloudflare.mjs"
   },
   "devDependencies": {
     "wrangler": "4.68.0"
