@@ -244,7 +244,7 @@ test("offline GDD fallback creates eleven editable chapters",()=>{
 test("ecosystem site registry links only to grounded projects",()=>{
  assert.deepEqual(SITES.map(s=>s.id),["freegames","ideaforge"]);
  assert.equal(SITES[0].url,"https://freegames.fgassets.id.vn/");
- assert.equal(SITES[1].url,"https://creator.fgassets.id.vn/");
+ assert.equal(SITES[1].url,"https://ideaforge.fgassets.id.vn/");
  const html=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
  assert.match(html,/FG Assets/);
  assert.match(html,/siteGrid/);
@@ -1025,3 +1025,5 @@ test("each GDD page supports direct editing of cover metadata and every chapter"
  assert.doesNotMatch(app,/gddEditorPanel|gddPreview|toggleGddPreview|chapterEditor/);
  assert.match(css,/gdd-document-editor/);
 });
+
+test("free-form brief allows zero or partial keywords and reaches GDD",()=>{const rawIdea="Quán cà phê trên tàu vũ trụ";assert.ok(prompt("idea",{rawIdea,keywords:[]}).includes(rawIdea));assert.ok(prompt("idea",{rawIdea,keywords:[{group:"twist",en:"Zero gravity",vi:"Không trọng lực"}]}).includes("Zero gravity"));assert.ok(prompt("gdd",{keywords:[],concept:{title:"Cafe",rawIdea}}).includes(rawIdea));assert.throws(()=>prompt("idea",{rawIdea:" ",keywords:[]}));});

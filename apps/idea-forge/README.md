@@ -27,7 +27,7 @@ Trong Worker **fg-idea-forge** → Settings → Variables and Secrets → Add Se
 
 ### 4. Gắn subdomain
 
-Worker → Settings → Domains & Routes → Add → Custom Domain, nhập **creator.fgassets.id.vn**. Yêu cầu DNS zone **fgassets.id.vn** hiện quản lý qua Cloudflare. Đừng xóa DNS hiện có của Free Games. Sau khi xác nhận, vào https://creator.fgassets.id.vn để kiểm tra.
+Worker → Settings → Domains & Routes → Add → Custom Domain, nhập **ideaforge.fgassets.id.vn**. Yêu cầu DNS zone **fgassets.id.vn** hiện quản lý qua Cloudflare. Đừng xóa DNS hiện có của Free Games. Sau khi xác nhận, vào https://ideaforge.fgassets.id.vn để kiểm tra.
 
 ### 5. Kiểm tra chi phí AI
 
@@ -106,12 +106,12 @@ Nếu `FGUA` là repository khác với `FUGA`, cần cấp quyền GitHub cho r
 
 ### Việc chủ sở hữu cần làm để xuất bản trang chủ tên miền gốc
 
-1. Xem trước trong IdeaForge sau khi deploy: `https://creator.fgassets.id.vn/ecosystem/` (hoặc mở `/ecosystem/` tại hostname Worker hiện tại).
+1. Xem trước trong IdeaForge sau khi deploy: `https://ideaforge.fgassets.id.vn/ecosystem/` (hoặc mở `/ecosystem/` tại hostname Worker hiện tại).
 2. Mở Cloudflare → Workers & Pages → Create → chọn Git repository **Dev-GiaPhu/CREATOR_IDEA**.
 3. Tạo Worker **fg-assets-hub** ở deployment riêng, branch `main`, cùng thư mục gốc repo. **Deploy command:** `npx wrangler deploy --config wrangler.ecosystem.jsonc`. Không dùng `npm run deploy` mặc định, vì lệnh mặc định là Worker IdeaForge.
 4. Trước khi gắn domain, kiểm tra URL `workers.dev` của **fg-assets-hub** có hiển thị trang tổng hợp. 
 5. Worker **fg-assets-hub** → Domains & Routes → Add → Custom Domain → nhập **fgassets.id.vn**. Nếu domain gốc đang có website / Worker / DNS record đang phục vụ, cần xem và chuyển tuyến có kiểm soát; **không xóa bản ghi đang hoạt động khi chưa xác định**. Cấu hình trên Cloudflare zone của domain.
-6. Free Games ở `freegames.fgassets.id.vn` và IdeaForge ở `creator.fgassets.id.vn` là hai ứng dụng độc lập. Đừng thay đổi domain hoặc code của hai Worker đó.
+6. Free Games ở `freegames.fgassets.id.vn` và IdeaForge ở `ideaforge.fgassets.id.vn` là hai ứng dụng độc lập. Đừng thay đổi domain hoặc code của hai Worker đó.
 
 Cloudflare Worker Hub **không tự triển khai qua commit này**; phải cấu hình Worker thứ hai và custom domain như các bước trên.
 
@@ -215,7 +215,7 @@ Cloudflare Static Assets mặc định dùng auto-trailing-slash; có thể chuy
 - Tất cả trang nội dung A4 có header `GAME DESIGN DOCUMENT - {Tên game}`, footer `Idea Forge - ideaforge.fgassets.id.vn`, số trang phía đối diện; trang nội dung được tự chia theo chiều cao thật của khung A4, không bỏ sót đoạn dài. In/Lưu PDF sử dụng **chính DOM trang đã xem**, không còn template độc lập.
 - Word DOCX vẫn là Office Open XML/ZIP thật, được mở rộng thêm trang bìa, ảnh logo PNG (gồm ảnh tải lên), header, footer, số trang động và A4. Markdown/JSON vẫn giữ lựa chọn xuất; JSON/backup giữ metadata bìa.
 - `public/js/gdd-workflow.js`, `public/js/gdd-document.js`, `public/gdd-pages.css` mới; kiểm thử hồi quy cho 11 chương, fallback từng nhóm, in A4, bìa, Word và đánh giá GDD trống.
-- Chữ ký URL ở footer bản in theo yêu cầu: `ideaforge.fgassets.id.vn`. Tên miền website đang chạy có thể vẫn dùng `creator.fgassets.id.vn`; tên miền in ra không tự động thay đổi DNS.
+- Chữ ký URL ở footer bản in theo yêu cầu: `ideaforge.fgassets.id.vn`. Tên miền website đang chạy có thể vẫn dùng `ideaforge.fgassets.id.vn`; tên miền in ra không tự động thay đổi DNS.
 
 
 ## Ảnh đại diện 4:3 cho hai card trên trang chủ FG Assets

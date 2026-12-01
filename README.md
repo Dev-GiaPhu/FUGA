@@ -48,7 +48,7 @@ node --test tests/catalog.test.mjs
 - Nút giao diện hiển thị Giao diện sáng/tối theo trạng thái thực tế.
 - Không thay nội dung giới thiệu game, lọc, crawler hay dữ liệu ưu đãi.
 
-- Chế độ sáng/tối giờ dùng thêm cookie fg_ecosystem_theme (chỉ lưu light/dark), đồng bộ khi chuyển giữa fgassets.id.vn, freegames.fgassets.id.vn, creator.fgassets.id.vn. Tôn trọng lựa chọn trước đó ở localStorage khi cookie chưa tồn tại.
+- Chế độ sáng/tối giờ dùng thêm cookie fg_ecosystem_theme (chỉ lưu light/dark), đồng bộ khi chuyển giữa fgassets.id.vn, freegames.fgassets.id.vn, ideaforge.fgassets.id.vn. Tôn trọng lựa chọn trước đó ở localStorage khi cookie chưa tồn tại.
 
 
 ## V18.06 — Hero headline matches IdeaForge
@@ -68,7 +68,7 @@ node --test tests/catalog.test.mjs
 | Thành phần | Thư mục | Cloudflare Worker | Tên miền | Triển khai |
 |---|---|---|---|---|
 | Free Games + Messenger + catalog | `/` (thư mục gốc như trước) | `free-games-messenger` | `freegames.fgassets.id.vn` | Workflow `deploy-cloudflare.yml` |
-| IdeaForge / GDD | `apps/idea-forge/` | `fg-idea-forge` | `creator.fgassets.id.vn` | Workflow `deploy-ecosystem.yml` |
+| IdeaForge / GDD | `apps/idea-forge/` | `fg-idea-forge` | `ideaforge.fgassets.id.vn` | Workflow `deploy-ecosystem.yml` |
 | FG Assets Hub | `apps/idea-forge/` (chia sẻ `public/` và logo với IdeaForge) | `fg-assets-hub` | `fgassets.id.vn` | Workflow `deploy-ecosystem.yml` |
 
 **Đảm bảo hoạt động độc lập:** Free Games ở nguyên vị trí, workflow gốc được cấu hình bỏ qua thay đổi riêng trong `apps/idea-forge/**`. Workflow của IdeaForge và Hub có các job deploy riêng, có thể bấm **Run workflow** và chọn `idea-forge`, `fg-assets-hub` hoặc `both`; thao tác push trong thư mục IdeaForge sẽ kiểm thử và triển khai hai Worker khi quyền Cloudflare cho phép.

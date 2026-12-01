@@ -84,9 +84,26 @@ function getManualFieldValues(){
   .sort((a,b)=>Number(a.dataset.manualKeyword)-Number(b.dataset.manualKeyword))
   .map(field=>field.value);
 }
+function rawIdea(){return $("rawIdea").value.trim();}
+function briefKeywords(values){return values.flatMap((value,i)=>{
+ const term=String(value||"").replace(/\s+/g," ").trim();if(!term)return [];
+ if(term.length>80)throw Error("Từ khóa không được quá 80 ký tự.");
+ return [{group:["genre","mechanic","twist"][i],label:["Thể loại","Cơ chế","Biến tấu"][i],en:term,vi:term,source:"manual"}];
+});}
+function projectKeywordValues(keywords){return ["genre","mechanic","twist"].map((group,i)=>keywords?.find(k=>k.group===group)?.en||(validProjectKeywords(keywords)?keywords[i].en:""));}
 function getActiveKeywords(){
- return state.keywordMode==="manual"?
-  manualKeywordsFromValues(getManualFieldValues()):getKeywords(state.selection);
+ if(state.keywordMode!=="manual")return getKeywords(state.selection);
+ return rawIdea()?briefKeywords(getManualFieldValues()):manualKeywordsFromValues(getManualFieldValues());
+}
+function briefDraft(keywords,brief){
+ if(!brief)return generateOfflineConcept(keywords);
+ return {title:brief.split(/[\n.!?]/)[0].slice(0,120)||"Game Concept",pitch:brief,keywordAnalysis:"Ý tưởng gốc chưa được AI phân tích.",coreLoop:"Chưa xác định.",mechanics:[],uniqueHook:"Chưa xác định.",progression:"Chưa xác định.",mvp:"Xác định vòng lặp gameplay để kiểm thử.",risks:["Cần xác minh phạm vi và cơ chế."],scope:"Bản nháp ý tưởng, chưa phải concept AI.",source:"offline",rawIdea:brief};
+}
+function editRolledKeywords(clear=false){
+ if(state.spinning)return;
+ setKeywordMode("manual");state.manualKeywords=clear?["","",""]:getKeywords(state.selection).map(k=>k.en);
+ renderKeywordMode();invalidateConcept();
+ if(clear)$("rawIdea").focus();else document.querySelector("[data-manual-keyword]")?.focus();
 }
 function renderKeywordMode(){
  const manual=state.keywordMode==="manual";
@@ -109,6 +126,7 @@ function setKeywordMode(mode){
   state.activeIdeaController.cancelledBySpin=true;
   state.activeIdeaController.abort();
  }
+ if(mode==="manual"&&state.keywordMode==="spin")state.manualKeywords=getKeywords(state.selection).map(k=>k.en);
  state.keywordMode=mode;
  invalidateConcept();
  $("translationPanel").hidden=true;
@@ -117,14 +135,14 @@ function setKeywordMode(mode){
 }
 function applyManualKeywordValues(){
  let keywords;
- try{keywords=manualKeywordsFromValues(getManualFieldValues());}
+ try{keywords=getActiveKeywords();}
  catch(error){
   notify(error.message,"error");
   const fields=[...document.querySelectorAll("[data-manual-keyword]")];
   const missing=fields.find(field=>!field.value.trim());
   (missing||fields[0])?.focus();return false;
  }
- state.manualKeywords=keywords.map(keyword=>keyword.en);
+ state.manualKeywords=getManualFieldValues();
  renderKeywordMode();
  translate();
  notify("Đã áp dụng 3 từ khóa tự nhập. Bạn có thể phân tích và chuyển thành GDD.");
@@ -294,7 +312,7 @@ function analysisCard(index,title,value,wide=false){
  const content=Array.isArray(value)?'<ul>'+value.map(item=>"<li>"+escapeHTML(item)+"</li>").join("")+"</ul>":"<p>"+escapeHTML(value)+"</p>";
  return '<article class="analysis-card'+(wide?" wide":"")+'"><div class="card-index">'+icon(icons[n])+escapeHTML(index)+'</div><h4>'+escapeHTML(title)+'</h4>'+content+"</article>";
 }
-function renderAnalysis(){const c=state.concept;if(!c){$("analysisPanel").hidden=true;return;}const k=getActiveKeywords();$("analysisPanel").hidden=false;$("analysisState").textContent=c.source==="offline"?"Bản phác thảo từ bộ quy tắc, chưa phải phân tích AI.":"Ý tưởng được AI phát triển từ ba từ khóa.";let html='<div class="concept-cover"><div class="tag">'+(c.source==="offline"?"RULE-BASED DRAFT / NO AI":"AI GAME CONCEPT / IDEAFORGE")+'</div><h3>'+escapeHTML(c.title||"Untitled Concept")+'</h3><p>'+escapeHTML(c.pitch||"")+'</p><div class="concept-pills">'+k.map(v=>"<span>"+escapeHTML(v.en)+"</span>").join("")+"</div></div>";html+='<div class="analysis-grid">'+analysisCard("01 / ANALYSIS","Phân tích từ khóa",c.keywordAnalysis,true)+analysisCard("02 / CORE LOOP","Vòng lặp gameplay",c.coreLoop)+analysisCard("03 / GAME SYSTEMS","Cơ chế gameplay",c.mechanics)+analysisCard("04 / THE HOOK","Điểm khác biệt",c.uniqueHook)+analysisCard("05 / PROGRESSION","Tiến trình",c.progression)+analysisCard("06 / VERTICAL SLICE","Bản thử nghiệm MVP",c.mvp)+analysisCard("07 / PRODUCTION RISKS","Rủi ro phát triển",c.risks)+analysisCard("08 / SCOPE","Đánh giá phạm vi",c.scope)+"</div>";$("analysisContent").innerHTML=html;}
+function renderAnalysis(){const c=state.concept;if(!c){$("analysisPanel").hidden=true;return;}const k=getActiveKeywords();$("analysisPanel").hidden=false;$("analysisState").textContent=c.source==="offline"?"Bản phác thảo từ bộ quy tắc, chưa phải phân tích AI.":"Ý tưởng được AI phát triển từ nội dung và từ khóa bạn cung cấp.";let html='<div class="concept-cover"><div class="tag">'+(c.source==="offline"?"RULE-BASED DRAFT / NO AI":"AI GAME CONCEPT / IDEAFORGE")+'</div><h3>'+escapeHTML(c.title||"Untitled Concept")+'</h3><p>'+escapeHTML(c.pitch||"")+'</p><div class="concept-pills">'+k.map(v=>"<span>"+escapeHTML(v.en)+"</span>").join("")+"</div></div>";html+='<div class="analysis-grid">'+analysisCard("01 / ANALYSIS","Phân tích từ khóa",c.keywordAnalysis,true)+analysisCard("02 / CORE LOOP","Vòng lặp gameplay",c.coreLoop)+analysisCard("03 / GAME SYSTEMS","Cơ chế gameplay",c.mechanics)+analysisCard("04 / THE HOOK","Điểm khác biệt",c.uniqueHook)+analysisCard("05 / PROGRESSION","Tiến trình",c.progression)+analysisCard("06 / VERTICAL SLICE","Bản thử nghiệm MVP",c.mvp)+analysisCard("07 / PRODUCTION RISKS","Rủi ro phát triển",c.risks)+analysisCard("08 / SCOPE","Đánh giá phạm vi",c.scope)+"</div>";$("analysisContent").innerHTML=html;}
 function thoughtMarkup(){
  const waves=Array.from({length:17},()=>"<i></i>").join("");
  return '<div class="thinking-panel"><div class="thinking-head"><div class="thinking-orbit" aria-hidden="true"><span class="thinking-core">'+icon("brain-circuit")+'</span></div><div><div class="thinking-header"><span class="thinking-kicker">IDEAFORGE · ANALYSIS ENGINE</span><span class="thinking-phase">ĐANG XỬ LÝ</span></div><strong>Đang phát triển ý tưởng game</strong><p id="thinkingMessage">Đã tạo bản nháp. Đang kết nối Gemini để phân tích chuyên sâu...</p></div></div><div class="thinking-stages"><div class="thinking-stage is-done">'+icon("check-circle")+' Chuẩn bị từ khóa</div><div class="thinking-stage is-active">'+icon("brain-circuit")+' Đợi AI phản hồi</div><div class="thinking-stage">'+icon("file-check-2")+' Kiểm tra kết quả</div></div><div class="thinking-bottom"><span class="thinking-wave" aria-hidden="true">'+waves+'</span><span class="thinking-time" id="thinkingElapsed">00:00 · ĐANG PHÂN TÍCH</span></div></div>';
@@ -304,9 +322,10 @@ async function analyze(button=$("analyzeButton")){
  const revision=state.ideaRevision;
  let keywords;
  try{keywords=getActiveKeywords();}catch(error){notify(error.message,"error");return;}
+ const brief=rawIdea();
  const existing=state.concept;
  // Preserve an existing manually saved concept during AI retries; otherwise show a fresh draft.
- if(!existing||existing.source!=="offline"){state.concept=generateOfflineConcept(keywords);state.ideaProjectId=null;}
+ if(!existing||existing.source!=="offline"){state.concept=briefDraft(keywords,brief);state.ideaProjectId=null;}
  renderAnalysis();
  const notice=$("analysisNotice");notice.hidden=false;notice.className="analysis-notice is-working";notice.innerHTML=thoughtMarkup();
  $("analysisPanel").scrollIntoView({behavior:"smooth",block:"start"});
@@ -319,11 +338,11 @@ async function analyze(button=$("analyzeButton")){
    :"Đã chờ "+seconds+" giây. IdeaForge sẽ giữ bản nháp nếu dịch vụ gặp lỗi.";
  },1000);
  try{
-  const result=await callAI("idea",{keywords},button);
+  const result=await callAI("idea",{keywords,rawIdea:brief},button);
   // Ignore responses for a keyword set the user has already spun away from.
   if(revision!==state.ideaRevision)return;
   if(result){
-   state.concept={...result,source:"ai"};
+   state.concept={...result,source:"ai",rawIdea:brief};
    if(state.ideaProjectId){
     const p=state.projects.find(v=>v.id===state.ideaProjectId);
     if(p){p.title=result.title||p.title;p.concept=state.concept;p.updatedAt=now();persist();}
@@ -347,11 +366,11 @@ function getOrCreateProject(requireConcept=false){
  let p=state.projects.find(v=>v.id===state.ideaProjectId);
  if(!p){
   p={id:uid(),title:state.concept?.title||"Untitled Game",createdAt:now(),updatedAt:now(),
-   selection,keywordSource:source,keywords,concept:state.concept,gdd:null};
+   selection,keywordSource:source,keywords,rawIdea:rawIdea(),concept:state.concept,gdd:null};
   state.projects.unshift(p);state.ideaProjectId=p.id;
  }else{
   p.title=state.concept?.title||p.title;
-  p.selection=selection;p.keywordSource=source;p.keywords=keywords;
+  p.selection=selection;p.keywordSource=source;p.keywords=keywords;p.rawIdea=rawIdea();
   p.concept=state.concept;p.updatedAt=now();
  }
  persist();return p;
@@ -360,11 +379,11 @@ function createDirectManualGdd(){
  if(state.spinning||state.gddJob||state.working)return;
  if(!applyManualKeywordValues())return;
  const keywords=getActiveKeywords();
- const concept=generateOfflineConcept(keywords);
+ const concept=briefDraft(keywords,rawIdea());
  const title=String(concept.title||"Untitled Game Design").slice(0,160);
  const project={
   id:uid(),title,createdAt:now(),updatedAt:now(),
-  selection:null,keywordSource:"manual",keywords,
+  selection:null,keywordSource:"manual",keywords,rawIdea:rawIdea(),
   concept,gdd:blankGdd(title)
  };
  state.projects.unshift(project);
@@ -383,7 +402,8 @@ function openIdea(id){
  state.ideaProjectId=p.id;
  state.selection=validSelection(p.selection)?p.selection.slice():[0,1,2];
  state.keywordMode=p.keywordSource==="manual"||(!validSelection(p.selection)&&validProjectKeywords(p.keywords))?"manual":"spin";
- state.manualKeywords=keywordValues(p.keywords);
+ state.manualKeywords=projectKeywordValues(p.keywords);
+ $("rawIdea").value=p.rawIdea||p.concept?.rawIdea||"";
  state.locks=[false,false,false];state.concept=p.concept||null;
  syncReels();renderKeywordMode();translate();renderAnalysis();
  $("analysisNotice").hidden=true;setView("forge");
@@ -402,7 +422,7 @@ function readGddKeywordValues(){
 function syncGddKeywordSetup(project,force=false){
  const setup=$("gddKeywordSetup"),valid=validProjectKeywords(project.keywords);
  if(force||state.studioKeywordsProjectId!==project.id){
-  const values=keywordValues(project.keywords);
+  const values=projectKeywordValues(project.keywords);
   for(const field of document.querySelectorAll("[data-gdd-keyword]"))
    field.value=values[Number(field.dataset.gddKeyword)]||"";
   state.studioKeywordsProjectId=project.id;
@@ -661,9 +681,9 @@ async function generateGdd(){
  let pendingKeywords,changedKeywords=false;
  try{
   const values=readGddKeywordValues();
-  changedKeywords=!sameKeywordValues(p.keywords,values);
-  pendingKeywords=changedKeywords?manualKeywordsFromValues(values):p.keywords;
-  if(!validProjectKeywords(pendingKeywords))throw Error("Hãy nhập 3 từ khóa trước khi tạo GDD.");
+  changedKeywords=(p.rawIdea||p.concept?.rawIdea)?values.some((v,i)=>v.trim()!==projectKeywordValues(p.keywords)[i]):!sameKeywordValues(p.keywords,values);
+  pendingKeywords=changedKeywords?((p.rawIdea||p.concept?.rawIdea)?briefKeywords(values):manualKeywordsFromValues(values)):p.keywords;
+  if(!p.rawIdea&&!p.concept?.rawIdea&&!validProjectKeywords(pendingKeywords))throw Error("Hãy nhập 3 từ khóa trước khi tạo GDD.");
  }catch(error){
   $("gddKeywordSetup").open=true;
   notify(error.message,"error");
@@ -696,7 +716,7 @@ async function generateGdd(){
  busy(button,true,"ĐANG SOẠN TOÀN BỘ GDD...");
  beginOperation("gdd");
  const keywords=p.keywords;
- const concept=p.concept||generateOfflineConcept(keywords);
+ const concept={...(p.concept||briefDraft(keywords,p.rawIdea||"")),rawIdea:p.rawIdea||p.concept?.rawIdea||""};
  let changedByAI=0;
  let skippedEdits=0;
  try{
@@ -978,7 +998,7 @@ async function exportDocument(type){
  }
 }
 function backup(){download(new Blob([JSON.stringify({app:"fg-idea-forge",version:1,exportedAt:now(),projects:state.projects},null,2)],{type:"application/json"}),"fg-idea-forge-backup-"+new Date().toISOString().slice(0,10)+".json");notify("Đã tải bản sao lưu.");}
-async function importBackup(file){if(!file)return;if(file.size>5_000_000){notify("Tệp sao lưu quá lớn (tối đa 5 MB).","error");return;}try{const data=JSON.parse(await file.text());if(data.app!=="fg-idea-forge"||!Array.isArray(data.projects))throw Error("Đây không phải bản sao lưu IdeaForge.");let added=0;for(const p of data.projects.slice(0,200)){if(!p||typeof p.id!=="string"||typeof p.title!=="string")continue;if(state.projects.some(v=>v.id===p.id))continue;const sections=Array.isArray(p.gdd?.sections)?p.gdd.sections.slice(0,22).map(s=>({id:String(s.id||uid()).slice(0,60),title:String(s.title||"Untitled").slice(0,100),content:String(s.content||"").slice(0,14000),html:String(s.html||"").slice(0,160000),richTitle:String(s.richTitle||"").slice(0,6000),titleStyle:s.titleStyle&&typeof s.titleStyle==="object"?s.titleStyle:{}})):null;state.projects.push({id:p.id,title:p.title.slice(0,160),createdAt:p.createdAt||now(),updatedAt:p.updatedAt||now(),selection:validSelection(p.selection)?p.selection:null,keywordSource:p.keywordSource==="manual"||(!validSelection(p.selection)&&validProjectKeywords(p.keywords))?"manual":"spin",keywords:Array.isArray(p.keywords)?p.keywords.slice(0,3):[],concept:p.concept&&typeof p.concept==="object"?p.concept:null,gdd:sections?{title:String(p.gdd.title||p.title).slice(0,160),sections,cover:normalizeCover(p.gdd.cover),pageDecor:p.gdd.pageDecor&&typeof p.gdd.pageDecor==="object"?p.gdd.pageDecor:{},revisions:[]}:null});added++;}persist();renderLibrary();notify("Đã nhập "+added+" dự án mới.");}catch(e){notify(e.message||"Không nhập được dữ liệu.","error");}finally{$("backupFile").value="";}}
+async function importBackup(file){if(!file)return;if(file.size>5_000_000){notify("Tệp sao lưu quá lớn (tối đa 5 MB).","error");return;}try{const data=JSON.parse(await file.text());if(data.app!=="fg-idea-forge"||!Array.isArray(data.projects))throw Error("Đây không phải bản sao lưu IdeaForge.");let added=0;for(const p of data.projects.slice(0,200)){if(!p||typeof p.id!=="string"||typeof p.title!=="string")continue;if(state.projects.some(v=>v.id===p.id))continue;const sections=Array.isArray(p.gdd?.sections)?p.gdd.sections.slice(0,22).map(s=>({id:String(s.id||uid()).slice(0,60),title:String(s.title||"Untitled").slice(0,100),content:String(s.content||"").slice(0,14000),html:String(s.html||"").slice(0,160000),richTitle:String(s.richTitle||"").slice(0,6000),titleStyle:s.titleStyle&&typeof s.titleStyle==="object"?s.titleStyle:{}})):null;state.projects.push({id:p.id,title:p.title.slice(0,160),createdAt:p.createdAt||now(),updatedAt:p.updatedAt||now(),selection:validSelection(p.selection)?p.selection:null,keywordSource:p.keywordSource==="manual"||(!validSelection(p.selection)&&validProjectKeywords(p.keywords))?"manual":"spin",rawIdea:String(p.rawIdea||p.concept?.rawIdea||"").slice(0,4000),keywords:Array.isArray(p.keywords)?p.keywords.slice(0,3):[],concept:p.concept&&typeof p.concept==="object"?p.concept:null,gdd:sections?{title:String(p.gdd.title||p.title).slice(0,160),sections,cover:normalizeCover(p.gdd.cover),pageDecor:p.gdd.pageDecor&&typeof p.gdd.pageDecor==="object"?p.gdd.pageDecor:{},revisions:[]}:null});added++;}persist();renderLibrary();notify("Đã nhập "+added+" dự án mới.");}catch(e){notify(e.message||"Không nhập được dữ liệu.","error");}finally{$("backupFile").value="";}}
 function attachEvents(){
  document.querySelectorAll("[data-view]").forEach(btn=>btn.addEventListener("click",()=>setView(btn.dataset.view)));
  $("menuToggle").addEventListener("click",()=>{const opened=document.querySelector(".nav").classList.toggle("mobile-open");$("menuToggle").setAttribute("aria-expanded",String(opened));});
@@ -986,6 +1006,10 @@ function attachEvents(){
  document.querySelectorAll("[data-reroll]").forEach(btn=>btn.addEventListener("click",()=>spin([Number(btn.dataset.reroll)])));
  $("keywordModeSpin").addEventListener("click",()=>setKeywordMode("spin"));
  $("keywordModeManual").addEventListener("click",()=>setKeywordMode("manual"));
+ $("freeIdeaMode").addEventListener("click",()=>editRolledKeywords(true));
+ $("editSpinKeywords").addEventListener("click",()=>editRolledKeywords());
+ $("generateRawConcept").addEventListener("click",()=>analyze($("generateRawConcept")));
+ $("rawIdea").addEventListener("input",()=>{if(state.activeIdeaController){state.activeIdeaController.cancelledBySpin=true;state.activeIdeaController.abort();}invalidateConcept();});
  document.querySelectorAll("[data-manual-keyword]").forEach(input=>input.addEventListener("input",()=>{
   const index=Number(input.dataset.manualKeyword);
   if(state.manualKeywords[index]===input.value)return;

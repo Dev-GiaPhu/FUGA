@@ -15,7 +15,7 @@ export const SITES=[
  {
   id:"ideaforge",index:"02",name:"IdeaForge",
   eyebrow:"GAME IDEATION & DESIGN STUDIO",type:"tool",
-  url:"https://creator.fgassets.id.vn/",host:"creator.fgassets.id.vn",
+  url:"https://ideaforge.fgassets.id.vn/",host:"ideaforge.fgassets.id.vn",
   description:"Kết hợp từ khóa ngẫu nhiên thành ý tưởng game, phân tích gameplay và xây dựng GDD.",
   tags:["Game Ideas","Gameplay","GDD Studio","AI Optional"],
   accent:"copper",
