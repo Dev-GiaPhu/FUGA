@@ -152,7 +152,23 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(p==='/api/posts'){const category=str(b.category,40);if(!['Showcase','Devlog','Hỏi đáp','Tuyển đội','Review','Tutorial'].includes(category))fail(400,'Chuyên mục không hợp lệ.');const n=run('INSERT INTO posts(user_id,title,body,category,video,caption,created) VALUES(?,?,?,?,?,?,?)',id,str(b.title,120),str(b.body,5000),category,video(b.video),str(b.caption||'',1000,0),date());return json({id:Number(n.lastInsertRowid)},201)}
    if(p==='/api/comments'){const post=integer(b.post_id,1,1e12);if(!get('SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Không tìm thấy bài viết.');run('INSERT INTO comments(post_id,user_id,body,created) VALUES(?,?,?,?)',post,id,str(b.body,1000),date());return json({ok:true},201)}
    if(p==='/api/reports'){const post=integer(b.post_id,1,1e12);if(!get('SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Không tìm thấy bài viết.');if(get('SELECT id FROM reports WHERE user_id=? AND post_id=?',id,post))fail(409,'Đã báo cáo.');run('INSERT INTO reports(user_id,post_id,reason) VALUES(?,?,?)',id,post,str(b.reason,500));return json({ok:true},201)}
-   if(p==='/api/products'){const kind=b.kind;if(!['game','asset'].includes(kind))fail(400,'Loại sản phẩm không hợp lệ.');const price=integer(b.price,0,100000);if(b.rights!==true)fail(400,'Cần xác nhận quyền phân phối.');const url=https(b.url);if(!url&&kind!=='game')fail(400,'Cần liên kết nguồn HTTPS.');const n=run('INSERT INTO products(owner_id,kind,title,description,category,engine,platform,version,license,url,video,caption,price,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,kind,str(b.title,120),str(b.description,5000),str(b.category,60),str(b.engine,60),str(b.platform,100),str(b.version,40),str(b.license,250),url,video(b.video),str(b.caption||'',1000,0),price,date());return json({id:Number(n.lastInsertRowid)},201)}
+   if(p==='/api/products'){const kind=b.kind;if(!['game','asset'].includes(kind))fail(400,'Loại sản phẩm không hợp lệ.');const price=integer(b.price,0,100000);if(b.rights!==true)fail(400,'Cần xác nhận quyền phân phối.');const url=https(b.url);if(!url&&kind!=='game')fail(400,'Cần liên kết nguồn HTTPS.');const n=run('INSERT INTO products(owner_id,kind,title,description,category,engine,platform,version,license,url,video,caption,price,status,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,kind,str(b.title,120),str(b.description,5000),str(b.category,60),str(b.engine,60),str(b.platform,100),str(b.version,40),str(b.license,250),url,video(b.video),str(b.caption||'',1000,0),price,b.draft===true?'draft':'pending',date());return json({id:Number(n.lastInsertRowid)},201)}
+   if(p==='/api/products/workflow'){
+    const product=integer(b.id,1,1e12),revision=integer(b.revision,0,1e12);
+    if(!['submit','withdraw'].includes(b.action))fail(400,'Thao tác hồ sơ không hợp lệ.');
+    return json(tx(()=>{const item=get("SELECT p.*,COALESCE(r.revision,0) AS revision FROM products p LEFT JOIN product_review_state r ON r.product_id=p.id WHERE p.id=? AND p.owner_id=?",product,id);
+     if(!item)fail(404,'Không tìm thấy sản phẩm của bạn.');if(item.revision!==revision)fail(409,'Hồ sơ đã thay đổi. Tải lại.');
+     if(get('SELECT 1 FROM sheet_assets WHERE product_id=?',product))fail(409,'Mục đồng bộ được quản lý tại Sheet.');
+     if(b.action==='submit'){
+      if(!['draft','rejected'].includes(item.status))fail(409,'Hồ sơ không ở trạng thái bản nháp.');
+      if(!get('SELECT 1 FROM product_images WHERE product_id=? AND slot=0',product))fail(409,'Hãy thêm ảnh bìa trước khi gửi duyệt.');
+      if(item.kind==='game'&&(!item.url||extra.price(product))&&!get("SELECT 1 FROM builds WHERE product_id=? AND state IN ('quarantine','scanned','approved')",product))fail(409,'Hãy tải một bản ZIP để Admin quét và duyệt.');
+     }else if(!['draft','pending','rejected'].includes(item.status))fail(409,'Không thể thu hồi hồ sơ này.');
+     const status=b.action==='submit'?'pending':'draft';
+     run('UPDATE products SET status=? WHERE id=?',status,product);run("INSERT INTO product_review_state VALUES(?,?,'',?) ON CONFLICT(product_id) DO UPDATE SET revision=excluded.revision,reason=CASE WHEN ?='draft' THEN product_review_state.reason ELSE '' END,updated=excluded.updated",product,revision+1,date(),status);
+     audit(id,'product.'+b.action,product);return {status,revision:revision+1};
+    }))
+   }
    if(p==='/api/products/edit'){
     // Giữ nguyên ID, loại, build và giá đã thiết lập. Không sửa trực tiếp sản phẩm đã phát hành.
     const product=integer(b.id,1,1e12);
@@ -163,7 +179,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
      if(integer(b.revision,0,1e12)!==item.revision)fail(409,'Hồ sơ đã thay đổi. Tải lại trước khi sửa.');
      if(b.rights!==true)fail(400,'Cần xác nhận quyền phân phối.');
      const url=https(b.url);if(!url&&item.kind!=='game')fail(400,'Cần liên kết nguồn HTTPS.');
-     run("UPDATE products SET title=?,description=?,category=?,engine=?,platform=?,version=?,license=?,url=?,video=?,caption=?,status='pending' WHERE id=?",str(b.title,120),str(b.description,5000),str(b.category,60),str(b.engine,60),str(b.platform,100),str(b.version,40),str(b.license,250),url,video(b.video),str(b.caption||'',1000,0),product);
+     run("UPDATE products SET title=?,description=?,category=?,engine=?,platform=?,version=?,license=?,url=?,video=?,caption=?,status=? WHERE id=?",str(b.title,120),str(b.description,5000),str(b.category,60),str(b.engine,60),str(b.platform,100),str(b.version,40),str(b.license,250),url,video(b.video),str(b.caption||'',1000,0),item.status==='draft'||b.keepDraft===true?'draft':'pending',product);
      run("INSERT INTO product_review_state VALUES(?,?,'',?) ON CONFLICT(product_id) DO UPDATE SET revision=excluded.revision,reason='',updated=excluded.updated",product,item.revision+1,date());
      audit(id,'product.resubmit',product);return {ok:true,id:product,revision:item.revision+1};
     }));
