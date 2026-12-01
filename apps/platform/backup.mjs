@@ -34,13 +34,14 @@ export function unseal(data,key){
  return out;
 }
 export function buildsOf(data){return (data.tables.find(x=>x.name==='builds')?.rows||[]).map(x=>{if(!/^[a-f0-9]{64}$/.test(x.storage_key)||! /^[a-f0-9]{64}$/.test(x.sha256)||!Number.isSafeInteger(x.size)||x.size<1||x.size>104857600)throw Error('Manifest build không hợp lệ.');return {key:x.storage_key,sha256:x.sha256,size:x.size}})}
+export function objectsOf(data){const builds=buildsOf(data).map(x=>({...x,prefix:'builds/'})),images=(data.tables.find(x=>x.name==='product_images')?.rows||[]).map(x=>{if(!/^[a-f0-9]{64}$/.test(x.storage_key)||! /^[a-f0-9]{64}$/.test(x.sha256)||!Number.isSafeInteger(x.size)||x.size<32||x.size>786432)throw Error('Manifest ảnh không hợp lệ.');return {key:x.storage_key,sha256:x.sha256,size:x.size,prefix:'images/'}});return [...builds,...images]}
 // Bản sao build lưu theo key bất biến, riêng tư; kiểm checksum tại R2. Không phát hành snapshot nếu còn file thiếu.
 export async function archiveSnapshot(data,{source,target,key,maxNew=100}){
  if(!source||!target||source===target)throw Error('Cần kho backup riêng.');keyBytes(key);
- let copied=0;const builds=buildsOf(data);
+ let copied=0;const builds=objectsOf(data);
  for(const b of builds){const dest='objects/'+b.key,prev=await target.head(dest);if(prev?.size===b.size&&prev.customMetadata?.sha256===b.sha256)continue;
   if(copied>=maxNew)throw Error('Đã đạt giới hạn số build mỗi lần sao lưu; lần sau sẽ tiếp tục.');
-  const obj=await source.get('builds/'+b.key);if(!obj||obj.size!==b.size)throw Error('Build trong manifest bị thiếu hoặc sai kích thước.');
+  const obj=await source.get(b.prefix+b.key);if(!obj||obj.size!==b.size)throw Error('Build trong manifest bị thiếu hoặc sai kích thước.');
   await target.put(dest,obj.body,{sha256:b.sha256,customMetadata:{sha256:b.sha256},httpMetadata:{contentType:'application/octet-stream'}});copied++;
  }
  const encrypted=seal(data,key),sha256=createHash('sha256').update(encrypted).digest('hex'),name='snapshots/'+data.created.replace(/[:.]/g,'-')+'-'+randomBytes(8).toString('hex')+'.fgbak';

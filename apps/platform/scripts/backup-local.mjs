@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync,existsSync,statSync,mkdirSync,copyFileSync,rm
 import {resolve,join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
-import {snapshot,seal,unseal,restoreFresh,buildsOf} from '../backup.mjs';
+import {snapshot,seal,unseal,restoreFresh,objectsOf} from '../backup.mjs';
 import {makeApp} from '../server.mjs';
 import pkg from '../package.json' with {type:'json'};
 
@@ -18,7 +18,7 @@ if(command==='create'){
   writeFileSync(file,seal(data,key),{mode:0o600,flag:'wx'});console.log('Đã tạo snapshot DB mã hóa; file build phải được sao lưu riêng.');
  }finally{db.close()}
 }else{
- const data=unseal(readFileSync(file),key),builds=buildsOf(data);
+ const data=unseal(readFileSync(file),key),builds=objectsOf(data);
  if(data.version!==pkg.version)throw Error('Dùng đúng phiên bản tạo backup: '+data.version);
  if(command==='verify'){console.log('Snapshot hợp lệ: '+data.created+'; '+data.tables.length+' bảng; '+builds.length+' build.');}
  else{

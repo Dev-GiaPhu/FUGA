@@ -111,3 +111,5 @@ Preview.2 bổ sung luồng Creator sửa hồ sơ bị từ chối có lý do v
 ## Điều chỉnh kiến trúc Marketplace
 
 Trang chính duy nhất vẫn là https://fgassets.id.vn/. Platform mặc định vào kho game, bỏ landing page trùng lặp. Route #home cũ tương thích chuyển vào kho game. Catalog dùng phân trang server 24 mục, bộ lọc và thống kê thật. Trang sản phẩm có route #product-ID, thông tin phát hành, đánh giá, quyền sở hữu và sản phẩm cùng thể loại; không công khai URL tải ZIP. Chưa thay Hub hoặc triển khai.
+
+Creator có 5 slot ảnh thật, upload JPEG sau khi canvas resize từ PNG/WebP/JPEG, kiểm tra cấu trúc/kích thước phía server. Kho local và R2 private lưu ảnh riêng, quyền đọc ảnh chờ duyệt giới hạn owner/Admin, mỗi thay đổi tăng revision. Sao lưu snapshot kèm object ảnh, phục hồi cùng thư mục private. Chưa có quy trình thay ảnh của sản phẩm đã công bố; không tự công bố ảnh mới.

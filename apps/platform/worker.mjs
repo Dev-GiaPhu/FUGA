@@ -3,6 +3,7 @@ import {DurableObject} from 'cloudflare:workers';
 import {timingSafeEqual} from 'node:crypto';
 import {themeCss} from './ecosystem-theme.mjs';
 import {makeCore} from './core.mjs';
+import {r2Images} from './image-storage-r2.mjs';
 import {googleProvider} from './google-auth.mjs';
 import {snapshot,archiveSnapshot} from './backup.mjs';
 import pkg from './package.json' with {type:'json'};
@@ -15,7 +16,7 @@ import {durableDatabase,webHandle,r2Storage,remoteScanner,workerUploadMax} from 
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 // Một DO giữ các giao dịch toàn vẹn trong bản đầu. Không public bucket hoặc DO.
 export class PlatformDatabase extends DurableObject {
- constructor(ctx,env){super(ctx,env);this.env=env;const origin=env.FG_ORIGIN;const db=durableDatabase(ctx.storage.sql);this.core=makeCore({db,transaction:fn=>ctx.storage.transactionSync(fn),origin,secure:origin.startsWith('https:'),trustTunnel:true,requireAdminMfa:true,persistentRateLimits:true,maxBuildBytes:workerUploadMax,requireVerified:true,provider:payosProvider(env),mediaProvider:streamProvider(env),mediaMaxPerUser:Number(env.FG_STREAM_USER_LIMIT||5),mediaMaxTotal:Number(env.FG_STREAM_TOTAL_LIMIT||100),mailer:mailProvider(env),google:googleProvider(env),sheetFetch:makeSheetFetch(env),feeBps:env.FG_FEE_BPS===undefined?null:Number(env.FG_FEE_BPS),payoutEnabled:false,settlementProvider:payoutProvider(env),financeKey:env.FG_FINANCE_KEY,storageFactory:()=>r2Storage(env.BUILDS),multipartStorage:r2MultipartStorage(env.BUILDS),scanner:remoteScanner(env.BUILDS,env),staticFile:()=>{throw Error('Static assets do Worker phục vụ.')}})}
+ constructor(ctx,env){super(ctx,env);this.env=env;const origin=env.FG_ORIGIN;const db=durableDatabase(ctx.storage.sql);this.core=makeCore({db,transaction:fn=>ctx.storage.transactionSync(fn),origin,secure:origin.startsWith('https:'),trustTunnel:true,requireAdminMfa:true,persistentRateLimits:true,maxBuildBytes:workerUploadMax,requireVerified:true,provider:payosProvider(env),mediaProvider:streamProvider(env),mediaMaxPerUser:Number(env.FG_STREAM_USER_LIMIT||5),mediaMaxTotal:Number(env.FG_STREAM_TOTAL_LIMIT||100),mailer:mailProvider(env),google:googleProvider(env),sheetFetch:makeSheetFetch(env),feeBps:env.FG_FEE_BPS===undefined?null:Number(env.FG_FEE_BPS),payoutEnabled:false,settlementProvider:payoutProvider(env),financeKey:env.FG_FINANCE_KEY,storageFactory:()=>r2Storage(env.BUILDS),imageStorage:r2Images(env.BUILDS),multipartStorage:r2MultipartStorage(env.BUILDS),scanner:remoteScanner(env.BUILDS,env),staticFile:()=>{throw Error('Static assets do Worker phục vụ.')}})}
  async fetch(request){const path=new URL(request.url).pathname;if(path==='/internal/backup'){
  if(request.method!=='POST'||this.env.FG_BACKUP_ENABLED!=='yes'||!this.env.BACKUPS)return json({error:'Backup chưa bật.'},503);
  // Không có route public đến đây. Cron gọi qua DO binding nội bộ.
