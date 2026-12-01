@@ -1,4 +1,4 @@
-import {defaultTheme,normalizeTheme,contrast} from './theme.mjs';
+import {defaultTheme,normalizeTheme,contrast,themePresets} from './theme.mjs';
 const $=id=>document.getElementById(id),main=$('main');let state={},detail=null,admin=null,commerce=null,commerceAdmin=null,social=null,activities=[],jams=[],mode=localStorage.getItem('fg-platform-theme')==='dark'?'dark':'light',draft=null,noticeTimer;
 const node=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x};
 const add=(parent,...items)=>{parent.append(...items.filter(Boolean));return parent};
@@ -21,7 +21,7 @@ function verifyDialog(){dialog('Xác minh email',button('Gửi mã xác minh',as
 function applyTheme(theme=state.theme?.value||defaultTheme){document.documentElement.dataset.theme=mode;const t=theme[mode];for(const k of ['primary','background','surface','text'])document.documentElement.style.setProperty('--'+k,t[k]);$('theme').textContent=mode==='dark'?'Giao diện sáng':'Giao diện tối'}
 // Cookie chỉ chứa tùy chọn sáng/tối, không phải session xác thực.
 try{const shared=document.cookie.match(/(?:^|;\s*)fg_ecosystem_theme=(light|dark)(?:;|$)/)?.[1];if(shared)mode=shared}catch{}
-$('theme').onclick=()=>{mode=mode==='dark'?'light':'dark';localStorage.setItem('fg-platform-theme',mode);if(location.protocol==='https:'&&/(^|\.)fgassets\.id\.vn$/i.test(location.hostname))document.cookie='fg_ecosystem_theme='+mode+'; Path=/; Domain=fgassets.id.vn; Max-Age=31536000; Secure; SameSite=Lax';applyTheme(draft||undefined)};
+$('theme').onclick=()=>{mode=mode==='dark'?'light':'dark';localStorage.setItem('fg-platform-theme',mode);if(location.protocol==='https:'&&/(^|\.)fgassets\.id\.vn$/i.test(location.hostname))document.cookie='fg_ecosystem_theme='+mode+'; Path=/; Domain=fgassets.id.vn; Max-Age=31536000; Secure; SameSite=Lax';applyTheme()};
 const navs=[['home','Trang chủ'],['games','Game Store'],['assets','Asset Store'],['community','Cộng đồng'],['teams','Đội nhóm'],['saved','Đã lưu'],['rewards','Điểm & Nhiệm vụ'],['arcade','FG Arcade'],['library','Thư viện'],['creator','Creator Studio'],['portfolio','Portfolio'],['premium','Premium'],['payments','Thanh toán'],['jams','Game Jam'],['admin','Quản trị']];
 const page=()=>location.hash.slice(1)||'home';
 function hero(title,desc){return add(node('div',undefined,'hero'),node('div','FG ASSETS / '+page().toUpperCase(),'eyebrow'),node('h1',title),p(desc,'subtle'))}
@@ -50,7 +50,50 @@ function render(){draft=null;applyTheme();const current=page();$('nav').replaceC
  if(current==='premium'){main.append(hero('Premium','Mở quyền lợi nâng cao bằng điểm hoặc tiền thật theo cấu hình được duyệt.'));membershipView(current);return}
  if(current==='admin'&&state.me.role==='admin'){main.append(hero('Quản trị','Kiểm duyệt nội dung và thiết lập giao diện.'),grid(...Object.entries(admin.counts).map(([k,v])=>card(h(({users:'Thành viên',products:'Sản phẩm',posts:'Bài viết'})[k]),node('div',v,'metric')))),card(h('Đồng bộ kho Asset'),p('Chỉ lấy tên, loại và liên kết nguồn chính thức; không lấy link tải riêng. Mục mới phải được duyệt.'),button('Đồng bộ Google Sheets',async()=>{const x=await api('admin/sync-assets',{});await refresh();notify(`Đã thêm ${x.added}, giữ nguyên ${x.unchanged} mục.`)},true)),h('Sản phẩm chờ duyệt'),...admin.pending.map(x=>card(h(x.title),p(x.description),p(x.license),x.url?link('Kiểm tra nguồn',x.url):p('Sản phẩm phát hành bằng ZIP.'),row(action('Phê duyệt','admin/product',{id:x.id,status:'published'}),action('Từ chối','admin/product',{id:x.id,status:'rejected'},false)))),h('Báo cáo cộng đồng'),...admin.reports.map(x=>card(h(x.title),p(x.reason),row(action('Ẩn bài','admin/report',{id:x.id,hide:true}),action('Đóng báo cáo','admin/report',{id:x.id,hide:false},false)))));appearance();adminExtra();main.append(card(h('Gói thành viên'),button('Quản lý gói Premium',adminMembership)));main.append(card(h('Quản trị tài chính'),button('Hồ sơ, hoàn tiền và lệnh chi',adminFinance)));if(state.mediaEnabled)main.append(card(h('Video tải lên'),button('Mở hàng đợi video',adminMedia)));main.append(h('Audit log'),card(...admin.audit.map(x=>p(`${x.created} · ${x.action} · ${x.ref}`))));return}
  main.append(hero('Không tìm thấy','Chọn chức năng trong menu.'))}
-function appearance(){draft=structuredClone(state.theme.value);const controls=grid(),status=p('Chỉnh màu để xem trước; chưa lưu lên server.');const update=()=>{applyTheme(draft);try{normalizeTheme(draft);status.textContent='Bảng màu hợp lệ · tương phản đạt yêu cầu.'}catch(e){status.textContent=e.message}};for(const m of ['light','dark']){const c=card(h(m==='light'?'Giao diện sáng':'Giao diện tối'));for(const [k,t] of Object.entries({primary:'Màu chủ đạo',background:'Nền trang',surface:'Nền thẻ',text:'Màu chữ'})){const l=field(t,k,'color',draft[m][k]);l.querySelector('input').oninput=e=>{draft[m][k]=e.target.value;mode=m;update()};c.append(l)}controls.append(c)}main.append(card(h('Appearance Studio'),p('Thay đổi chỉ áp dụng preview đến khi công bố. Mỗi lần công bố tạo revision và audit log.'),controls,status,row(button('Công bố',async()=>{await api('admin/theme',{base:state.theme.id,value:normalizeTheme(draft)});await refresh();notify('Đã công bố.');},true),button('Bỏ bản nháp',()=>{render()})),h('Lịch sử giao diện'),...admin.themes.map(t=>row(p('Revision '+t.id+' · '+t.created),button('Khôi phục',async()=>{await api('admin/theme',{base:state.theme.id,value:JSON.parse(t.value)});await refresh();notify('Đã khôi phục bằng revision mới.')})))))}
+function appearance(){
+ // Bản nháp được giữ riêng trong preview; giao diện công khai và DB không đổi trước khi công bố.
+ draft=structuredClone(state.theme.value);
+ let previewMode=mode,device='desktop';
+ const controls=grid(),status=p('Chỉnh màu để xem trước, chưa lưu lên server.','theme-status'),inputs=new Map();
+ status.setAttribute('role','status');
+ const preview=node('div',undefined,'theme-preview');
+ const previewHeader=add(node('div',undefined,'theme-preview-header'),node('span','FG Assets','theme-preview-brand'),node('span','DIGITAL ECOSYSTEM','theme-preview-kicker'));
+ const previewBody=add(node('div',undefined,'theme-preview-body'),node('span','FG ASSETS / PREVIEW','theme-preview-kicker'),node('h3','Sáng tạo. Kết nối. Phát hành.'),p('Nội dung mẫu để kiểm tra độ dễ đọc.'),add(node('div',undefined,'theme-preview-card'),node('strong','Game & Asset Store'),p('Mô phỏng thẻ sản phẩm và màu nút.'),node('span','Khám phá ngay','theme-preview-cta')));
+ preview.append(previewHeader,previewBody,node('div','© FG Assets · V'+state.version,'theme-preview-footer'));
+ const previewShell=add(node('div',undefined,'theme-preview-shell'),preview);
+ const publish=button('Công bố',async()=>{await api('admin/theme',{base:state.theme.id,value:normalizeTheme(draft)});await refresh();notify('Đã công bố.');},true);
+ const modeButtons={},deviceButtons={};
+ function update(){
+  // Chỉ đưa mã HEX hợp lệ vào CSS, kể cả khi người dùng đang nhập dở.
+  const fallback=state.theme.value[previewMode],sample=draft[previewMode],safe={};
+  for(const k of ['primary','background','surface','text'])safe[k]=/^#[0-9a-f]{6}$/i.test(sample[k])?sample[k]:fallback[k];
+  for(const k of Object.keys(safe))preview.style.setProperty('--preview-'+k,safe[k]);
+  preview.dataset.device=device;preview.dataset.mode=previewMode;
+  for(const [key,b] of Object.entries(modeButtons))b.setAttribute('aria-pressed',String(key===previewMode));
+  for(const [key,b] of Object.entries(deviceButtons))b.setAttribute('aria-pressed',String(key===device));
+  const ratios=[contrast(safe.text,safe.background),contrast(safe.text,safe.surface),contrast(safe.primary,safe.background),contrast(safe.primary,safe.surface)];
+  try{normalizeTheme(draft);publish.disabled=false;status.textContent='Hợp lệ · tương phản thấp nhất của preview '+Math.min(...ratios).toFixed(2)+':1 (tối thiểu 4.5:1).';status.dataset.valid='yes'}
+  catch(e){publish.disabled=true;status.textContent=e.message;status.dataset.valid='no'}
+ }
+ function load(value){draft=structuredClone(value);for(const [id,pair] of inputs){const [m,k]=id.split('-');pair.color.value=draft[m][k];pair.hex.value=draft[m][k];pair.hex.removeAttribute('aria-invalid')}update()}
+ const presets=add(node('div',undefined,'row'),...themePresets.map(x=>button(x.label,()=>load(x.value))));
+ for(const m of ['light','dark']){
+  const c=card(h(m==='light'?'Giao diện sáng':'Giao diện tối'));
+  for(const [k,t] of Object.entries({primary:'Màu chủ đạo',background:'Nền trang',surface:'Nền thẻ',text:'Màu chữ'})){
+   const l=node('label',t),pair=node('div',undefined,'theme-color-pair'),color=node('input'),hex=node('input');
+   color.type='color';color.value=draft[m][k];color.setAttribute('aria-label',t+' '+m);
+   hex.type='text';hex.value=draft[m][k];hex.maxLength=7;hex.spellcheck=false;hex.autocomplete='off';hex.dataset.themeField=m+'-'+k;hex.setAttribute('aria-label','Mã HEX '+t+' '+m);hex.title='Nhập mã màu #RRGGBB; thay đổi chỉ áp dụng bản xem trước.';
+   color.oninput=()=>{hex.value=color.value;hex.removeAttribute('aria-invalid');draft[m][k]=color.value;previewMode=m;update()};
+   hex.oninput=()=>{draft[m][k]=hex.value.trim();const valid=/^#[0-9a-f]{6}$/i.test(draft[m][k]);hex.setAttribute('aria-invalid',String(!valid));if(valid)color.value=draft[m][k];previewMode=m;update()};
+   pair.append(color,hex);l.append(pair);c.append(l);inputs.set(m+'-'+k,{color,hex});
+  }
+  controls.append(c);
+ }
+ const modes=row(...[['light','Xem sáng'],['dark','Xem tối']].map(([key,label])=>{const b=button(label,()=>{previewMode=key;update()});modeButtons[key]=b;return b}));
+ const devices=row(...[['desktop','Desktop'],['tablet','Tablet'],['mobile','Mobile']].map(([key,label])=>{const b=button(label,()=>{device=key;update()});deviceButtons[key]=b;return b}));
+ const studio=card(h('Appearance Studio'),p('Chỉnh màu chủ đạo và nền cho toàn hệ sinh thái. Preview không ảnh hưởng website thật; mỗi lần công bố tạo revision và audit log.'),h('Bảng màu có sẵn'),presets,controls,h('Xem trước'),modes,devices,previewShell,status,row(publish,button('Bỏ bản nháp',()=>load(state.theme.value)),button('Màu mặc định',()=>load(defaultTheme))),h('Lịch sử giao diện'),...admin.themes.map(t=>row(p('Revision '+t.id+' · '+t.created),button('Khôi phục',async()=>{await api('admin/theme',{base:state.theme.id,value:JSON.parse(t.value)});await refresh();notify('Đã khôi phục bằng revision mới.')}))));
+ studio.id='appearance-studio';main.append(studio);update();
+}
 function activityCard(a){const names={fish:'Fishing',mine:'Mining',farm:'Farming'},starts={fish:'cast',mine:'strike',farm:'plant'},labels={cast:'Thả câu',reel:'Kéo cần',strike:'Khai thác',collect:'Thu khoáng sản',plant:'Gieo hạt',water:'Tưới cây',harvest:'Thu hoạch'};const desc={fish:'Chờ cá cắn câu rồi kéo cần trong 5 giây.',mine:'Khai thác quặng, đợi 2 giây rồi thu khoáng sản.',farm:'Gieo hạt, tưới và chờ cây lớn để thu hoạch.'};return card(h(names[a.kind]),p(desc[a.kind]),p('Thành tích: '+a.score),p(a.phase==='idle'?'Sẵn sàng':a.serverTime<a.ready?'Đang chờ: '+Math.ceil((a.ready-a.serverTime)/1000)+' giây':'Có thể '+labels[a.phase].toLowerCase()),button(labels[a.phase==='idle'?starts[a.kind]:a.phase],async()=>{await api('activities/play',{kind:a.kind,action:a.phase==='idle'?starts[a.kind]:a.phase});await refresh()},true),button('Cập nhật trạng thái',refresh))}
 function memoryDialog(game){const glyphs=['◆','●','▲','✦','■','⬟'];const board=grid(...Array.from({length:12},(_,i)=>{const b=button(game.values[i]===undefined?'?':glyphs[game.values[i]],async()=>memoryDialog(await api('memory/flip',{id:game.id,index:i})));b.disabled=game.matched.includes(i)||game.revealed.length===1&&game.revealed.includes(i)||game.finished===true;b.setAttribute('aria-label','Ô '+(i+1)+' '+b.textContent);return b}));dialog('Memory Cards',p(game.finished?'Hoàn thành! '+game.moves+' lượt.':'Số lượt: '+game.moves),board,game.finished?button('Chơi lại',async()=>memoryDialog(await api('memory/start',{}))):null)}
 async function checkout(data){const o=await api('order',data);dialog('Đơn hàng #'+o.id,p('Chỉ máy chủ xác nhận thanh toán sau đối soát.'),o.checkout?link('Mở cổng thanh toán',o.checkout):p('Đơn đang được tạo.'),button('Kiểm tra trạng thái',async()=>{const r=await api('order/reconcile',{id:o.id});notify(r.state);await refresh();$('dialog').close()}));}

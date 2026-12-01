@@ -1,4 +1,4 @@
-# FG Platform — 0.5.0-dev
+# FG Platform — 0.6.0-dev
 
 Ứng dụng bổ sung trong `apps/platform/` của FUGA, không sửa các ứng dụng Free Games, IdeaForge và Hub. Node.js 22.13+ (kiểm tra bằng 22.16), SQLite tích hợp. Không cần npm dependencies. **Bản tích hợp phát triển; chưa đủ điều kiện production.** Node/SQLite vẫn là runtime local; Worker có adapter Durable Objects và R2 riêng. Xem `WORKER_SETUP.md` cho cấu hình tập trung và cổng phát hành.
 
@@ -77,3 +77,7 @@ SSO/OAuth, MFA, vai trò chi tiết, email production; adapter database/worker p
 - R2 multipart 8 MiB/part, tối đa 100 MiB, session 24 giờ, xác minh email, 2 phiên/người, retry cùng nội dung, kiểm tra hash, hoàn tất mất phản hồi có thể đối soát; không cấp quyền tải trực tiếp. Scanner ghi file tạm, kiểm tra ZIP và hash rồi mới ClamAV. Bản Node giữ upload đơn 100 MiB, Worker upload đơn 16 MiB. Chưa test R2 và ClamAV thật, cần lifecycle cleanup.
 - Tài khoản trung tâm: widget chung trên 3 site cũ, API chỉ cho phép đúng ba origin và trả name/signedIn/accountUrl, session cookie host-only; không cấp cookie auth cho app khác. Chưa phải OAuth/SSO cấp quyền đa ứng dụng; chưa áp dụng lên website đang chạy.
 - `npm test`: 47/47, Node v22.16.0. `node --check`: đạt cho mọi JS/MJS. Browser localhost: ERR_BLOCKED_BY_ADMINISTRATOR; Wrangler dry-run: thiếu Wrangler (registry npm không phân giải trong môi trường). Không có xác nhận production; xem WORKER_SETUP.md để biết cấu hình, cổng phát hành và việc còn thiếu.
+
+## Bổ sung V0.6
+
+Appearance Studio có bảng màu mẫu, mã HEX và color picker đồng bộ, preview độc lập sáng/tối theo Desktop/Tablet/Mobile, thông báo tương phản và khóa nút công bố khi dữ liệu không hợp lệ. Bản nháp không thay màu giao diện chính hoặc DB; công bố và khôi phục vẫn dùng revision có kiểm tra quyền phía server. Footer đọc version từ package.json. CI kiểm tra backend, Chromium và Wrangler/workerd local, không triển khai hoặc dùng secrets production.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -20,7 +20,7 @@ try{
   await sleep(1000);
  }
  assert.ok(boot,'Worker không khởi động hoặc Durable Object không phản hồi.');
- assert.match(boot.version,/^0\.5\.0-dev$/);
+ assert.equal(boot.version,JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version);
  const call=(path,data,cookie)=>fetch(origin+'/api/'+path,data===undefined?{headers:cookie?{Cookie:cookie}:{}}:{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(data)});
  const register=await call('register',{name:'CI Worker',email:'ci-worker@example.test',password:'ci-test-password-123'});
  assert.equal(register.status,201,await register.clone().text());

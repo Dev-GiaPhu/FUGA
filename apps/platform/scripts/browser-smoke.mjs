@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
@@ -9,6 +9,8 @@ import {makeApp} from '../server.mjs';
 const directory=mkdtempSync(join(tmpdir(),'fg-browser-'));
 const origin='http://127.0.0.1:8788';
 const app=makeApp({path:':memory:',storageDirectory:directory,origin,secure:false,provider:null,mailer:null,mediaProvider:null,settlementProvider:null,requireAdminMfa:false});
+const version=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
+app.createUser('ci-admin@example.test','CI Admin','ci-admin-password-123','admin');
 let browser;
 try{
  await new Promise((resolve,reject)=>{app.server.once('error',reject);app.server.listen(8788,'127.0.0.1',resolve)});
@@ -18,7 +20,7 @@ try{
  page.on('pageerror',error=>errors.push(error.message));
  await page.goto(origin);
  await page.getByRole('heading',{name:'Sáng tạo. Kết nối. Phát hành.'}).waitFor();
- assert.match(await page.locator('#version').innerText(),/V0\.5\.0-dev/);
+ assert.ok((await page.locator('#version').innerText()).endsWith('V'+version));
  await page.locator('#account').getByRole('button',{name:'Đăng ký',exact:true}).click();
  const dialog=page.locator('#dialog');
  await dialog.locator('[name=name]').fill('CI Student');
@@ -47,8 +49,34 @@ try{
  assert.equal(await page.locator('nav a[href="#admin"]').count(),0);
  await page.locator('#account').getByRole('button',{name:'Đăng xuất',exact:true}).click();
  await page.locator('#account').getByRole('button',{name:'Đăng nhập',exact:true}).waitFor();
+ // Admin: bản nháp không ghi DB; màu không hợp lệ bị chặn, công bố và rollback tạo revision.
+ await page.setViewportSize({width:1440,height:900});
+ await page.locator('#account').getByRole('button',{name:'Đăng nhập',exact:true}).click();
+ await dialog.locator('[name=email]').fill('ci-admin@example.test');
+ await dialog.locator('[name=password]').fill('ci-admin-password-123');
+ await dialog.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+ await page.locator('nav a[href="#admin"]').click();
+ const studio=page.locator('#appearance-studio');
+ await studio.waitFor();
+ const initial=await page.evaluate(async()=>await (await fetch('/api/public-theme')).json());
+ await studio.getByRole('button',{name:'Xanh đại dương',exact:true}).click();
+ assert.equal((await page.evaluate(async()=>await (await fetch('/api/public-theme')).json())).id,initial.id);
+ await studio.getByRole('button',{name:'Mobile',exact:true}).click();
+ assert.equal(await studio.locator('.theme-preview').getAttribute('data-device'),'mobile');
+ const hex=studio.locator('[data-theme-field="light-primary"]');
+ await hex.fill('#ffffff');
+ assert.equal(await studio.getByRole('button',{name:'Công bố',exact:true}).isDisabled(),true);
+ await hex.fill('#1d4ed8');
+ assert.equal(await studio.getByRole('button',{name:'Công bố',exact:true}).isEnabled(),true);
+ await studio.getByRole('button',{name:'Công bố',exact:true}).click();
+ await page.waitForFunction(async()=>{const r=await (await fetch('/api/public-theme')).json();return r.value.light.primary==='#1d4ed8'});
+ await studio.getByRole('button',{name:'Xanh rừng',exact:true}).click();
+ await studio.getByRole('button',{name:'Công bố',exact:true}).click();
+ await page.waitForFunction(async()=>{const r=await (await fetch('/api/public-theme')).json();return r.value.light.primary==='#166534'});
+ await studio.getByRole('button',{name:'Khôi phục',exact:true}).last().click();
+ await page.waitForFunction(async()=>{const r=await (await fetch('/api/public-theme')).json();return r.value.light.primary==='#1d4ed8'});
  assert.deepEqual(errors,[]);
- console.log('PASS: đăng ký, điểm danh/nhiệm vụ, diễn đàn, giao diện sáng/tối, mobile và đăng xuất.');
+ console.log('PASS: đăng ký, điểm danh/nhiệm vụ, diễn đàn, giao diện sáng/tối, mobile, đăng xuất, công bố màu và rollback Admin.');
 }finally{
  if(browser)await browser.close();
  await new Promise(resolve=>app.server.close(resolve));
