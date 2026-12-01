@@ -376,6 +376,7 @@ async function adminJamDialog(){const d=await api('jam-contests');dialog('Quản
 const availabilityLabels={open:'Sẵn sàng hợp tác',learning:'Đang học và phát triển',busy:'Đang thực hiện dự án'};
 function portfolioView(d){const x=d.profile,root=node('div',undefined,'portfolio-page'),avatar=node('div',x.name.trim().split(/\s+/).slice(-2).map(w=>[...w][0]||'').join('').toUpperCase(),'portfolio-avatar');
  const intro=add(node('div',undefined,'portfolio-intro'),avatar,add(node('div'),node('h1',x.name),p(x.headline||'Nhà phát triển game'),row(x.premiumUntil>Date.now()?chip('Premium'):null,x.location?chip(x.location):null,x.availability?chip(availabilityLabels[x.availability]):null)),row(x.website?link('Website ↗',x.website):null,x.github?link('GitHub ↗',x.github):null));
+ if(x.profileFrame){avatar.classList.add('portfolio-avatar-framed');avatar.title='Khung hồ sơ Arcade đã sở hữu'}
  if(x.premiumAccent&&/^#[a-f0-9]{6}$/i.test(x.premiumAccent))root.style.setProperty('--portfolio-accent',x.premiumAccent);
  root.append(intro);if(d.preview)root.append(card(p('Bản xem trước riêng tư. Khách chưa thể xem hồ sơ này.','subtle')));
  const skills=x.skills.split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean);root.append(card(h('Giới thiệu'),p(x.bio||'Chưa có giới thiệu.')),card(h('Kỹ năng'),row(...skills.map(chip)),!skills.length?p('Chưa cập nhật kỹ năng.'):null));

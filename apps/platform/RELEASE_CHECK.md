@@ -1,6 +1,6 @@
-# FG Platform 1.0.0-rc.1 — nghiệm thu trước phát hành
+# FG Platform 1.0.0-preview.4 — nghiệm thu trước phát hành
 
-Đây là ứng viên phát hành cho phạm vi nền tảng ban đầu, chưa phải website production đã nghiệm thu. Không merge main, không mở tiền thật khi chưa qua các cổng dưới đây.
+Bản tích hợp chức năng để nghiệm thu bằng tài khoản dịch vụ thực tế, chưa phải website production đã nghiệm thu. Xem [OWNER_SETUP.md](OWNER_SETUP.md) cho các thao tác thuộc chủ tài khoản. Không merge main, không mở tiền thật khi chưa qua các cổng dưới đây.
 
 ## A. Mã nguồn và kiểm thử
 
@@ -39,4 +39,4 @@ Giữ ba website cũ nguyên trạng cho đến khi Platform production health t
 
 ## Giới hạn còn mở
 
-Widget tài khoản trung tâm không cấp quyền truy cập dữ liệu riêng của app cũ; nếu các app cần API riêng phải thiết kế cấp quyền theo audience. Chưa có chia doanh thu theo team, WebGL chạy game upload trên web, KYC tự động, mọi dạng tranh chấp/hoàn tiền một phần hoặc tự động gia hạn Premium. Arcade hiện là minigame đơn giản không đặt cược/đổi tiền. Đây không phải hệ thống tài chính đã được chứng nhận. Chưa đánh giá tải quy mô thật hoặc bảo mật độc lập. Backup logic giới hạn 16 MiB DB và 100 build mới/lượt; cần theo dõi lỗi và mở rộng trước khi chạm ngưỡng. Xem WORKER_SETUP.md cho thao tác chi tiết.
+Widget tài khoản trung tâm không cấp quyền truy cập dữ liệu riêng của app cũ; nếu các app cần API riêng phải thiết kế cấp quyền theo audience. Chưa có chia doanh thu theo team, WebGL chạy game upload trên web, KYC tự động, mọi dạng tranh chấp/hoàn tiền một phần hoặc tự động gia hạn Premium. Arcade có tiến trình, kỹ năng và tài nguyên riêng, không đặt cược hoặc đổi tiền. Game Jam xếp hạng danh dự, không tự cấp giải thưởng tài chính; cần chủ dự án duyệt chính sách giải nếu muốn mở rộng. Đây không phải hệ thống tài chính đã được chứng nhận. Chưa đánh giá tải quy mô thật hoặc bảo mật độc lập. Backup logic giới hạn 16 MiB DB và 100 build mới/lượt; cần theo dõi lỗi và mở rộng trước khi chạm ngưỡng. Xem WORKER_SETUP.md cho thao tác chi tiết.
