@@ -1,0 +1,7 @@
+// Chỉ gọi khi Worker đã phát hành ở miền HTTPS, qua lệnh riêng không ghi khóa vào Git.
+import {readFileSync} from 'node:fs';
+const config=JSON.parse(readFileSync(new URL('../.cloudflare-config.json',import.meta.url),'utf8'));
+const FG_ORIGIN='https://'+config.domain,FG_BOOTSTRAP_KEY=config.secrets.FG_BOOTSTRAP_KEY;
+const {FG_ADMIN_EMAIL,FG_ADMIN_PASSWORD}=process.env;
+if(!FG_ORIGIN?.startsWith('https://')||!/^[a-f0-9]{64}$/i.test(FG_BOOTSTRAP_KEY||'')||!FG_ADMIN_EMAIL||!FG_ADMIN_PASSWORD||FG_ADMIN_PASSWORD.length<12)throw Error('Cần FG_ORIGIN HTTPS, FG_BOOTSTRAP_KEY 64 hex, FG_ADMIN_EMAIL và mật khẩu >=12 ký tự.');
+const r=await fetch(FG_ORIGIN+'/api/setup/admin',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+FG_BOOTSTRAP_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:FG_ADMIN_EMAIL,password:FG_ADMIN_PASSWORD}),signal:AbortSignal.timeout(30000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Không thể tạo admin.');if(!/^[A-Z2-7]{32}$/.test(d.secret||''))throw Error('Kết quả khởi tạo không hợp lệ.');console.log('Đã tạo Admin. Nhập khóa TOTP sau vào Authenticator, sau đó xóa secret bootstrap khỏi Cloudflare:');if(!Array.isArray(d.recoveryCodes)||d.recoveryCodes.length!==8||d.recoveryCodes.some(x=>! /^[a-f0-9]{32}$/.test(x)))throw Error('Thiếu mã khôi phục; không tiếp tục nghiệm thu.');console.log(d.secret);console.log('Mã khôi phục một lần, lưu ngoại tuyến và không chụp/gửi công khai:');console.log(d.recoveryCodes.join('\n'));console.log('Không lưu hoặc gửi khóa này vào GitHub/chat.');

@@ -1,0 +1,24 @@
+{
+  "name": "fuga-platform",
+  "private": true,
+  "type": "module",
+  "version": "0.5.0-dev",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --experimental-sqlite server.mjs",
+    "test": "node --experimental-sqlite --test tests/*.test.mjs",
+    "preflight": "node --env-file-if-exists=.env preflight.mjs",
+    "cf:check": "wrangler deploy --dry-run --outdir .wrangler-check",
+    "cf:r2": "wrangler r2 bucket create fg-platform-builds-private",
+    "cf:secrets": "wrangler secret bulk .cloudflare-secrets.json",
+    "cf:admin": "node scripts/setup-admin.mjs",
+    "ecosystem:link": "node scripts/link-ecosystem.mjs",
+    "cf:prepare": "node scripts/configure-cloudflare.mjs",
+    "cf:release": "node scripts/release-cloudflare.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.68.0"
+  }
+}

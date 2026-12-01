@@ -1,0 +1,79 @@
+# FG Platform — 0.5.0-dev
+
+Ứng dụng bổ sung trong `apps/platform/` của FUGA, không sửa các ứng dụng Free Games, IdeaForge và Hub. Node.js 22.13+ (kiểm tra bằng 22.16), SQLite tích hợp. Không cần npm dependencies. **Bản tích hợp phát triển; chưa đủ điều kiện production.** Node/SQLite vẫn là runtime local; Worker có adapter Durable Objects và R2 riêng. Xem `WORKER_SETUP.md` cho cấu hình tập trung và cổng phát hành.
+
+## Chạy thử local
+
+```sh
+cd apps/platform
+npm test
+npm start
+```
+
+Mở `http://127.0.0.1:8788/`. Tạo tài khoản qua giao diện. Dữ liệu nằm trong `platform.sqlite`, build ở `private-builds/`; cả hai không đưa vào Git. Dừng server bằng Ctrl+C. Để tạo Admin khi server đã dừng:
+
+```sh
+export FG_ADMIN_EMAIL='your-admin@example.com'
+read -rs FG_ADMIN_PASSWORD; export FG_ADMIN_PASSWORD
+node --experimental-sqlite server.mjs create-admin
+unset FG_ADMIN_PASSWORD FG_ADMIN_EMAIL
+npm start
+```
+
+Không gửi mật khẩu, mã OTP hoặc API key qua chat. Không sử dụng dữ liệu người dùng thật trong bản thử nghiệm.
+
+## Những luồng có mã nguồn (mô tả nền V0.1–V0.4; xem V0.5 ở cuối để biết phần đã thay thế)
+
+- Tài khoản, session, RBAC admin, chống request khác origin, rate limit local; xác minh email và reset mật khẩu bằng token một lần, hết hạn 30 phút, reset thu hồi session. Email thật cần `RESEND_API_KEY`, `FG_MAIL_FROM` của miền gửi đã xác minh. Test adapter cục bộ không gửi thư thật.
+- Điểm danh +10 theo ngày Việt Nam, nhiệm vụ +5, sổ cái, đổi điểm, quyền sở hữu, review. Điểm miễn phí tách tiền thật và tín dụng Arcade.
+- Game Store, Asset Store, tìm kiếm, Creator Studio, video YouTube/caption văn bản, quyền phân phối, duyệt sản phẩm. Không bán lại file của bên thứ ba nếu không có quyền. Link ngoài không phải DRM.
+- Upload ZIP vào thư mục cách ly ngoài public; SHA-256, giới hạn 100 MiB, tối đa 5.000 mục, 500 MiB dung lượng khai báo giải nén, tỷ lệ nén tối đa 200, không ZIP64/mã hóa, không đường dẫn tương đối nguy hiểm hoặc symlink. Không giải nén/chạy game. Các kiểm tra metadata không thay cho máy quét độc lập. Quét bằng `clamscan` (cần cài và cập nhật cơ sở nhận diện trên máy chủ). Khi thiếu máy quét, file ở quarantine; sau scan sạch còn cần admin duyệt. File chỉ được tải qua API có session và quyền sở hữu; không có public URL. Ở V0.1–V0.3 chưa có upload nối tiếp, streaming video, R2 hoặc chơi WebGL bản upload. Xem nâng cấp V0.4–V0.5 bên dưới.
+- Cửa hàng có giá VNĐ riêng, order, kiểm tra giá server, đối soát payOS GET, HMAC webhook, giao dịch nguyên tử cấp quyền, đơn trùng quyền đưa vào `refund_required`. Không có API giả lập thanh toán trong ứng dụng. Test chỉ tiêm adapter trong tiến trình test. Tín dụng Arcade mua vật phẩm trang trí cố định, không đổi tiền hoặc tài sản; không đặt cược. Giá gói 100 tín dụng/10.000 VNĐ, phí và giữ doanh thu 14 ngày chỉ là thông số dự kiến.
+- Creator revenue ledger, thời gian giữ, kiểm tra số dư, yêu cầu chi trả và duyệt/từ chối trong test. Tại V0.3 chi trả thực tế luôn khóa; V0.5 thêm adapter và quy trình nhưng chưa nghiệm thu giao dịch thật/KYC/thuế. Không kích hoạt khi chưa có quy trình tài chính được phê duyệt.
+- Diễn đàn, chuyên mục, bài viết, bình luận, báo cáo, admin ẩn bài, Portfolio công khai tùy chọn, Premium 30 điểm/7 ngày. Code Challenge, Memory Cards (phiên server và leaderboard), Game Jam (tạo sự kiện và gửi game đã phát hành).
+- Appearance Studio: cấu hình sáng/tối, preview, kiểm tương phản, revision, publish và rollback trong ứng dụng; đồng bộ tùy chọn sáng/tối không nhạy cảm với cookie hệ sinh thái trên HTTPS; chưa đồng bộ bảng màu admin vào các site cũ. Footer đọc package version từ nguồn duy nhất.
+- Đồng bộ Sheet: nhập chỉ tên, loại, liên kết nguồn Unity/Fab/Unreal chính thức; bỏ link tải và người đóng góp, dedupe theo URL; thêm mục pending. `FG_SHEET_ID` + `FG_SHEETS_SERVICE_EMAIL` + `FG_SHEETS_PRIVATE_KEY` (service account read-only, chia sẻ Viewer đúng Sheet); hoặc token ngắn hạn `FG_SHEETS_ACCESS_TOKEN`. `FG_SYNC_MINUTES=15` bật định kỳ (tối thiểu 5, 0 tắt). Không chỉnh/xóa dữ liệu gốc hoặc tự công khai hàng mới. OAuth/Sheets thật chưa kiểm tra. Không commit khóa dịch vụ.
+
+## Cổng phát hành bắt buộc
+
+Không bật tiền thật chỉ để thử: `FG_ENABLE_REAL_PAYMENTS` và `FG_COMMERCE_APPROVED` mặc định tắt. Adapter payOS cần `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `FG_ORIGIN` HTTPS, `FG_FEE_BPS` số nguyên 0–10000 đã duyệt; tài khoản người mua phải xác minh email. Endpoint `/api/payment/webhook` chỉ xử lý khi xác thực chữ ký và đối soát bằng API nhà cung cấp. Không công nhận redirect là giao dịch thành công. Trước khi bật phải hoàn thành điều kiện pháp lý, tài khoản merchant, kiểm thử đối tác, hoàn tiền/reconciliation, quản trị gian lận, xác minh admin MFA, bảo vệ nhánh và môi trường production. Tài liệu API: https://payos.vn/docs/api/ và https://payos.vn/docs/tich-hop-webhook/kiem-tra-du-lieu-voi-signature/.
+
+## Danh sách thiếu tại V0.3 (để truy vết, đã cập nhật một phần ở V0.4 bên dưới)
+
+SSO/OAuth, MFA, vai trò chi tiết, email production; adapter database/worker production và backup/restore; object storage và máy quét cách ly có bằng chứng; quản lý đội nhóm nâng cao (vai trò, quyền dự án và phân chia doanh thu), phiên bản sản phẩm nâng cao, ảnh/video hosting, SRT/VTT; EXP/referral; đồ họa và trải nghiệm minigame nâng cao; gói Premium trả tiền; tự động hoàn tiền và chi trả; đồng bộ màu toàn hệ sinh thái; CI/CD phát hành riêng, kiểm thử E2E/UI, tải và bảo mật; triển khai Cloudflare. Không tạo DNS, secrets hoặc deploy tự động. Chỉ sử dụng bản phát triển để kiểm thử chức năng.
+
+## Kiểm thử
+
+`npm test`: V0.3 có 28 test case; bản V0.4 có 37 test case đạt tại thời điểm đóng gói; V0.5 có 47 test case đạt, kiểm tra cú pháp tất cả JS. Các adapter email/thanh toán/máy quét trong test là dữ liệu thử nghiệm. Chromium không thể truy cập localhost vì `ERR_BLOCKED_BY_ADMINISTRATOR`, do đó UI chưa nghiệm thu. Xem báo cáo riêng ở root gói bàn giao.
+
+## Bổ sung V0.3
+
+- Chuỗi điểm danh hiện tại, kỷ lục và tổng ngày tính từ ledger theo ngày Việt Nam. Không thay đổi số điểm thưởng V0.2.
+- Wishlist và bookmark riêng tư, chỉ lưu sản phẩm/bài viết công khai. Thao tác lưu/bỏ lưu idempotent.
+- Đội nhóm: tạo đội, yêu cầu tham gia, chủ đội duyệt/từ chối, thành viên rời đội. Danh sách yêu cầu chỉ chủ đội đọc được, danh sách thành viên chỉ người trong đội đọc được. Giới hạn thử nghiệm 10 đội sở hữu và 100 người/yêu cầu trên mỗi đội. Chưa có chuyển quyền chủ đội hay phân chia doanh thu.
+- Fishing, Mining, Farming dạng thao tác theo thời gian server; không phát điểm mua hàng, tiền hoặc quyền lợi có giá trị. Bản chơi cơ bản, chưa có đồ họa trò chơi nâng cao.
+- Workflow `.github/workflows/platform-check.yml` chạy syntax check và npm test riêng, không dùng secret và không deploy. Chưa chạy trên GitHub.
+- Chưa có kiểm thử giao diện trình duyệt hoặc kiểm thử dịch vụ production. Chỉ chạy ở local với dữ liệu thử nghiệm. Không đưa các nhánh AI hoặc hội thoại vào nhánh sản phẩm.
+
+## Bổ sung V0.4
+
+- Tách nghiệp vụ ra `core.mjs`. Node và Workers dùng cùng validation, sổ cái, tài khoản, Store, Community và Arcade.
+- `worker.mjs`, `worker-adapters.mjs`: adapter Web Request, SQLite-backed Durable Object, bucket R2 private, cron Sheets, giới hạn upload 16 MiB riêng cho Worker, download theo quyền sở hữu. Bản Node vẫn 100 MiB.
+- TOTP Admin, mã chỉ dùng một lần và thu hồi session khi đổi khóa. Worker yêu cầu TOTP; khởi tạo Admin một lần bằng khóa bootstrap ngẫu nhiên. Giới hạn truy cập lưu trong SQL đối với Worker.
+- `ecosystem-theme.mjs`: xuất CSS từ màu HEX đã xác thực; `scripts/link-ecosystem.mjs` đề xuất tích hợp 3 site cũ, kiểm tra health/CSP trước ghi. Chưa áp dụng script lên FUGA hoặc kiểm thử browser thực tế.
+- `scripts/configure-cloudflare.mjs`: một file `.cloudflare-config.json` không commit; tách secret khỏi cấu hình public, tạo domain riêng và tùy chọn môi trường preview. `scripts/release-cloudflare.mjs` chạy test và dry-run trước deploy, yêu cầu phê duyệt riêng. Chưa chạy Wrangler vì môi trường không phân giải registry npm.
+- Scanner HTTP Bearer + SHA-256, temp file và ClamAV, Dockerfile riêng. Chưa chạy ClamAV/Docker thật; không quét thành công nếu thiếu scanner hoặc dữ liệu nhận diện.
+- `npm test`: 37/37, gồm 28 test cũ và 9 test mới. Adapter Worker dùng SQLite Node thật và R2 giả lập; đây không phải kiểm thử runtime Cloudflare.
+- Tại V0.4 vẫn chưa có các tích hợp này. V0.5 bổ sung một số luồng dưới đây. Chưa hoàn thành kiểm thử UI, tải, backup/restore, giao dịch thật, luật và quy trình production. Không bật tiền thật chỉ vì đủ API key.
+
+
+## Bổ sung V0.5
+
+- Video review/Trailer: Cloudflare Stream direct upload, mặc định signed URL, xác minh email, quota, yêu cầu quyền phân phối, trạng thái upload/ready/approved/rejected, preview chủ sở hữu và Admin, phát công khai chỉ sau khi duyệt. Hỗ trợ SRT/VTT, ngôn ngữ phụ đề, token phát ngắn hạn. Không thay thế YouTube cũ. Token đã cấp còn hiệu lực đến khi hết hạn; chưa có streaming service thật hoặc kiểm thử chi phí.
+- Kênh chi trả: payOS payout adapter riêng, tài khoản nhận tiền AES-256-GCM, thông tin hiển thị che bớt, xác minh danh tính/chủ tài khoản bởi người có thẩm quyền qua kênh ngoài hệ thống và giữ 7 ngày, duyệt lệnh, khóa yêu cầu trùng, đối soát mất kết nối theo ID gốc, không retry mù. Refund game đủ điều kiện trong thời gian giữ doanh thu và đơn trùng `refund_required` được hỗ trợ; trả về tài khoản gốc xác minh từ giao dịch payOS nếu provider có đủ dữ liệu. Chưa hỗ trợ toàn bộ tranh chấp, refund một phần, mọi loại đơn hoặc KYC tự động. Kênh thu/chi mặc định tắt. Không chuyển tiền thật trong test.
+- Nếu tạo order bị timeout, giữ mã đơn cũ và đối soát bằng GET; cấp quyền/credit một lần, không tạo thêm đơn cùng loại đang chờ. Trường hợp provider không trả dữ liệu cần operator xử lý; không tự coi lỗi là chưa thanh toán.
+- Premium: Admin tạo plan ngày/điểm/VNĐ, quyền phân tích sản phẩm và theme portfolio; snapshot quyền lợi khi mua, kiểm tra quyền server, hết hạn, giao dịch điểm/VNĐ. Plan mặc định 30 điểm/7 ngày giữ tương thích. Giá mới do Admin duyệt; chưa có tự động gia hạn hoặc chuyển plan khi còn hạn.
+- Khôi phục Admin bằng mật khẩu + một trong 8 mã 128-bit dùng một lần; chỉ lưu hash mã, quay vòng TOTP/mã và thu hồi toàn bộ phiên. Tạo mã mới bằng mật khẩu + OTP chưa sử dụng khi đang đăng nhập. Bootstrap hoặc CLI chỉ hiển thị mã một lần; lưu ngoại tuyến. Không dùng email reset để vượt MFA.
+- R2 multipart 8 MiB/part, tối đa 100 MiB, session 24 giờ, xác minh email, 2 phiên/người, retry cùng nội dung, kiểm tra hash, hoàn tất mất phản hồi có thể đối soát; không cấp quyền tải trực tiếp. Scanner ghi file tạm, kiểm tra ZIP và hash rồi mới ClamAV. Bản Node giữ upload đơn 100 MiB, Worker upload đơn 16 MiB. Chưa test R2 và ClamAV thật, cần lifecycle cleanup.
+- Tài khoản trung tâm: widget chung trên 3 site cũ, API chỉ cho phép đúng ba origin và trả name/signedIn/accountUrl, session cookie host-only; không cấp cookie auth cho app khác. Chưa phải OAuth/SSO cấp quyền đa ứng dụng; chưa áp dụng lên website đang chạy.
+- `npm test`: 47/47, Node v22.16.0. `node --check`: đạt cho mọi JS/MJS. Browser localhost: ERR_BLOCKED_BY_ADMINISTRATOR; Wrangler dry-run: thiếu Wrangler (registry npm không phân giải trong môi trường). Không có xác nhận production; xem WORKER_SETUP.md để biết cấu hình, cổng phát hành và việc còn thiếu.

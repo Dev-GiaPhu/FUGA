@@ -1,0 +1,28 @@
+name: FG Platform - kiểm thử phát triển
+on:
+  push:
+    branches: [feature/fg-platform]
+    paths:
+      - 'apps/platform/**'
+      - '.github/workflows/platform-check.yml'
+  pull_request:
+    paths:
+      - 'apps/platform/**'
+      - '.github/workflows/platform-check.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Kiểm tra cú pháp toàn bộ module
+        run: find . -name '*.mjs' -not -path './node_modules/*' -print0 | xargs -0 -n 1 node --check
+      - name: Chạy kiểm thử HTTP và SQLite
+        run: npm test
