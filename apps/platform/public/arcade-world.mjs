@@ -7,7 +7,7 @@ export function mountArcadeWorld(host,{api,node,add,card,row,grid,p,h,chip,butto
  const accept=d=>{state=d;received=performance.now()};
  async function fetchState(){try{accept(await api('arcade/world'));if(!dead)draw()}catch(e){if(!dead)view.replaceChildren(card(h('Không tải được tiến trình Arcade'),p(e.message),button('Thử lại',fetchState)))}}
  async function play(game,action,extra={}){
-  if(busy||dead)return;busy=true;update();try{accept(await api('arcade/world/play',{game,action,revision:state.revision,...extra}));if(!dead)draw()}catch(e){notify(e.message);try{accept(await api('arcade/world'));if(!dead)draw()}catch{}}finally{busy=false;update()}
+  if(busy||dead)return;busy=true;update();try{accept(await api('arcade/world/play',{game,action,revision:state.revision,...extra}))}catch(e){notify(e.message);try{accept(await api('arcade/world'))}catch{}}finally{busy=false;if(!dead)draw()}
  }
  const gameButton=(title,game,action,extra={})=>{const b=node('button',title,'primary');b.type='button';b.dataset.gameAction=action;b.onclick=()=>play(game,action,extra);return b};
  function setStatus(el,text){if(el.textContent!==text)el.textContent=text}
