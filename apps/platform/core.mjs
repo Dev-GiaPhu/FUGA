@@ -18,6 +18,7 @@ import {moderation} from './moderation.mjs';
 import {productImages} from './product-images.mjs';
 import {forum} from './forum.mjs';
 import {missions} from './missions.mjs';
+import {teamWorkspace} from './team-workspace.mjs';
 import {arcadeWorld} from './arcade-world.mjs';
 import pkg from './package.json' with {type:'json'};
 const version=pkg.version;
@@ -93,6 +94,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const extra=expansion({db,get,all,run,tx,fail,str,integer,date,audit,requireProduct,provider,storageDirectory,storageFactory,scanner,feeBps,payoutEnabled:payoutEnabled||!!(settlementProvider&&provider),membership:membershipService});
  const uploads=multipart({db,get,all,run,tx,fail,str,integer,date,audit,storage:multipartStorage,verified:identityService.verified});
  const community=social({db,get,all,run,tx,fail,str,integer,date,day,requireProduct});
+ const teamsWorkspace=teamWorkspace({db,get,all,run,tx,fail,str,integer,date,audit});
  const rewardService=rewardPolicy({db,get,all,run,tx,fail,integer,day,date,audit,balance,grant});
  const financeService=finance({db,get,all,run,tx,fail,str,integer,date,audit,revenue:extra.revenue,provider:settlementProvider,paymentProvider:provider,verified:identityService.verified,encryptionKey:financeKey,clock:financeClock});
  const videoService=media({db,get,all,run,tx,fail,integer,date,audit,provider:mediaProvider,origin,verified:identityService.verified,maxPerUser:mediaMaxPerUser,maxTotal:mediaMaxTotal});
@@ -167,6 +169,9 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(await videoService.route({p,m,req,json,a,id,body}))return;
    if(await uploads.route({p,m,req,res,json,a,id,body}))return;
    if(await extra.route({p,m,req,res,json,a,id,body}))return;
+   if(m==='GET'&&p==='/api/teams/directory')return json(teamsWorkspace.directory(u,id));
+   if(m==='GET'&&/^\/api\/teams\/\d+$/.test(p))return json(teamsWorkspace.detail(integer(Number(p.split('/').pop()),1,1e12),id));
+   if(m==='POST'&&p==='/api/teams/workspace')return json(teamsWorkspace.mutate(id,await body(req)));
    if(await community.route({p,m,req,json,id,body}))return;
    if(m==='GET'&&p==='/api/arcade/world')return json(world.view(id));
    if(m==='POST'&&p==='/api/arcade/world/play')return json(world.play(id,await body(req)));

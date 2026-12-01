@@ -2,7 +2,7 @@
   "name": "fuga-platform",
   "private": true,
   "type": "module",
-  "version": "1.0.0-preview.3",
+  "version": "1.0.0-preview.4",
   "engines": {
     "node": ">=22.13"
   },
