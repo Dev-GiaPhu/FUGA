@@ -106,7 +106,7 @@ function render(){
  if(current==='teams'){teamDirectory();return}
  if(/^team-\d+$/.test(current)){teamDetail(Number(current.slice(5)),current);return}
  if(current==='rewards'){rewardPage();return}
- if(current==='arcade'){main.append(hero('FG Arcade','Thử thách kỹ năng · dùng FG điểm để mở lượt, nhận điểm theo kết quả giải đố. Không có tiền thật hoặc phần thưởng ngẫu nhiên.'));arcadeCleanup=mountSkillArcade(main,{api,node,add,card,row,grid,p,h,chip,button,notify,refreshBalance:points=>{if(state.me)state.me.points=points;if(detail?.me)detail.me.points=points;const summary=document.querySelector('.account-summary');if(summary)summary.textContent=state.me.name+' · '+points+' điểm'}});return}
+ if(current==='arcade'){main.append(hero('FG Arcade','FG Dev Arcade · tám thử thách tương tác theo chủ đề game & lập trình. Phí mở lượt cố định, thưởng theo kỹ năng, không đặt cược.'));arcadeCleanup=mountSkillArcade(main,{api,node,add,card,row,grid,p,h,chip,button,notify,refreshBalance:points=>{if(state.me)state.me.points=points;if(detail?.me)detail.me.points=points;const summary=document.querySelector('.account-summary');if(summary)summary.textContent=state.me.name+' · '+points+' điểm'}});return}
  if(current==='library'){collectionPage('library');return}
  if(current==='creator'){creatorWorkspace();return}
  if(current==='portfolio'){portfolioEditor();return}

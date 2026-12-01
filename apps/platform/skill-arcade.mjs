@@ -1,7 +1,8 @@
 import {createHash} from 'node:crypto';
+import {devGames,makeDevChallenge,challengeMove} from './public/dev-challenges.mjs';
 import {replaySnake,TICK} from './public/snake.mjs';
 export const FEE=5,DAILY=3,MAX_MOVES=80,SESSION_MS=30*60*1000;
-const definitions={slide:{name:'Tile Shift',size:3,par:22,good:40},lights:{name:'Light Grid',size:5,par:10,good:18},snake:{name:'Snake Run',size:12}};
+const definitions={slide:{name:'Tile Shift',size:3,par:22,good:40},lights:{name:'Light Grid',size:5,par:10,good:18},snake:{name:'Snake Run',size:12},...devGames};
 const goal=[1,2,3,4,5,6,7,8,0];
 const snakeSeed=id=>createHash('sha256').update('fg-snake:'+id).digest('hex').slice(0,8);
 const near=(i,n)=>{const r=Math.floor(i/n),c=i%n;return [r>0?i-n:-1,r<n-1?i+n:-1,c>0?i-1:-1,c<n-1?i+1:-1].filter(x=>x>=0)};
@@ -16,6 +17,7 @@ export function solved(game,board){return game==='slide'?board.every((v,i)=>v===
 export function puzzle(game,day){
  if(game==='snake')return [];
  const hash=createHash('sha256').update(game+':'+day).digest();
+ if(Object.hasOwn(devGames,game))return makeDevChallenge(game,hash);
  if(game==='slide'){let b=[...goal],prev=-1;for(let k=0;k<22;k++){const z=b.indexOf(0),options=near(z,3).filter(i=>i!==prev);b=moveBoard(game,b,options[hash[k]%options.length]);prev=z;}if(solved(game,b))b=moveBoard(game,b,7);return b;}
  let b=Array(25).fill(0);const positions=[...new Set([...hash].map(x=>x%25))].slice(0,10);for(const i of positions)b=moveBoard(game,b,i);if(solved(game,b))b=moveBoard(game,b,12);return b;
 }
@@ -42,6 +44,7 @@ export function skillArcade({db,get,all,run,tx,fail,day,balance,grant,clock=Date
   if(r.state!=='active')return result(id,r);
   if(r.game==='snake')fail(400,'Snake dùng replay.');
   if(b.moves!==r.moves)fail(409,'Lượt đã thay đổi, tải lại.');
+  if(Object.hasOwn(devGames,r.game)){const moves=r.moves+1,step=challengeMove(r.game,JSON.parse(r.board),b.index,moves);if(!step)fail(400,'Nước đi không hợp lệ.');run('UPDATE skill_rounds SET board=?,moves=? WHERE id=?',JSON.stringify(step.board),moves,r.id);r=owned(id,r.id);if(step.done)r=close(id,r,step.reward?'won':'lost',step.reward);return result(id,r);}
   const next=moveBoard(r.game,JSON.parse(r.board),b.index);if(!next)fail(400,'Nước đi không hợp lệ.');
   const moves=r.moves+1;run('UPDATE skill_rounds SET board=?,moves=? WHERE id=?',JSON.stringify(next),moves,r.id);r=owned(id,r.id);
   if(solved(r.game,next)){const d=definitions[r.game],reward=moves<=d.par?12:moves<=d.good?8:5;r=close(id,r,'won',reward);}

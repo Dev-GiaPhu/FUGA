@@ -146,3 +146,5 @@ Worker tự công bố Asset nguồn chính thức từ Sheet (Unity/Fab/itch.io
 Snake Run bổ sung ván thời gian thực dùng replay mô phỏng lại ở server; thưởng cố định theo lượng thức ăn. Không chống bot hoàn toàn; giới hạn 3 lượt/ngày dùng chung. Quản trị Sản phẩm hiển thị tổng Asset công khai và lỗi đồng bộ đã lọc, không ghi khóa.
 
 Danh mục khởi tạo lấy từ các cột B/C và J của Assets Game, chỉ gồm tiêu đề, loại, URL cửa hàng chính thức và ảnh CDN công khai. Không chứa link tải hay người đóng góp. Snapshot 39 mục ngày 2026-12-02 dùng một lần khi chưa có lần sync thành công; không báo là sync trực tuyến, không xóa mục khác. Live sync vẫn dùng Service Account.
+
+Dev Arcade: năm thử thách mới Overclock 21, Compile Reels, Dev Symbols, Logic Wheel, Packet Builder, bên cạnh Tile Shift, Light Grid, Snake Run. Kết quả từ trạng thái giải đố công khai và nước đi được kiểm tra server, không có jackpot/cược theo kết quả ngẫu nhiên. Phí cố định 5 điểm, thưởng 0/5/8/12 theo thành tích, tối đa 3 lượt/ngày.
