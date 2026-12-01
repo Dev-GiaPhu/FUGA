@@ -575,7 +575,9 @@ test("appearance preference is shared using an opt-in same-site theme cookie",()
  assert.match(idea,/src="\/js\/theme-sync\.js"/);
  assert.match(hub,/src="\/js\/theme-sync\.js"/);
  assert.ok(idea.indexOf('src="/js/theme-sync.js"')<idea.indexOf('src="/js/theme.js"'));
- assert.ok(hub.indexOf('src="/js/theme-sync.js"')<hub.indexOf('src="/ecosystem/hub.js"'));
+ const syncIndex=hub.search(/src="\/js\/theme-sync\.js(?:\?[^"]*)?"/);
+ const hubIndex=hub.search(/src="\/ecosystem\/hub\.js(?:\?[^"]*)?"/);
+ assert.ok(syncIndex>=0&&hubIndex>=0&&syncIndex<hubIndex);
  assert.match(theme,/FGEcosystemTheme\?\.save\(next\)/);
  assert.match(hubjs,/FGEcosystemTheme\?\.save\(theme\)/);
  assert.equal(resolveAssetPath("/js/theme-sync.js"),"/js/theme-sync.js");
