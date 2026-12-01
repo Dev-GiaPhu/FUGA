@@ -189,7 +189,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(m==='GET'&&p==='/api/library'){
     const q=str(u.searchParams.get('q')||'',150,0),kind=u.searchParams.get('kind')||'',offset=integer(Number(u.searchParams.get('offset')||0),0,1000000);if(!['','game','asset'].includes(kind))fail(400,'Bộ lọc không hợp lệ.');
     const where=" FROM library l JOIN products p ON p.id=l.product_id WHERE l.user_id=? AND instr(lower(p.title||' '||p.description),lower(?))>0"+(kind?' AND p.kind=?':''),args=kind?[id,q,kind]:[id,q];
-    return json({items:images.attach(all("SELECT p.id,p.title,p.kind,p.version,p.status,CASE WHEN p.status='published' THEN p.url ELSE NULL END AS url,l.created AS ownedAt"+where+" ORDER BY l.created DESC,p.id DESC LIMIT 24 OFFSET ?",...args,offset)),total:get('SELECT count(*) n'+where,...args).n,offset,limit:24});
+    return json({items:images.attach(all("SELECT p.id,p.title,p.kind,p.version,p.status,CASE WHEN p.status='published' THEN p.url ELSE NULL END AS url,l.created AS ownedAt,EXISTS(SELECT 1 FROM builds b WHERE b.product_id=p.id AND b.state='approved' AND NOT EXISTS(SELECT 1 FROM release_build_gates g WHERE g.product_id=b.product_id AND g.version=b.version AND g.visible=0)) AS hasBuild"+where+" ORDER BY l.created DESC,p.id DESC LIMIT 24 OFFSET ?",...args,offset)),total:get('SELECT count(*) n'+where,...args).n,offset,limit:24});
    }
    if(m==='GET'&&p==='/api/saved'){
     const type=u.searchParams.get('type')||'products',offset=integer(Number(u.searchParams.get('offset')||0),0,1000000);
@@ -202,7 +202,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(m==='POST'&&p==='/api/portfolio/project')return json(portfolioService.project(id,await body(req)));
    if(m==='GET'&&p==='/api/rewards/calendar')return json(missionService.calendar(id,u));
    if(m==='GET'&&p==='/api/rewards/missions')return json(missionService.status(id));
-   if(m==='GET'&&p==='/api/notifications')return json(forumService.notifications(id));
+   if(m==='GET'&&p==='/api/notifications')return json(forumService.notifications(id,u));
    if(m==='GET'&&p==='/api/admin/users')return json(moderationService.list(u));
    if(m==='POST'&&p==='/api/admin/users/moderate'){limit('moderation:'+id,20,60000);return json(moderationService.change(id,await body(req)))}
    if(m==='POST')limit('write:'+id,50,60000);

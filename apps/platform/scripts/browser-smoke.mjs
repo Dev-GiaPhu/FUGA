@@ -56,6 +56,9 @@ try{
  await page.getByRole('heading',{name:'Cộng đồng',exact:true}).waitFor();
  assert.equal(await page.locator('html').getAttribute('data-theme'),mode);
  await page.setViewportSize({width:390,height:844});
+ // All member navigation routes, mobile overflow and permission denial.
+ for(const [route,title] of [['assets','Kho tài nguyên'],['notifications','Thông báo'],['teams','Đội nhóm'],['saved','Danh sách đã lưu'],['library','Thư viện của tôi'],['creator','Creator Studio'],['portfolio','Portfolio'],['premium','Premium'],['payments','Thanh toán & đơn hàng'],['jams','Game Jam']]){await page.locator('nav a[href="#'+route+'"]').click();await page.getByRole('heading',{name:title,exact:true}).first().waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Overflow '+route);}
+ await page.evaluate(()=>location.hash='admin-ledger');await page.getByRole('heading',{name:'Không có quyền quản trị'}).waitFor();
  await page.locator('nav a[href="#games"]').click();
  await page.getByRole('heading',{name:'Kho game',exact:true}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots)await page.screenshot({path:join(shots,'02-store-mobile.png'),fullPage:true});

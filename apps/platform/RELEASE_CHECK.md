@@ -44,3 +44,6 @@ Giữ ba website cũ nguyên trạng cho đến khi Platform production health t
 ## Giới hạn còn mở
 
 Widget tài khoản trung tâm không cấp quyền truy cập dữ liệu riêng của app cũ; nếu các app cần API riêng phải thiết kế cấp quyền theo audience. Chưa có chia doanh thu theo team, WebGL chạy game upload trên web, KYC tự động, mọi dạng tranh chấp/hoàn tiền một phần hoặc tự động gia hạn Premium. Arcade có tiến trình, kỹ năng và tài nguyên riêng, không đặt cược hoặc đổi tiền. Game Jam xếp hạng danh dự, không tự cấp giải thưởng tài chính; cần chủ dự án duyệt chính sách giải nếu muốn mở rộng. Đây không phải hệ thống tài chính đã được chứng nhận. Chưa đánh giá tải quy mô thật hoặc bảo mật độc lập. Backup logic giới hạn 16 MiB DB và 100 build mới/lượt; cần theo dõi lỗi và mở rộng trước khi chạm ngưỡng. Xem WORKER_SETUP.md cho thao tác chi tiết.
+
+### Preview.5
+Cập nhật workspace: kiểm thử route thành viên trên mobile, ledger chỉ Admin, quyền thông báo, nhiệm vụ Arcade mới, bootstrap compact, phân biệt Asset nhập và sản phẩm Creator. Không bật tiền thật, scanner chưa khả dụng, các tích hợp production vẫn phải nghiệm thu riêng. Phiên bản /api/health và footer đọc package.json.
