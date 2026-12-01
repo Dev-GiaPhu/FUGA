@@ -13,7 +13,7 @@ npm test
 npm run cf:check
 ```
 
-`npm run cf:check` chỉ bundle dry-run. Không tạo domain, bucket hoặc Worker. Toolchain hiện pin Wrangler 4.68.0 theo phiên bản tham chiếu của FUGA; nếu runtime không hỗ trợ flag cần cập nhật Wrangler có kiểm chứng. Không chạy `npm audit fix --force` tùy tiện. Chưa có lockfile xác minh cho Wrangler vì môi trường không phân giải được registry npm.
+`npm run cf:check` chỉ bundle dry-run. Không tạo domain, bucket hoặc Worker. Toolchain Platform pin Wrangler 4.170.0 riêng; bản 4.68.0 không hỗ trợ --secrets-file, nên CI kiểm tra flag và runtime trước phát hành. Không thay phiên bản Wrangler của ba website cũ. Không chạy `npm audit fix --force` tùy tiện. Chưa có lockfile xác minh cho Wrangler vì môi trường không phân giải được registry npm.
 
 ## 2. Một chỗ điền cấu hình
 

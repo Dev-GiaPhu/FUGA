@@ -21,6 +21,6 @@
     "cf:resources": "node scripts/resources-cloudflare.mjs"
   },
   "devDependencies": {
-    "wrangler": "4.68.0"
+    "wrangler": "4.170.0"
   }
 }
