@@ -117,3 +117,5 @@ Creator có 5 slot ảnh thật, upload JPEG sau khi canvas resize từ PNG/WebP
 Creator Studio chuyển sang dashboard sản phẩm thật, tạo bản nháp qua dialog, bộ lọc trạng thái và doanh thu. Bản nháp riêng tư, gửi duyệt chỉ khi có ảnh bìa và có build nếu cần, rút hồ sơ chờ duyệt về bản nháp. Không đổi ID/giá/build khi sửa; giá VNĐ tăng revision để không duyệt bằng hồ sơ cũ. API tạo cũ vẫn hỗ trợ pending để giữ tương thích, UI mới dùng draft.
 
 Cộng đồng có truy vấn phân trang phía server, permalink bài viết, phản hồi theo trang, thích/theo dõi, chỉnh sửa hoặc ẩn bài của mình, thông báo riêng khi có phản hồi mới. Không thưởng điểm cho spam tương tác. Thông báo ẩn khi bài/phản hồi bị kiểm duyệt. Các tính năng hiện dùng dữ liệu thật; không có bài mẫu ngoài fixture test.
+
+Điểm thưởng có lịch tháng dựa trên ledger giờ Việt Nam, bảng lịch sử, nhiệm vụ kiến thức/Memory/hồ sơ có điều kiện server, nhận một lần theo ngày hoặc trọn đời. Giá trị khởi đầu đề xuất 3/2/10 điểm, Admin thay đổi hoặc tắt; giữ nguyên điểm danh và nhiệm vụ cũ. Không liên kết với nạp tín dụng, tiền mặt, đặt cược hay chuyển đổi tiền.

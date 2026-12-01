@@ -17,6 +17,7 @@ import {googleAuth,googleProvider} from './google-auth.mjs';
 import {moderation} from './moderation.mjs';
 import {productImages} from './product-images.mjs';
 import {forum} from './forum.mjs';
+import {missions} from './missions.mjs';
 import pkg from './package.json' with {type:'json'};
 const version=pkg.version;
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -95,6 +96,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const arcadeActivities=activities({db,get,run,all,tx,fail,clock:activityClock});
  const images=productImages({db,get,all,run,tx,fail,integer,date,audit,storage:imageStorage});
  const forumService=forum({db,get,all,run,tx,fail,integer,str,date,audit,video,attachMedia:rows=>videoService.attach('post',rows)});
+ const missionService=missions({db,get,all,run,tx,fail,integer,day,date,audit,balance,grant,verified:id=>identityService.verified(id)});
  const activeTheme=()=>{const r=get('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 1');return r?{id:r.id,value:JSON.parse(r.value)}:{id:0,value:defaultTheme}};
  const questions=[{q:'Trong C#, kiểu dữ liệu nào lưu true/false?',options:['int','bool','string'],answer:1},{q:'Unity dùng hàm nào cập nhật theo khung hình?',options:['Update','Awake','Start'],answer:0},{q:'Git commit dùng để làm gì?',options:['Xóa repo','Lưu một mốc thay đổi','Chạy game'],answer:1}];
  const files=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.mjs',['app.mjs','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/theme.mjs',['theme.mjs','text/javascript; charset=utf-8']],['/logo.png',['logo.png','image/png']],['/fg-design-system.css',['fg-design-system.css','text/css; charset=utf-8']],['/theme-sync.js',['theme-sync.js','text/javascript; charset=utf-8']]]);
@@ -131,6 +133,8 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(m==='GET'&&/^\/api\/profiles\/\d+$/.test(p)){const id=Number(p.split('/').pop()),a=get('SELECT u.id,u.name,u.bio,u.skills,COALESCE(p.expires,0) AS premiumUntil FROM users u LEFT JOIN premium p ON p.user_id=u.id WHERE u.id=? AND u.public_profile=1',id);if(!a)fail(404,'Hồ sơ không công khai.');return json({profile:{...a,premiumAccent:membershipService.publicStyle(id)},games:all("SELECT id,title,description FROM products WHERE owner_id=? AND kind='game' AND status='published'",id)})}
    if(m==='GET'&&/^\/api\/reviews\/\d+$/.test(p)){const id=Number(p.split('/').pop());requireProduct(id);return json(all('SELECT r.rating,r.body,u.name AS author FROM reviews r JOIN users u ON u.id=r.user_id WHERE product_id=? LIMIT 100',id))}
    const a=auth(req,p.startsWith('/api/admin/'));const id=a.id;
+   if(m==='GET'&&p==='/api/rewards/calendar')return json(missionService.calendar(id,u));
+   if(m==='GET'&&p==='/api/rewards/missions')return json(missionService.status(id));
    if(m==='GET'&&p==='/api/notifications')return json(forumService.notifications(id));
    if(m==='GET'&&p==='/api/admin/users')return json(moderationService.list(u));
    if(m==='POST'&&p==='/api/admin/users/moderate'){limit('moderation:'+id,20,60000);return json(moderationService.change(id,await body(req)))}
@@ -148,11 +152,13 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(await community.route({p,m,req,json,id,body}))return;
    if(await arcadeActivities.route({p,m,req,json,id,body}))return;
    if(m==='GET'&&p==='/api/me'){return json({me:publicUser(a),day:day(),rewardPolicy:rewardService.current(),checked:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='checkin' AND ref=?",id,day()),quest:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='quest' AND ref=?",id,day()),ledger:all('SELECT amount,reason,created FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100',id),library:all("SELECT p.id,p.title,p.kind,p.version,p.url FROM library l JOIN products p ON p.id=l.product_id WHERE l.user_id=? AND p.status='published'",id),projects:images.attach(all("SELECT p.*,COALESCE(r.revision,0) AS revision,COALESCE(r.reason,'') AS review_reason,COALESCE(c.amount,0) AS cashPrice FROM products p LEFT JOIN product_review_state r ON r.product_id=p.id LEFT JOIN cash_prices c ON c.product_id=p.id WHERE p.owner_id=? ORDER BY p.id DESC",id)),score:get('SELECT score FROM arcade WHERE user_id=? AND day=?',id,day())?.score??null})}
-   if(m==='GET'&&p==='/api/admin/dashboard')return json({pending:images.attach(all("SELECT p.*,u.name AS creator,COALESCE(r.revision,0) AS revision FROM products p JOIN users u ON u.id=p.owner_id LEFT JOIN product_review_state r ON r.product_id=p.id WHERE p.status='pending' ORDER BY p.id")),reports:all("SELECT r.*,p.title FROM reports r JOIN posts p ON p.id=r.post_id WHERE r.state='open'"),rewardConfig:rewardService.current(),backup:all('SELECT created,state FROM backup_runs ORDER BY id DESC LIMIT 10'),themes:all('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 30'),audit:all('SELECT action,ref,created FROM audit ORDER BY id DESC LIMIT 50'),counts:{users:get('SELECT count(*) n FROM users').n,products:get('SELECT count(*) n FROM products').n,posts:get('SELECT count(*) n FROM posts').n}});
+   if(m==='GET'&&p==='/api/admin/dashboard')return json({pending:images.attach(all("SELECT p.*,u.name AS creator,COALESCE(r.revision,0) AS revision FROM products p JOIN users u ON u.id=p.owner_id LEFT JOIN product_review_state r ON r.product_id=p.id WHERE p.status='pending' ORDER BY p.id")),reports:all("SELECT r.*,p.title FROM reports r JOIN posts p ON p.id=r.post_id WHERE r.state='open'"),rewardConfig:rewardService.current(),missionConfig:missionService.policy(),backup:all('SELECT created,state FROM backup_runs ORDER BY id DESC LIMIT 10'),themes:all('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 30'),audit:all('SELECT action,ref,created FROM audit ORDER BY id DESC LIMIT 50'),counts:{users:get('SELECT count(*) n FROM users').n,products:get('SELECT count(*) n FROM products').n,posts:get('SELECT count(*) n FROM posts').n}});
    if(m!=='POST')fail(404,'Không tìm thấy.');const b=await body(req);
    if(p==='/api/checkin')return json(rewardService.claim('checkin',id,b));
    if(p==='/api/quest')return json(rewardService.claim('quest',id,b));
    if(p==='/api/admin/rewards')return json(rewardService.save(id,b));
+   if(p==='/api/rewards/mission-claim')return json(missionService.claim(id,b));
+   if(p==='/api/admin/missions')return json(missionService.save(id,b));
    if(p==='/api/profile'){run('UPDATE users SET name=?,bio=?,skills=?,public_profile=? WHERE id=?',str(b.name,60),str(b.bio,1000,0),str(b.skills,300,0),b.public_profile===true?1:0,id);return json({ok:true})}
    if(p==='/api/posts'){const category=str(b.category,40);if(!['Showcase','Devlog','Hỏi đáp','Tuyển đội','Review','Tutorial'].includes(category))fail(400,'Chuyên mục không hợp lệ.');const n=run('INSERT INTO posts(user_id,title,body,category,video,caption,created) VALUES(?,?,?,?,?,?,?)',id,str(b.title,120),str(b.body,5000),category,video(b.video),str(b.caption||'',1000,0),date());return json({id:Number(n.lastInsertRowid)},201)}
    if(p==='/api/comments')return json(forumService.comment(id,b),201);
