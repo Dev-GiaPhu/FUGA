@@ -9,11 +9,12 @@ function expectedNames(domain){if(!/^platform(?:-[a-z0-9]+)?\.fgassets\.id\.vn$/
 export async function resources(config,{accountId,token,apply=false,request=fetch}){
  if(!validAccount(accountId)||typeof token!=='string'||!token.trim())throw Error('Cần CLOUDFLARE_ACCOUNT_ID và CLOUDFLARE_API_TOKEN trong terminal cá nhân.');
  const domain=new URL(config.vars.FG_ORIGIN).hostname,names=expectedNames(domain),buckets=config.r2_buckets;
- if(config.name!==names.worker||config.routes?.length!==1||config.routes[0].pattern!==domain||config.routes[0].custom_domain!==true||!Array.isArray(buckets)||buckets.length<1||buckets.length>2||buckets[0].binding!=='BUILDS'||buckets[0].bucket_name!==names.builds||(buckets.length===2&&(buckets[1].binding!=='BACKUPS'||buckets[1].bucket_name!==names.backups)))throw Error('Cấu hình tài nguyên khác phạm vi Platform.');
+ if(config.name!==names.worker||config.routes?.length!==1||config.routes[0].pattern!==domain||config.routes[0].custom_domain!==true||!Array.isArray(buckets)||buckets.length>2||(buckets.length>0&&(buckets[0].binding!=='BUILDS'||buckets[0].bucket_name!==names.builds))||(buckets.length===2&&(buckets[1].binding!=='BACKUPS'||buckets[1].bucket_name!==names.backups)))throw Error('Cấu hình tài nguyên khác phạm vi Platform.');
  const base='https://api.cloudflare.com/client/v4/accounts/'+accountId;
  async function call(path,body,missing=false){const r=await request(base+path,{method:body?'POST':'GET',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(20000)});if(missing&&r.status===404)return null;let d;try{d=await r.json()}catch{throw Error('Cloudflare trả phản hồi không hợp lệ.')}if(!r.ok||d.success!==true)throw Error('Cloudflare HTTP '+r.status+'; kiểm tra quyền token và account.');return d.result}
  const domains=await call('/workers/domains?hostname='+encodeURIComponent(domain));
  if(!Array.isArray(domains)||domains.some(d=>d.hostname===domain&&d.service!==names.worker))throw Error('Domain có thể thuộc Worker khác; không tiếp tục.');
+ if(buckets.length===0&&apply)throw Error('Gói Free không tạo tài nguyên R2.');
  const result=[];
  for(const b of buckets){const name=b.bucket_name,path='/r2/buckets/'+name;let current=await call(path,null,true),created=false;
   if(!current&&apply){await call('/r2/buckets',{name});current=await call(path);created=true;}
@@ -30,5 +31,5 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  if(apply&&process.env.FG_RESOURCE_APPROVED!=='yes')throw Error('Tạo tài nguyên cần FG_RESOURCE_APPROVED=yes và có thể phát sinh chi phí.');
  const {release}=loadRelease(),r=await resources(release,{accountId:process.env.CLOUDFLARE_ACCOUNT_ID,token:process.env.CLOUDFLARE_API_TOKEN,apply});
  for(const x of r)console.log(x.name+': '+x.state);
- if(r.some(x=>x.state==='missing')){console.log('Bucket còn thiếu; dùng --apply sau khi xác nhận chi phí.');process.exitCode=1}else console.log('Đã xác minh quyền private của R2. Không deploy.');
+ if(r.some(x=>x.state==='missing')){console.log('Bucket còn thiếu; dùng --apply sau khi xác nhận chi phí.');process.exitCode=1}else console.log('Đã kiểm tra phạm vi domain và tài nguyên. Không deploy.');
 }

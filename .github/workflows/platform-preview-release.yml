@@ -69,14 +69,13 @@ jobs:
           writeFileSync('.cloudflare-config.json',JSON.stringify(d),{mode:0o600,flag:'wx'});
           NODE
           npm run cf:prepare
-      - name: Tạo bucket private còn thiếu và phát hành preview
+      - name: Kiểm tra kho Supabase private và phát hành preview
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.FG_PREVIEW_CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.FG_PREVIEW_CLOUDFLARE_API_TOKEN }}
-          FG_RESOURCE_APPROVED: 'yes'
           FG_RELEASE_APPROVED: 'yes'
         run: |
-          npm run cf:resources -- --apply
+          npm run cf:resources
           npm run cf:release
       - name: Xóa file chứa bí mật khỏi runner
         if: always()

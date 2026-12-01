@@ -1,5 +1,9 @@
 # FG Platform — các thao tác thuộc chủ tài khoản
 
+## Cấu hình Free — thay thế R2 (ưu tiên hơn hướng dẫn cũ bên dưới)
+
+Chỉ dùng Workers Free, Supabase Free, Resend Free và Google APIs miễn phí. Không bật R2, Stream, payOS hoặc nâng gói tự động. Supabase Free có 1 GB storage và giới hạn file tối đa 50 MB; bản này giới hạn build 16 MiB, mỗi bucket 300 MiB, không có multipart production. Tạo project riêng trên Supabase Dashboard, chọn Free và không thêm thẻ. Trong Storage tạo hai bucket private `fg-platform-builds-private-preview` và `fg-platform-backups-private-preview`, mỗi bucket giới hạn chính xác 20 MiB (20971520 bytes), không bật public và không tạo policy public. Project Settings → API Keys → Secret key (sb_secret_...) và Project URL (https://...supabase.co). Trong secrets của `.cloudflare-config.json` thêm `FG_SUPABASE_URL` và `FG_SUPABASE_SECRET_KEY`. Giữ khóa riêng; không ghi vào chat, Git hoặc frontend. Giữ nguyên ba khóa nội bộ cũ. Cấu hình Resend, Sheets và Google Login theo bên dưới. `npm run cf:prepare` xác minh cấu hình; cập nhật `FG_PREVIEW_CONFIG_JSON` trong GitHub Environment. Workflow preview kiểm tra domain và bucket private, không tạo tài nguyên R2. Không chạy `cf:resources -- --apply`. Giữ Workers Free và kiểm tra đăng nhập/MFA/backup thật: giới hạn CPU, dung lượng, request có thể làm dịch vụ tạm dừng; không nâng gói để vượt. Các mô tả R2 cũ ở README/WORKER_SETUP/RELEASE_CHECK và các bước bên dưới chỉ để truy vết, không áp dụng cho bản Free. Scanner vẫn cần máy chủ riêng nếu phát hành ZIP; chưa có scanner thì không duyệt ZIP. Không triển khai trước khi CI HEAD đạt.
+
 Chỉ thực hiện sau khi kiểm tra Actions của HEAD đang dùng. Không yêu cầu gửi token, API key, private key, mật khẩu hay mã khôi phục vào chat/GitHub. Không thay đổi Hub tại fgassets.id.vn hoặc ba website hiện có. Đọc WORKER_SETUP.md và RELEASE_CHECK.md để biết lệnh và điều kiện nghiệm thu đầy đủ.
 
 ## 1. Chuẩn bị trên máy riêng
@@ -49,13 +53,13 @@ Máy macOS Big Sur 11 không chạy được Wrangler/esbuild hiện hành. Khô
 1. Sau khi điền JSON, chạy `npm run cf:prepare` để kiểm tra. Giữ bản cấu hình gốc ở máy riêng. Dùng `pbcopy < .cloudflare-config.json` trên Mac để sao chép cấu hình vào GitHub Secrets, không dán vào chat, file repo, issue, log hoặc commit.
 2. GitHub repository Settings → Environments → New environment, tên chính xác `fg-platform-preview`. Chỉ cho phép tag `fg-platform-preview-*` tại Deployment branches and tags (Selected branches and tags → Tag). Bật required reviewer nếu có người có thể phê duyệt. Trong Environment secrets, thêm 3 secret: `FG_PREVIEW_CONFIG_JSON` (JSON vừa copy), `FG_PREVIEW_CLOUDFLARE_ACCOUNT_ID` (Account ID), `FG_PREVIEW_CLOUDFLARE_API_TOKEN` (token riêng với quyền giới hạn ở bước 2). Không thay đổi secrets của các site hiện có.
 3. Từ checkout đang chứa config, chạy `git pull --ff-only origin feature/fg-platform` và kiểm tra Actions của HEAD: bốn job browser, legacy, test, worker đều phải xanh.
-4. Khi đã chấp thuận chi phí Workers/R2 và muốn triển khai preview, tạo và push tag duy nhất từ HEAD (không merge main):
+4. Khi đã xác nhận Workers Free và Supabase Free và muốn triển khai preview, tạo và push tag duy nhất từ HEAD (không merge main):
    ```sh
    tag="fg-platform-preview-$(date -u +%Y%m%d-%H%M%S)"
    git tag "$tag"
    git push origin "$tag"
    ```
-   Tag là thao tác phê duyệt phát hành; workflow không tự chạy khi push commit thông thường. Dùng GitHub Actions theo dõi job verify và preview. Workflow xác minh tag trỏ đúng HEAD đã qua bốn job CI, chạy trên Ubuntu, kiểm tra cấu hình, tạo bucket private còn thiếu, chạy cf:release. Chỉ domain platform-preview.fgassets.id.vn; tiền thật bị chặn. Nếu job lỗi, khắc phục nguyên nhân và chỉ tạo tag mới sau kiểm tra, không ép sửa tag cũ. Không mở production.
+   Tag là thao tác phê duyệt phát hành; workflow không tự chạy khi push commit thông thường. Dùng GitHub Actions theo dõi job verify và preview. Workflow xác minh tag trỏ đúng HEAD đã qua bốn job CI, chạy trên Ubuntu, kiểm tra cấu hình, kiểm tra kho Supabase private, chạy cf:release. Chỉ domain platform-preview.fgassets.id.vn; tiền thật bị chặn. Nếu job lỗi, khắc phục nguyên nhân và chỉ tạo tag mới sau kiểm tra, không ép sửa tag cũ. Không mở production.
 5. Khi domain preview hoạt động, tạo Admin ở terminal riêng bằng cf:admin như WORKER_SETUP.md. Không chạy Admin trong Actions vì log có thể công khai. Sau khi đăng nhập thành công, xóa FG_BOOTSTRAP_KEY khỏi Worker preview trên Cloudflare, đặt bootstrapPending=false và xóa giá trị khóa trong file cấu hình local, chạy cf:prepare và cập nhật secret FG_PREVIEW_CONFIG_JSON. Giữ nguyên FG_FINANCE_KEY/FG_BACKUP_KEY.
 6. Nghiệm thu theo RELEASE_CHECK.md; quy trình này không thay thế kiểm thử dịch vụ thật. Không gửi bí mật qua chat.
 

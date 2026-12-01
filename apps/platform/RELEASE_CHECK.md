@@ -1,5 +1,7 @@
 # FG Platform 1.0.0-preview.4 — nghiệm thu trước phát hành
 
+**Cấu hình Free mới:** xem mục đầu `OWNER_SETUP.md`. Preview sử dụng Supabase Storage private, không R2, không Stream/tiền thật. Thay mọi mục nghiệm thu R2 bên dưới bằng kiểm thử upload đơn tối đa 16 MiB, kiểm checksum, giới hạn từng bucket 300 MiB, quyền download, backup/restore Supabase thật. Multipart chỉ còn được kiểm thử bằng adapter cũ/local. Không coi kiểm thử mô phỏng là nghiệm thu Supabase hoặc Workers Free thật.
+
 Bản tích hợp chức năng để nghiệm thu bằng tài khoản dịch vụ thực tế, chưa phải website production đã nghiệm thu. Xem [OWNER_SETUP.md](OWNER_SETUP.md) cho các thao tác thuộc chủ tài khoản. Không merge main, không mở tiền thật khi chưa qua các cổng dưới đây.
 
 ## A. Mã nguồn và kiểm thử

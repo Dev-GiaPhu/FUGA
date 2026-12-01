@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
+import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 // Chạy mô phỏng runtime Cloudflare thật trên máy CI, không deploy, không dùng secrets.
 const directory=mkdtempSync(join(tmpdir(),'fg-workerd-'));
 const origin='http://127.0.0.1:8789';
-const child=spawn('node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8789','--persist-to',directory,'--var','FG_ORIGIN:'+origin,'--var','FG_BACKUP_ENABLED:yes','--var','FG_BACKUP_KEY:'+'a'.repeat(64),'--var','FG_BOOTSTRAP_KEY:'+'b'.repeat(64),'--test-scheduled'],{stdio:'inherit',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+const testConfig='.wrangler-local-test-'+process.pid+'.json';
+const conf=JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url),'utf8'));conf.r2_buckets=[{binding:'BUILDS',bucket_name:'test-builds'},{binding:'BACKUPS',bucket_name:'test-backups'}];writeFileSync(testConfig,JSON.stringify(conf),{flag:'wx'});
+const child=spawn('node_modules/.bin/wrangler',['dev','--config',testConfig,'--local','--ip','127.0.0.1','--port','8789','--persist-to',directory,'--var','FG_ORIGIN:'+origin,'--var','FG_BACKUP_ENABLED:yes','--var','FG_BACKUP_KEY:'+'a'.repeat(64),'--var','FG_BOOTSTRAP_KEY:'+'b'.repeat(64),'--test-scheduled'],{stdio:'inherit',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
 let exited=false;
 child.on('exit',()=>{exited=true});
 child.on('error',error=>{exited=true;console.error(error)});
@@ -47,5 +49,5 @@ try{
  console.log('PASS: workerd, Durable Object SQLite, session, giao dịch điểm, RBAC, cron backup mã hóa.');
 }finally{
  if(!exited){child.kill('SIGTERM');for(let i=0;i<10&&!exited;i++)await sleep(200);if(!exited)child.kill('SIGKILL')}
- rmSync(directory,{recursive:true,force:true});
+ rmSync(directory,{recursive:true,force:true});rmSync(testConfig,{force:true});
 }
