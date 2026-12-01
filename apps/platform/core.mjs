@@ -16,6 +16,7 @@ import {membership} from './membership.mjs';
 import {googleAuth,googleProvider} from './google-auth.mjs';
 import {moderation} from './moderation.mjs';
 import {productImages} from './product-images.mjs';
+import {forum} from './forum.mjs';
 import pkg from './package.json' with {type:'json'};
 const version=pkg.version;
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -93,6 +94,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const videoService=media({db,get,all,run,tx,fail,integer,date,audit,provider:mediaProvider,origin,verified:identityService.verified,maxPerUser:mediaMaxPerUser,maxTotal:mediaMaxTotal});
  const arcadeActivities=activities({db,get,run,all,tx,fail,clock:activityClock});
  const images=productImages({db,get,all,run,tx,fail,integer,date,audit,storage:imageStorage});
+ const forumService=forum({db,get,all,run,tx,fail,integer,str,date,audit,video,attachMedia:rows=>videoService.attach('post',rows)});
  const activeTheme=()=>{const r=get('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 1');return r?{id:r.id,value:JSON.parse(r.value)}:{id:0,value:defaultTheme}};
  const questions=[{q:'Trong C#, kiểu dữ liệu nào lưu true/false?',options:['int','bool','string'],answer:1},{q:'Unity dùng hàm nào cập nhật theo khung hình?',options:['Update','Awake','Start'],answer:0},{q:'Git commit dùng để làm gì?',options:['Xóa repo','Lưu một mốc thay đổi','Chạy game'],answer:1}];
  const files=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.mjs',['app.mjs','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/theme.mjs',['theme.mjs','text/javascript; charset=utf-8']],['/logo.png',['logo.png','image/png']],['/fg-design-system.css',['fg-design-system.css','text/css; charset=utf-8']],['/theme-sync.js',['theme-sync.js','text/javascript; charset=utf-8']]]);
@@ -111,13 +113,15 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(p==='/api/ecosystem-account')return accountStatus(req,res,{origin,session,json});
    if(m==='GET'&&p==='/api/public-theme'){return json(activeTheme())}
    if(m==='GET'&&p==='/api/health'){return json({ok:get('SELECT 1 AS ok').ok===1,version})}
+   if(m==='GET'&&p==='/api/forum')return json(forumService.feed(u,session(req)?.id));
+   if(m==='GET'&&/^\/api\/forum\/\d+$/.test(p))return json(forumService.thread(u,integer(Number(p.split('/').pop()),1,1e12),session(req)?.id));
    if(m==='GET'&&p==='/api/catalog')return json(catalogPage(u));
    if(m==='GET'&&/^\/api\/products\/\d+$/.test(p)){
     const id=integer(Number(p.split('/').pop()),1,1e12),row=get(publicSelect+' AND p.id=?',id);if(!row)fail(404,'Sản phẩm chưa được công bố hoặc không tồn tại.');
     const product=images.attach(videoService.attach('product',extra.extendProducts([row])))[0],me=session(req);
     return json({product,owned:!!(me&&get('SELECT 1 FROM library WHERE user_id=? AND product_id=?',me.id,id)),own:me?.id===get('SELECT owner_id FROM products WHERE id=?',id).owner_id,versions:all("SELECT version,size,created FROM builds WHERE product_id=? AND state='approved' ORDER BY id DESC LIMIT 50",id),related:images.attach(videoService.attach('product',extra.extendProducts(all(publicSelect+' AND p.kind=? AND p.category=? AND p.id<>? ORDER BY p.id DESC LIMIT 4',row.kind,row.category,id))))});
    }
-   if(m==='GET'&&p==='/api/bootstrap'){const me=session(req);return json({version,maxBuildBytes,multipartEnabled:uploads.enabled,multipartMax:uploads.enabled?104857600:null,me:me?publicUser(me):null,theme:activeTheme(),emailAvailable:identityService.available,googleEnabled:googleService.enabled,mediaEnabled:videoService.enabled,products:images.attach(videoService.attach('product',extra.extendProducts(publicProducts(me)))),posts:videoService.attach('post',all('SELECT p.*,u.name AS author FROM posts p JOIN users u ON u.id=p.user_id WHERE hidden=0 ORDER BY p.id DESC LIMIT 100')),quiz:questions.map(({q,options})=>({q,options}))})}
+   if(m==='GET'&&p==='/api/bootstrap'){const me=session(req);return json({version,maxBuildBytes,multipartEnabled:uploads.enabled,multipartMax:uploads.enabled?104857600:null,me:me?publicUser(me):null,unread:forumService.countUnread(me?.id),theme:activeTheme(),emailAvailable:identityService.available,googleEnabled:googleService.enabled,mediaEnabled:videoService.enabled,products:images.attach(videoService.attach('product',extra.extendProducts(publicProducts(me)))),posts:forumService.attach(all('SELECT p.*,u.name AS author FROM posts p JOIN users u ON u.id=p.user_id WHERE hidden=0 ORDER BY p.id DESC LIMIT 100'),me?.id),quiz:questions.map(({q,options})=>({q,options}))})}
    if(m==='POST'&&p==='/api/register'){limit('register:'+ip,5,3600000);const b=await body(req);const id=createUser(b.email,b.name,b.password);issue(res,id);return json({ok:true},201)}
    if(m==='POST'&&(p==='/api/login'||p==='/api/admin-recovery')){limit('login:'+ip,10,600000);const b=await body(req);const email=str(b.email,254).toLowerCase();limit('login-email:'+email,8,600000);const a=get('SELECT * FROM users WHERE email=?',email);const [salt,digest]=(a?.password||'00000000000000000000000000000000:'+ '00'.repeat(64)).split(':');if(typeof b.password!=='string'||b.password.length>128)fail(401,'Thông tin đăng nhập không hợp lệ.');const valid=timingSafeEqual(scryptSync(b.password,salt,64),Buffer.from(digest,'hex'));if(!a||!valid)fail(401,'Thông tin đăng nhập không hợp lệ.');if(p==='/api/admin-recovery'){if(a.role!=='admin')fail(401,'Thông tin đăng nhập không hợp lệ.');const result=adminMfa.recover(a.id,b.recoveryCode);audit(a.id,'mfa.recover',a.id);loginCookie(res,'');return json(result)}if(a.role==='admin')adminMfa.verify(a.id,b.otp,requireAdminMfa);issue(res,a.id);return json({ok:true})}
    if(m==='POST'&&p==='/api/identity/reset-request'){limit('reset:'+ip,3,600000);return json(await identityService.requestReset(await body(req)))}
@@ -127,6 +131,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(m==='GET'&&/^\/api\/profiles\/\d+$/.test(p)){const id=Number(p.split('/').pop()),a=get('SELECT u.id,u.name,u.bio,u.skills,COALESCE(p.expires,0) AS premiumUntil FROM users u LEFT JOIN premium p ON p.user_id=u.id WHERE u.id=? AND u.public_profile=1',id);if(!a)fail(404,'Hồ sơ không công khai.');return json({profile:{...a,premiumAccent:membershipService.publicStyle(id)},games:all("SELECT id,title,description FROM products WHERE owner_id=? AND kind='game' AND status='published'",id)})}
    if(m==='GET'&&/^\/api\/reviews\/\d+$/.test(p)){const id=Number(p.split('/').pop());requireProduct(id);return json(all('SELECT r.rating,r.body,u.name AS author FROM reviews r JOIN users u ON u.id=r.user_id WHERE product_id=? LIMIT 100',id))}
    const a=auth(req,p.startsWith('/api/admin/'));const id=a.id;
+   if(m==='GET'&&p==='/api/notifications')return json(forumService.notifications(id));
    if(m==='GET'&&p==='/api/admin/users')return json(moderationService.list(u));
    if(m==='POST'&&p==='/api/admin/users/moderate'){limit('moderation:'+id,20,60000);return json(moderationService.change(id,await body(req)))}
    if(m==='POST')limit('write:'+id,50,60000);
@@ -150,7 +155,9 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(p==='/api/admin/rewards')return json(rewardService.save(id,b));
    if(p==='/api/profile'){run('UPDATE users SET name=?,bio=?,skills=?,public_profile=? WHERE id=?',str(b.name,60),str(b.bio,1000,0),str(b.skills,300,0),b.public_profile===true?1:0,id);return json({ok:true})}
    if(p==='/api/posts'){const category=str(b.category,40);if(!['Showcase','Devlog','Hỏi đáp','Tuyển đội','Review','Tutorial'].includes(category))fail(400,'Chuyên mục không hợp lệ.');const n=run('INSERT INTO posts(user_id,title,body,category,video,caption,created) VALUES(?,?,?,?,?,?,?)',id,str(b.title,120),str(b.body,5000),category,video(b.video),str(b.caption||'',1000,0),date());return json({id:Number(n.lastInsertRowid)},201)}
-   if(p==='/api/comments'){const post=integer(b.post_id,1,1e12);if(!get('SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Không tìm thấy bài viết.');run('INSERT INTO comments(post_id,user_id,body,created) VALUES(?,?,?,?)',post,id,str(b.body,1000),date());return json({ok:true},201)}
+   if(p==='/api/comments')return json(forumService.comment(id,b),201);
+   if(p==='/api/forum/action')return json(forumService.mutate(id,b));
+   if(p==='/api/notifications/read')return json(forumService.mark(id,b));
    if(p==='/api/reports'){const post=integer(b.post_id,1,1e12);if(!get('SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Không tìm thấy bài viết.');if(get('SELECT id FROM reports WHERE user_id=? AND post_id=?',id,post))fail(409,'Đã báo cáo.');run('INSERT INTO reports(user_id,post_id,reason) VALUES(?,?,?)',id,post,str(b.reason,500));return json({ok:true},201)}
    if(p==='/api/products'){const kind=b.kind;if(!['game','asset'].includes(kind))fail(400,'Loại sản phẩm không hợp lệ.');const price=integer(b.price,0,100000);if(b.rights!==true)fail(400,'Cần xác nhận quyền phân phối.');const url=https(b.url);if(!url&&kind!=='game')fail(400,'Cần liên kết nguồn HTTPS.');const n=run('INSERT INTO products(owner_id,kind,title,description,category,engine,platform,version,license,url,video,caption,price,status,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,kind,str(b.title,120),str(b.description,5000),str(b.category,60),str(b.engine,60),str(b.platform,100),str(b.version,40),str(b.license,250),url,video(b.video),str(b.caption||'',1000,0),price,b.draft===true?'draft':'pending',date());return json({id:Number(n.lastInsertRowid)},201)}
    if(p==='/api/products/workflow'){

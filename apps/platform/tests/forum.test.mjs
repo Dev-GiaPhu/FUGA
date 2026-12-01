@@ -1,0 +1,15 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';import {makeCore} from '../core.mjs';import {webHandle} from '../worker-adapters.mjs';
+test('Diễn đàn: permalink, like idempotent, theo dõi, thông báo riêng, quyền sửa và ẩn',async()=>{const origin='https://platform.fgassets.id.vn',db=new DatabaseSync(':memory:'),app=makeCore({db,origin,provider:null,google:null,mailer:null,mediaProvider:null,settlementProvider:null});app.createUser('writer@forum.test','Writer','password-writer-123');app.createUser('reader@forum.test','Reader','password-reader-123');
+ const call=(p,b,c)=>webHandle(app,new Request(origin+'/api/'+p,b===undefined?{headers:c?{Cookie:c}:{}}:{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(c?{Cookie:c}:{})},body:JSON.stringify(b)}));
+ async function login(email,password){const r=await call('login',{email,password});return r.headers.get('set-cookie').split(';')[0]}
+ try{const writer=await login('writer@forum.test','password-writer-123'),reader=await login('reader@forum.test','password-reader-123'),body={title:'Devlog A',category:'Devlog',body:'Nội dung thật'};const p=await call('posts',body,writer),id=(await p.json()).id;assert.equal(p.status,201);
+ assert.equal((await (await call('forum?category=Devlog')).json()).total,1);assert.equal((await (await call('forum?category=Tutorial')).json()).total,0);
+ const toggle={post_id:id,action:'like',enabled:true};for(let i=0;i<2;i++)assert.equal((await call('forum/action',toggle,reader)).status,200);assert.equal((await (await call('forum/'+id,undefined,reader)).json()).post.likeCount,1);
+ assert.equal((await call('forum/action',{...toggle,action:'follow'},reader)).status,200);assert.equal((await (await call('forum?following=yes',undefined,reader)).json()).total,1);
+ assert.equal((await call('comments',{post_id:id,body:'Phản hồi A'},reader)).status,201);const n=await (await call('notifications',undefined,writer)).json();assert.equal(n.unread,1);assert.equal((await (await call('notifications',undefined,reader)).json()).unread,0);assert.equal((await call('notifications/read',{id:n.items[0].id},reader)).status,404);
+ assert.equal((await call('notifications/read',{id:n.items[0].id},writer)).status,200);assert.equal((await (await call('bootstrap',undefined,writer)).json()).unread,0);
+ assert.equal((await call('comments',{post_id:id,body:'Trả lời'},writer)).status,201);assert.equal((await (await call('notifications',undefined,reader)).json()).unread,1);
+ const edit={...body,post_id:id,action:'edit',revision:0,title:'Devlog B'};assert.equal((await call('forum/action',edit,reader)).status,403);assert.equal((await call('forum/action',edit,writer)).status,200);assert.equal((await call('forum/action',edit,writer)).status,409);assert.equal((await (await call('forum/'+id)).json()).post.title,'Devlog B');
+ assert.equal((await call('forum/action',{post_id:id,action:'hide',revision:1},writer)).status,200);assert.equal((await call('forum/'+id)).status,404);assert.equal((await (await call('notifications',undefined,reader)).json()).unread,0);
+ }finally{app.close()}
+});

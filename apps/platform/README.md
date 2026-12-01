@@ -115,3 +115,5 @@ Trang chính duy nhất vẫn là https://fgassets.id.vn/. Platform mặc địn
 Creator có 5 slot ảnh thật, upload JPEG sau khi canvas resize từ PNG/WebP/JPEG, kiểm tra cấu trúc/kích thước phía server. Kho local và R2 private lưu ảnh riêng, quyền đọc ảnh chờ duyệt giới hạn owner/Admin, mỗi thay đổi tăng revision. Sao lưu snapshot kèm object ảnh, phục hồi cùng thư mục private. Chưa có quy trình thay ảnh của sản phẩm đã công bố; không tự công bố ảnh mới.
 
 Creator Studio chuyển sang dashboard sản phẩm thật, tạo bản nháp qua dialog, bộ lọc trạng thái và doanh thu. Bản nháp riêng tư, gửi duyệt chỉ khi có ảnh bìa và có build nếu cần, rút hồ sơ chờ duyệt về bản nháp. Không đổi ID/giá/build khi sửa; giá VNĐ tăng revision để không duyệt bằng hồ sơ cũ. API tạo cũ vẫn hỗ trợ pending để giữ tương thích, UI mới dùng draft.
+
+Cộng đồng có truy vấn phân trang phía server, permalink bài viết, phản hồi theo trang, thích/theo dõi, chỉnh sửa hoặc ẩn bài của mình, thông báo riêng khi có phản hồi mới. Không thưởng điểm cho spam tương tác. Thông báo ẩn khi bài/phản hồi bị kiểm duyệt. Các tính năng hiện dùng dữ liệu thật; không có bài mẫu ngoài fixture test.
