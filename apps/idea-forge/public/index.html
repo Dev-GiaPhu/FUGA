@@ -26,7 +26,7 @@
   <script defer src="/js/theme.js"></script>
   <script defer src="/vendor/html2canvas.min.js"></script>
   <script defer src="/vendor/jspdf.umd.min.js"></script>
-  <script type="module" src="/js/app.js?v=2.4.2"></script>
+  <script type="module" src="/js/app.js?v=2.4.2&amp;rev=2"></script>
   <script type="module" src="/js/idea-banners.js"></script>
   <script defer src="/js/donate.js"></script>
   <script type="module" src="/js/coffee-dock.js"></script>
@@ -85,17 +85,17 @@
         <div class="generator-tools"><div class="tiny-label"><span class="live-symbol"></span> GENERATOR READY <span id="keywordCount" class="keyword-count">KEYWORD LIBRARY</span></div><span id="spinCount" class="meta-mono">SPINS / 000</span></div>
         <div class="keyword-mode-switch" role="group" aria-label="Cách chọn từ khóa">
           <button id="keywordModeSpin" type="button" aria-pressed="true" class="is-active">VÒNG QUAY NGẪU NHIÊN</button>
-          <button id="keywordModeManual" type="button" aria-pressed="false">TỰ NHẬP / CHỈNH TỪ KHÓA</button><button id="freeIdeaMode" type="button">Ý TƯỞNG TỰ DO</button>
+          <button id="keywordModeManual" type="button" aria-pressed="false">TỰ NHẬP Ý TƯỞNG / CHỈNH TỪ KHÓA</button>
         </div>
         <div id="manualKeywordsPanel" class="manual-keyword-panel" hidden>
-          <p>Nhập ba từ khóa bằng tiếng Việt hoặc tiếng Anh. IdeaForge sẽ dùng đúng nội dung bạn viết để tạo concept và GDD, không cần chọn trong thư viện vòng quay.</p>
+          <p>Nhập ý tưởng game bên dưới hoặc tự nhập / chỉnh sửa từ khóa. Khi có mô tả game, bạn có thể bỏ trống các từ khóa.</p>
           <div class="manual-keyword-grid">
             <label class="manual-keyword-field"><span>01 / THỂ LOẠI</span><input data-manual-keyword="0" type="text" maxlength="80" autocomplete="off" placeholder="VD: Phiêu lưu giải đố"></label>
             <label class="manual-keyword-field"><span>02 / CƠ CHẾ</span><input data-manual-keyword="1" type="text" maxlength="80" autocomplete="off" placeholder="VD: Tua ngược thời gian"></label>
             <label class="manual-keyword-field"><span>03 / BIẾN TẤU</span><input data-manual-keyword="2" type="text" maxlength="80" autocomplete="off" placeholder="VD: Thành phố bị lãng quên"></label>
           </div>
           <div class="manual-keyword-actions"><span>Không giới hạn ở từ khóa có sẵn.</span>
-            <div class="manual-keyword-buttons"><button id="applyManualKeywords" type="button" class="secondary-btn compact">PHÂN TÍCH Ý TƯỞNG ↗</button><button id="manualCreateGdd" type="button" class="primary-btn compact">TẠO GDD TỪ 3 TỪ KHÓA ↗</button></div>
+            <div class="manual-keyword-buttons"><button id="applyManualKeywords" type="button" class="secondary-btn compact">PHÂN TÍCH Ý TƯỞNG ↗</button><button id="manualCreateGdd" type="button" class="primary-btn compact">TẠO GDD ↗</button></div>
           </div>
         </div>
         <div class="reels">
@@ -154,7 +154,7 @@
           <span class="if-spin-counter" id="spinProgress">00 / 03</span>
         </div>
         <div class="generator-controls"><button id="spinButton" class="primary-btn"><span class="btn-star" aria-hidden="true">✳</span> <span>GENERATE IDEA</span><span class="button-arrow">↗</span></button><button id="randomizeAll" class="secondary-btn" data-icon="unlock">MỞ KHÓA TẤT CẢ</button><div class="generator-help">GIỮ Ô BẰNG LOCK · QUAY RIÊNG BẰNG ↻</div></div>
-        <div class="raw-idea-panel"><label class="manual-keyword-field" for="rawIdea"><span>Ý TƯỞNG GAME CỦA BẠN / GAME BRIEF</span><textarea id="rawIdea" maxlength="4000" rows="5" placeholder="Mô tả gameplay, bối cảnh, nhân vật, nền tảng hoặc ý tưởng bất kỳ..."></textarea></label><p>Không bắt buộc vòng quay. Có thể kết hợp với từ khóa đã quay hoặc đã chỉnh.</p><div class="manual-keyword-actions"><button id="editSpinKeywords" type="button" class="secondary-btn compact">CHỈNH TỪ KHÓA ĐÃ QUAY</button><button id="generateRawConcept" type="button" class="primary-btn compact">TẠO GAME CONCEPT ↗</button></div></div>
+        <div class="raw-idea-panel"><label class="manual-keyword-field" for="rawIdea"><span>Ý TƯỞNG GAME CỦA BẠN / GAME BRIEF</span><textarea id="rawIdea" maxlength="4000" rows="5" placeholder="Mô tả gameplay, bối cảnh, nhân vật, nền tảng hoặc ý tưởng bất kỳ..."></textarea></label><p>Không bắt buộc vòng quay. Có thể kết hợp với từ khóa đã quay hoặc đã chỉnh.</p><div class="manual-keyword-actions"><button id="generateRawConcept" type="button" class="primary-btn compact">TẠO GAME CONCEPT ↗</button></div></div>
       </div>
 
       <section id="translationPanel" class="translation-panel" hidden aria-live="polite"><div class="translation-title"><span class="section-kicker">02 / INTERPRETATION</span><span>EN → VI</span></div><div id="translations" class="translation-grid"></div><div class="translation-actions"><div><strong>Ý tưởng bắt đầu từ sự kết hợp.</strong><span>Nhờ AI phát triển thành gameplay hoàn chỉnh.</span></div><div class="action-row"><button id="copyKeywords" class="secondary-btn compact" data-icon="copy">SAO CHÉP</button><button id="analyzeButton" class="primary-btn compact" data-icon="brain-circuit">PHÂN TÍCH BẰNG AI <span>↗</span></button></div></div></section>

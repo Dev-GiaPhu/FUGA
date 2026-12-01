@@ -1,5 +1,5 @@
 const HEAD={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
-const SYSTEM="Bạn là senior game designer và technical designer. Viết bằng tiếng Việt rõ ràng, chuyên nghiệp. Mọi cơ chế phải gắn với core loop và kết hợp 3 từ khóa thành MỘT game thống nhất. Chỉ trả JSON theo yêu cầu, không markdown. Nêu giả định, phạm vi khả thi, MVP và rủi ro; không bịa kết quả playtest.";
+const SYSTEM="Bạn là senior game designer và technical designer. Viết bằng tiếng Việt rõ ràng, chuyên nghiệp. Mọi cơ chế phải gắn với core loop và giữ nhất quán với ý tưởng gốc, các từ khóa nếu có và nội dung GDD. Chỉ trả JSON theo yêu cầu, không markdown. Nêu giả định, phạm vi khả thi, MVP và rủi ro; không bịa kết quả playtest.";
 const CHAPTERS=[["overview","Tổng quan","Tầm nhìn, đối tượng, thể loại, mục tiêu thiết kế"],["gameplay","Gameplay cốt lõi","Core loop, thao tác theo từng khoảnh khắc"],["mechanics","Cơ chế gameplay","Quy tắc, input, hệ thống và tương tác"],["progression","Tiến trình","Mở khóa, thử thách, cân bằng"],["world","Thế giới và cốt truyện","Bối cảnh, quy luật, câu chuyện"],["levels","Thiết kế màn chơi","Cấu trúc, onboarding, độ khó"],["art","Định hướng hình ảnh & UI","Art, camera, giao diện"],["audio","Âm thanh","Music, SFX và phản hồi"],["technical","Kỹ thuật","Engine, architecture, dữ liệu"],["production","Kế hoạch sản xuất","MVP, vertical slice, milestones, risks"],["testing","Kiểm thử","Giả thuyết, test case và tiêu chí"]];
 const output=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:HEAD});
 const str=(v,n=1500)=>String(v??"").trim().slice(0,n);
@@ -29,7 +29,7 @@ function prompt(type,data){
    "Không tóm tắt cả GDD vào một trang; đây là CHỈ MỘT NHÓM chương trong một tài liệu nhiều trang, cần có nội dung sâu và độc lập để ghép vào toàn bộ GDD. "+
    "Giữ các từ khóa và quyết định trong concept xuyên suốt. Không trả Markdown fence, chỉ JSON.";
  }
- if(type==="refine"){if(!str(data.title))throw Error("Chưa chọn chương.");return "Viết lại chương GDD tên "+JSON.stringify(str(data.title,100))+" thuộc dự án "+JSON.stringify(str(data.projectTitle,100))+" từ nội dung "+JSON.stringify(str(data.content,9000))+". Hướng dẫn "+JSON.stringify(str(data.instructions,800)||"Nâng cấp chất lượng, độ rõ và khả năng triển khai, giữ các quyết định hiện có.")+". Trả JSON object content(string hoàn chỉnh thay thế),note(string tóm tắt thay đổi).";}
+ if(type==="refine"){if(!str(data.title))throw Error("Chưa chọn chương.");return "Viết lại chương GDD tên "+JSON.stringify(str(data.title,100))+" thuộc dự án "+JSON.stringify(str(data.projectTitle,100))+" từ nội dung "+JSON.stringify(str(data.content,12000))+". Hướng dẫn "+JSON.stringify(str(data.instructions,2000)||"Nâng cấp chất lượng, độ rõ và khả năng triển khai, giữ các quyết định hiện có.")+". Ý tưởng gốc: "+JSON.stringify(ideaBrief(data))+". Bối cảnh các chương khác: "+JSON.stringify(chapters(data.context).map(s=>({title:s.title,content:s.content.slice(0,500)})))+". Giữ nội dung không được yêu cầu sửa, không tự đổi phạm vi game. Trả JSON object content(string hoàn chỉnh thay thế),note(string tóm tắt thay đổi).";}
  if(type==="review"){
   const sections=chapters(data.sections);
   const list=sections.length?sections:CHAPTERS.map(([id,title])=>({id,title,content:""}));
@@ -60,7 +60,7 @@ async function gemini(type,data,env){
  const defaultBackup=type==="idea"?"":"gemini-3.5-flash-lite";
  const backup=String(env.GEMINI_BACKUP_MODEL||defaultBackup).trim();
  if(backup&&!/^[A-Za-z0-9._-]+$/.test(backup))throw Error("Tên model dự phòng không hợp lệ.");
- let useBackup=false;
+ let useBackup=false,compatibleConfig=false;
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),type==="idea"?30000:42000);
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -84,7 +84,7 @@ async function gemini(type,data,env){
       generationConfig:{
        temperature:type==="idea"?0.8:0.6,
        responseMimeType:"application/json",
-       thinkingConfig:{thinkingLevel:type==="gdd"?"medium":"low"},
+       ...(!compatibleConfig?{thinkingConfig:{thinkingLevel:type==="gdd"?"medium":"low"}}:{}),
        maxOutputTokens:type==="gdd"?10000:type==="idea"?3500:5000
       }
      })
@@ -121,7 +121,13 @@ async function gemini(type,data,env){
      ?"Dịch vụ AI đang giới hạn lượt xử lý. Các chương GDD đã lưu được giữ nguyên."
      :"Dịch vụ AI tạm thời không phản hồi. Các chương GDD đã lưu được giữ nguyên."),{status:res.status});
    }
-   if(res.status===401||res.status===403)throw Object.assign(Error("API key Gemini không hợp lệ hoặc không có quyền truy cập model."),{status:502});
+   if(res.status===400&&attempt<2){
+     aiLog("compatible_retry",{id:diagnosticId,type,attempt:attempt+1,model:candidate,http:400,code:str(body?.error?.status||"UNKNOWN",40)});
+     if(!compatibleConfig){compatibleConfig=true;continue;}
+     if(backup&&candidate!==backup){useBackup=true;continue;}
+    }
+    if(res.status===400)throw Object.assign(Error("Gemini từ chối tham số hoặc nội dung yêu cầu (HTTP 400). Đã thử cấu hình tương thích; nội dung GDD vẫn được giữ nguyên."),{status:502});
+    if(res.status===401||res.status===403)throw Object.assign(Error("API key Gemini không hợp lệ hoặc không có quyền truy cập model."),{status:502});
    if(res.status===404&&backup&&candidate!==backup&&attempt<2){useBackup=true;continue;}
    if(res.status===404)throw Object.assign(Error("Model AI cấu hình chưa khả dụng. Vui lòng kiểm tra cấu hình máy chủ."),{status:502});
    aiLog("upstream_error",{id:diagnosticId,type,attempt:attempt+1,model:candidate,http:res.status,
