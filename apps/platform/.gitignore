@@ -10,3 +10,6 @@ private-builds/
 .wrangler-check/
 .cloudflare-config.json
 .wrangler-release.json
+
+*.fgbak
+recovery/

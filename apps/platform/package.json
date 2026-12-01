@@ -16,7 +16,8 @@
     "cf:admin": "node scripts/setup-admin.mjs",
     "ecosystem:link": "node scripts/link-ecosystem.mjs",
     "cf:prepare": "node scripts/configure-cloudflare.mjs",
-    "cf:release": "node scripts/release-cloudflare.mjs"
+    "cf:release": "node scripts/release-cloudflare.mjs",
+    "backup": "node --experimental-sqlite scripts/backup-local.mjs"
   },
   "devDependencies": {
     "wrangler": "4.68.0"

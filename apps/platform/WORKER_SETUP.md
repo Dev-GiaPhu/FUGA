@@ -1,4 +1,4 @@
-# FG Platform — chuẩn bị cấu hình Cloudflare (V0.8.0-dev)
+# FG Platform — chuẩn bị cấu hình Cloudflare (V0.9.0-dev)
 
 **Trạng thái:** mã nguồn tích lũy, chưa phải production. Không chạy deploy hiện tại. FUGA main và 3 website đang hoạt động chưa bị thay đổi. Bản Worker dùng Durable Object SQLite và R2, không cần VPS để chạy nghiệp vụ chính. Riêng ClamAV cần dịch vụ máy quét độc lập có HTTPS. Không giao dịch thật trước nghiệm thu, xác minh nhà cung cấp, quyền phân phối và điều kiện pháp lý.
 
@@ -77,3 +77,11 @@ Trong Zsh có thể dùng `read 'FG_ADMIN_EMAIL?Email Admin: '` và `read -s 'FG
 - GitHub: đã commit mã sản phẩm và chạy CI trên `feature/fg-platform`. Không đưa nội dung AI-context/hội thoại lên repo Public và không merge `main`.
 
 Tài liệu tham chiếu: https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/ ; https://developers.cloudflare.com/r2/api/workers/workers-api-reference/ ; https://developers.cloudflare.com/stream/ ; https://developers.cloudflare.com/workers/configuration/secrets/ ; https://developers.cloudflare.com/workers/configuration/routing/custom-domains/ ; https://payos.vn/docs/api/ .
+
+## Google OAuth và sao lưu
+
+Google Cloud Console → APIs & Services → Credentials → OAuth client ID loại Web application, Authorized redirect URI chính xác `https://platform.fgassets.id.vn/api/auth/google/callback` (hoặc domain preview tương ứng). Trong file cấu hình local bật enableGoogle, điền FG_GOOGLE_CLIENT_ID và FG_GOOGLE_CLIENT_SECRET. Admin luôn dùng mật khẩu + MFA; tài khoản có sẵn phải xác minh email và nhập mật khẩu để liên kết trong Portfolio. Không tự hợp nhất email trùng. Widget dẫn người dùng về trang cũ sau đăng nhập; không chia sẻ token qua subdomain. Google thật cần nghiệm thu.
+
+Bật enableBackup, giữ FG_BACKUP_KEY sinh ngẫu nhiên (độc lập khóa tài chính), tạo bucket private fg-platform-backups-private (hoặc suffix preview). Cron 17:00 UTC hằng ngày tạo snapshot SQL nhất quán, AES-256-GCM, copy build theo key bất biến và checksum sang kho backup riêng; chỉ công bố snapshot khi mọi build có bản sao. Snapshot giới hạn 16 MiB, tối đa 100 build mới/lượt; không bỏ qua lỗi. Snapshot không chứa session đăng nhập/reset/OAuth, rate limit hoặc upload dang dở. Trạng thái backup hiển thị trong Admin. Bảo vệ quyền R2, đặt lifecycle snapshots phù hợp retention và lưu bản sao độc lập, không xóa object build còn được snapshot tham chiếu. Không dùng bucket public. Key mất thì không đọc được backup; lưu ngoại tuyến.
+
+Phục hồi **ngoại tuyến**: tải file .fgbak và các object từ prefix objects/ bằng quyền R2, đặt tên file object đúng storage_key, dùng đúng commit tạo backup. `npm run backup -- verify file.fgbak`, sau đó `npm run backup -- restore file.fgbak recovery/test-01 ./downloaded-objects` (thư mục đích chưa tồn tại). Kiểm tra hash, khóa ngoại, phục hồi dữ liệu vào DB mới, không ghi đè. Khóa đọc từ FG_BACKUP_KEY hoặc file cấu hình local. Không có web endpoint restore. Khi phục hồi production cần thực hiện trong maintenance có kiểm soát, dùng PITR của Durable Object trong cửa sổ hỗ trợ hoặc quy trình migration có kiểm chứng, thu hồi session, đổi mã MFA/recovery nếu cần, đối soát đơn hàng/chi trả với payOS trước mở ghi. Chưa thực hiện phục hồi DO production. Tài liệu: https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/ và https://developers.cloudflare.com/r2/api/workers/workers-api-reference/.

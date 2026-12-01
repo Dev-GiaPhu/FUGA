@@ -3,13 +3,61 @@
   "name": "fg-platform",
   "main": "worker.mjs",
   "compatibility_date": "2026-03-02",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": false,
-  "assets": {"directory":"./public","binding":"ASSETS","run_worker_first":true,"html_handling":"none"},
-  "durable_objects": {"bindings":[{"name":"PLATFORM","class_name":"PlatformDatabase"}]},
-  "migrations":[{"tag":"v1","new_sqlite_classes":["PlatformDatabase"]}],
-  "r2_buckets":[{"binding":"BUILDS","bucket_name":"fg-platform-builds-private"}],
-  "triggers":{"crons":["*/15 * * * *"]},
-  "vars":{"FG_ORIGIN":"https://platform.fgassets.id.vn","FG_PAYOUT_ENABLED":"no","FG_PAYOUT_APPROVED":"no","FG_STREAM_ENABLED":"no","FG_SYNC_ENABLED":"no","FG_ENABLE_REAL_PAYMENTS":"no","FG_COMMERCE_APPROVED":"no","FG_REQUIRE_ADMIN_MFA":"yes"},
-  "observability":{"enabled":true}
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PLATFORM",
+        "class_name": "PlatformDatabase"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "PlatformDatabase"
+      ]
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUILDS",
+      "bucket_name": "fg-platform-builds-private"
+    },
+    {
+      "binding": "BACKUPS",
+      "bucket_name": "fg-platform-backups-private"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "*/15 * * * *",
+      "0 17 * * *"
+    ]
+  },
+  "vars": {
+    "FG_ORIGIN": "https://platform.fgassets.id.vn",
+    "FG_PAYOUT_ENABLED": "no",
+    "FG_PAYOUT_APPROVED": "no",
+    "FG_STREAM_ENABLED": "no",
+    "FG_SYNC_ENABLED": "no",
+    "FG_ENABLE_REAL_PAYMENTS": "no",
+    "FG_COMMERCE_APPROVED": "no",
+    "FG_REQUIRE_ADMIN_MFA": "yes",
+    "FG_BACKUP_ENABLED": "no",
+    "FG_GOOGLE_ENABLED": "no"
+  },
+  "observability": {
+    "enabled": true
+  }
 }

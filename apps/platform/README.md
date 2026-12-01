@@ -1,4 +1,4 @@
-# FG Platform — 0.8.0-dev
+# FG Platform — 0.9.0-dev
 
 Ứng dụng bổ sung trong `apps/platform/` của FUGA, không sửa các ứng dụng Free Games, IdeaForge và Hub. Node.js 22.13+ (kiểm tra bằng 22.16), SQLite tích hợp. Không cần npm dependencies. **Bản tích hợp phát triển; chưa đủ điều kiện production.** Node/SQLite vẫn là runtime local; Worker có adapter Durable Objects và R2 riêng. Xem `WORKER_SETUP.md` cho cấu hình tập trung và cổng phát hành.
 
@@ -89,3 +89,7 @@ Admin có thể cấu hình số điểm danh, nhiệm vụ và thưởng mỗi 
 ## Bổ sung V0.8
 
 Kiểm thử tích hợp tạo bản HTML/CSP/registry/widget từ đúng mã nguồn Free Games, IdeaForge và Hub; chạy trong Chromium với toàn bộ request mạng được chặn hoặc mô phỏng. Test màu sáng/tối và trạng thái tài khoản, fallback khi Platform lỗi, mobile và cache registry. Bổ sung CI hồi quy ứng dụng cũ. Chưa công bố URL Platform hoặc sửa các file sản phẩm cũ: script ghi thực tế vẫn đòi health endpoint trên domain thật và phê duyệt phát hành. Đây là tài khoản trung tâm hiển thị trạng thái, chưa cấp quyền đọc dữ liệu app cũ. V0.7 đã đạt 49 test backend, Chromium và workerd local trên GitHub.
+
+## Bổ sung V0.9
+
+Google OAuth PKCE, token RS256/JWKS, nonce/state một lần, cookie host-only và liên kết account có xác minh/mật khẩu; Admin không dùng OAuth để vượt MFA. Backup DB nhất quán mã hóa, kho R2 riêng và khôi phục SQLite ngoại tuyến vào thư mục mới. Các API nhà cung cấp và production vẫn cần nghiệm thu.
