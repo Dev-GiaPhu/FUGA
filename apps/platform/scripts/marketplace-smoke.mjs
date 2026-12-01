@@ -41,8 +41,31 @@ try{
  // Người mua bằng VNĐ vẫn giữ nguyên điểm thưởng; seller có doanh thu chờ giữ theo quy định.
  await buyer.locator('#account').getByText(/5 điểm/).waitFor();await seller.reload();await nav(seller,'creator');const revenue=await seller.evaluate(async()=>await (await fetch('/api/commerce')).json());assert.equal(revenue.revenue.pending,18000);
  // Quản trị khóa/mở tài khoản qua giao diện; quyền đã mua và dữ liệu không bị xóa.
- await admin.reload();await nav(admin,'admin');await admin.getByRole('button',{name:'Quản lý tài khoản',exact:true}).click();const ad=admin.locator('#dialog');await ad.locator('[name=q]').fill('buyer@ci.test');await ad.getByRole('button',{name:'Tìm kiếm',exact:true}).click();const member=ad.locator('section.card').filter({has:admin.getByText('buyer@ci.test',{exact:true})});await member.getByRole('button',{name:'Khóa',exact:true}).click();await ad.locator('[name=reason]').fill('Kiểm thử quyền quản trị');await ad.getByRole('button',{name:'Xác nhận',exact:true}).click();await member.getByText('Đã khóa',{exact:true}).waitFor();assert.equal(await buyer.evaluate(async()=> (await fetch('/api/me')).status),401);
- await member.getByRole('button',{name:'Mở khóa',exact:true}).click();await ad.locator('[name=reason]').fill('Hoàn thành kiểm thử');await ad.getByRole('button',{name:'Xác nhận',exact:true}).click();await member.getByText('Đang hoạt động',{exact:true}).waitFor();await buyer.reload();assert.equal(await buyer.evaluate(async()=> (await fetch('/api/me')).status),401);
+ await admin.reload();await nav(admin,'admin');
+ await admin.getByRole('button',{name:'Quản lý tài khoản',exact:true}).click();
+ const ad=admin.locator('#dialog');
+ await ad.locator('[name=q]').fill('buyer@ci.test');
+ const search=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/admin/users'&&new URL(r.url()).searchParams.get('q')==='buyer@ci.test');
+ await ad.getByRole('button',{name:'Tìm kiếm',exact:true}).click();
+ assert.equal((await search).status(),200);
+ // Chờ cả kết quả tìm kiếm được render, không click nhầm vào kết quả của lần tải trước.
+ await admin.waitForFunction(()=>document.querySelectorAll('#dialog section.card').length===1);
+ const member=ad.locator('section.card').filter({has:admin.getByText('buyer@ci.test',{exact:true})});
+ async function moderate(label,reason,expected){
+  await member.getByRole('button',{name:label,exact:true}).click();
+  await ad.locator('[name=reason]').fill(reason);
+  const posted=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/admin/users/moderate'&&r.request().method()==='POST');
+  const listed=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/admin/users'&&r.request().method()==='GET');
+  await ad.getByRole('button',{name:'Xác nhận',exact:true}).click();
+  const response=await posted;assert.equal(response.status(),200,await response.text());assert.equal((await response.json()).suspended,expected);
+  const refreshed=await listed;assert.equal(refreshed.status(),200);
+  assert.equal((await refreshed.json()).users[0].suspended,expected?1:0);
+  await member.getByText(expected?'Đã khóa':'Đang hoạt động',{exact:true}).waitFor();
+ }
+ await moderate('Khóa','Kiểm thử quyền quản trị',true);
+ assert.equal(await buyer.evaluate(async()=> (await fetch('/api/me')).status),401);
+ await moderate('Mở khóa','Hoàn thành kiểm thử',false);
+ await buyer.reload();assert.equal(await buyer.evaluate(async()=> (await fetch('/api/me')).status),401);
  assert.deepEqual(errors,[]);
  console.log('PASS: Creator → upload ZIP → kiểm duyệt → mua bằng điểm/VNĐ giả lập → download → review → doanh thu → quản trị tài khoản.');
 }finally{if(browser)await browser.close();await new Promise(r=>app.server.close(r));app.close();rmSync(dir,{recursive:true,force:true})}
