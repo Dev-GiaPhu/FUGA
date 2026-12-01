@@ -142,3 +142,5 @@ Thư viện và mục đã lưu dùng truy vấn riêng, phân trang server và 
 
 ## Preview — danh mục và Arcade
 Worker tự công bố Asset nguồn chính thức từ Sheet (Unity/Fab/itch.io), không tự cấp quyền tải file. Asset bị từ chối giữ nguyên. Arcade UI mới: Tile Shift và Light Grid, phí 5 FG điểm, thưởng theo số nước đi 5/8/12, tối đa 3 lượt/ngày; chỉ điểm kiếm được, không mua bằng tiền hoặc đổi ra tiền. API cũ giữ để tương thích dữ liệu và kiểm thử, không còn trong giao diện Arcade.
+
+Snake Run bổ sung ván thời gian thực dùng replay mô phỏng lại ở server; thưởng cố định theo lượng thức ăn. Không chống bot hoàn toàn; giới hạn 3 lượt/ngày dùng chung. Quản trị Sản phẩm hiển thị tổng Asset công khai và lỗi đồng bộ đã lọc, không ghi khóa.
