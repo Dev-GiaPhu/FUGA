@@ -66,7 +66,23 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  function createUser(email,name,password,role='member'){email=str(email,254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Email không hợp lệ.');name=str(name,60);if(typeof password!=='string'||password.length<12||password.length>128)fail(400,'Mật khẩu cần từ 12 đến 128 ký tự.');if(get('SELECT id FROM users WHERE email=?',email))fail(409,'Email đã được sử dụng.');const salt=randomBytes(16).toString('hex');const digest=scryptSync(password,salt,64).toString('hex');return Number(run('INSERT INTO users(email,name,password,role) VALUES(?,?,?,?)',email,name,salt+':'+digest,role).lastInsertRowid)}
  const googleService=googleAuth({db,get,run,tx,fail,origin,secure,provider:google,createUser,issue,audit,session});
  function requireProduct(id){const p=get('SELECT * FROM products WHERE id=? AND status=?',id,'published');if(!p)fail(404,'Không tìm thấy sản phẩm.');return p}
- function publicProducts(u){return all(`SELECT p.id,p.title,p.description,p.category,p.engine,p.platform,p.version,p.license,p.kind,p.video,p.caption,p.price,p.status,u.name AS creator,CASE WHEN p.kind='asset' AND p.price=0 THEN p.url ELSE NULL END AS source,(SELECT AVG(rating) FROM reviews r WHERE r.product_id=p.id) AS rating FROM products p JOIN users u ON p.owner_id=u.id WHERE p.status='published' ORDER BY p.id DESC LIMIT 200`)}
+ const publicSelect="SELECT p.id,p.title,p.description,p.category,p.engine,p.platform,p.version,p.license,p.kind,p.video,p.caption,p.price,p.status,p.created,u.name AS creator,CASE WHEN p.kind='asset' AND p.price=0 THEN p.url ELSE NULL END AS source,COALESCE(cp.amount,0) AS cashPrice,(SELECT AVG(rating) FROM reviews r WHERE r.product_id=p.id) AS rating,(SELECT COUNT(*) FROM reviews r WHERE r.product_id=p.id) AS reviewCount FROM products p JOIN users u ON p.owner_id=u.id LEFT JOIN cash_prices cp ON cp.product_id=p.id WHERE p.status='published'";
+ function publicProducts(){return all(publicSelect+" ORDER BY p.id DESC LIMIT 200")}
+ function catalogPage(u){
+  const kind=u.searchParams.get('kind');if(!['game','asset'].includes(kind))fail(400,'Loại sản phẩm không hợp lệ.');
+  const q=str(u.searchParams.get('q')||'',150,0),category=str(u.searchParams.get('category')||'',60,0),engine=str(u.searchParams.get('engine')||'',60,0),price=u.searchParams.get('price')||'',sort=u.searchParams.get('sort')||'';
+  if(!['','free','points','cash'].includes(price)||!['','rating','name','popular'].includes(sort))fail(400,'Bộ lọc không hợp lệ.');
+  const offset=integer(Number(u.searchParams.get('offset')||0),0,1000000);
+  const parts=['p.kind=?'],args=[kind];
+  if(q){parts.push("(instr(lower(p.title||' '||p.description||' '||p.category||' '||p.engine||' '||u.name),lower(?))>0)");args.push(q)}
+  if(category){parts.push('p.category=?');args.push(category)}if(engine){parts.push('p.engine=?');args.push(engine)}
+  if(price==='free')parts.push('p.price=0 AND COALESCE(cp.amount,0)=0');if(price==='points')parts.push('p.price>0 AND COALESCE(cp.amount,0)=0');if(price==='cash')parts.push('COALESCE(cp.amount,0)>0');
+  const where=parts.join(' AND '),total=get("SELECT COUNT(*) AS n FROM products p JOIN users u ON u.id=p.owner_id LEFT JOIN cash_prices cp ON cp.product_id=p.id WHERE p.status='published' AND "+where,...args).n;
+  const order=({rating:'rating DESC,reviewCount DESC,p.id DESC',name:'p.title COLLATE NOCASE ASC,p.id DESC',popular:'(SELECT COUNT(*) FROM library l WHERE l.product_id=p.id) DESC,p.id DESC'})[sort]||'p.id DESC';
+  const rows=all(publicSelect+' AND '+where+' ORDER BY '+order+' LIMIT 24 OFFSET ?',...args,offset);
+  const facets=k=>all("SELECT DISTINCT "+k+" AS value FROM products WHERE status='published' AND kind=? ORDER BY "+k+" LIMIT 250",kind).map(r=>r.value);
+  return {items:videoService.attach('product',extra.extendProducts(rows)),total,offset,limit:24,categories:facets('category'),engines:facets('engine')};
+ }
  const membershipService=membership({db,get,all,run,tx,fail,str,integer,date,audit,balance,grant,token});
  const extra=expansion({db,get,all,run,tx,fail,str,integer,date,audit,requireProduct,provider,storageDirectory,storageFactory,scanner,feeBps,payoutEnabled:payoutEnabled||!!(settlementProvider&&provider),membership:membershipService});
  const uploads=multipart({db,get,all,run,tx,fail,str,integer,date,audit,storage:multipartStorage,verified:identityService.verified});
@@ -92,6 +108,12 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(p==='/api/ecosystem-account')return accountStatus(req,res,{origin,session,json});
    if(m==='GET'&&p==='/api/public-theme'){return json(activeTheme())}
    if(m==='GET'&&p==='/api/health'){return json({ok:get('SELECT 1 AS ok').ok===1,version})}
+   if(m==='GET'&&p==='/api/catalog')return json(catalogPage(u));
+   if(m==='GET'&&/^\/api\/products\/\d+$/.test(p)){
+    const id=integer(Number(p.split('/').pop()),1,1e12),row=get(publicSelect+' AND p.id=?',id);if(!row)fail(404,'Sản phẩm chưa được công bố hoặc không tồn tại.');
+    const product=videoService.attach('product',extra.extendProducts([row]))[0],me=session(req);
+    return json({product,owned:!!(me&&get('SELECT 1 FROM library WHERE user_id=? AND product_id=?',me.id,id)),own:me?.id===get('SELECT owner_id FROM products WHERE id=?',id).owner_id,versions:all("SELECT version,size,created FROM builds WHERE product_id=? AND state='approved' ORDER BY id DESC LIMIT 50",id),related:videoService.attach('product',extra.extendProducts(all(publicSelect+' AND p.kind=? AND p.category=? AND p.id<>? ORDER BY p.id DESC LIMIT 4',row.kind,row.category,id)))});
+   }
    if(m==='GET'&&p==='/api/bootstrap'){const me=session(req);return json({version,maxBuildBytes,multipartEnabled:uploads.enabled,multipartMax:uploads.enabled?104857600:null,me:me?publicUser(me):null,theme:activeTheme(),emailAvailable:identityService.available,googleEnabled:googleService.enabled,mediaEnabled:videoService.enabled,products:videoService.attach('product',extra.extendProducts(publicProducts(me))),posts:videoService.attach('post',all('SELECT p.*,u.name AS author FROM posts p JOIN users u ON u.id=p.user_id WHERE hidden=0 ORDER BY p.id DESC LIMIT 100')),quiz:questions.map(({q,options})=>({q,options}))})}
    if(m==='POST'&&p==='/api/register'){limit('register:'+ip,5,3600000);const b=await body(req);const id=createUser(b.email,b.name,b.password);issue(res,id);return json({ok:true},201)}
    if(m==='POST'&&(p==='/api/login'||p==='/api/admin-recovery')){limit('login:'+ip,10,600000);const b=await body(req);const email=str(b.email,254).toLowerCase();limit('login-email:'+email,8,600000);const a=get('SELECT * FROM users WHERE email=?',email);const [salt,digest]=(a?.password||'00000000000000000000000000000000:'+ '00'.repeat(64)).split(':');if(typeof b.password!=='string'||b.password.length>128)fail(401,'Thông tin đăng nhập không hợp lệ.');const valid=timingSafeEqual(scryptSync(b.password,salt,64),Buffer.from(digest,'hex'));if(!a||!valid)fail(401,'Thông tin đăng nhập không hợp lệ.');if(p==='/api/admin-recovery'){if(a.role!=='admin')fail(401,'Thông tin đăng nhập không hợp lệ.');const result=adminMfa.recover(a.id,b.recoveryCode);audit(a.id,'mfa.recover',a.id);loginCookie(res,'');return json(result)}if(a.role==='admin')adminMfa.verify(a.id,b.otp,requireAdminMfa);issue(res,a.id);return json({ok:true})}

@@ -107,3 +107,7 @@ Tập hợp các chức năng V0.1–V0.9 thành ứng viên phát hành; xem RE
 Bản RC trước chưa được nghiệm thu về UI/UX. Dùng logo, CSS hệ thống và theme-sync từ hệ sinh thái; phân nhóm điều hướng, trang chủ dữ liệu thật, bộ lọc danh mục, trạng thái trống, thông báo trong dialog, lỗi API phụ được cách ly, minigame cập nhật thời gian tự động. Bản này vẫn là preview, không tuyên bố production. Các chức năng nâng cao, dữ liệu và tích hợp thật cần nghiệm thu riêng.
 
 Preview.2 bổ sung luồng Creator sửa hồ sơ bị từ chối có lý do và revision; checkbox tùy chọn không bắt buộc tích; đơn chưa thanh toán giữ dialog mở. Community lọc theo chuyên mục/tác giả, khu quản trị và Creator có lối tắt tới các khu vực thật. Ảnh chụp UI tự sinh từ dữ liệu thử nghiệm trong GitHub Actions; không phải ảnh của production.
+
+## Điều chỉnh kiến trúc Marketplace
+
+Trang chính duy nhất vẫn là https://fgassets.id.vn/. Platform mặc định vào kho game, bỏ landing page trùng lặp. Route #home cũ tương thích chuyển vào kho game. Catalog dùng phân trang server 24 mục, bộ lọc và thống kê thật. Trang sản phẩm có route #product-ID, thông tin phát hành, đánh giá, quyền sở hữu và sản phẩm cùng thể loại; không công khai URL tải ZIP. Chưa thay Hub hoặc triển khai.

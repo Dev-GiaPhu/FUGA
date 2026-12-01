@@ -19,11 +19,11 @@ try{
  const errors=[];const shots=process.env.FG_SCREENSHOTS_DIR;if(shots)mkdirSync(shots,{recursive:true});
  page.on('pageerror',error=>errors.push(error.message));
  await page.goto(origin);
- await page.getByRole('heading',{name:'Sáng tạo. Kết nối. Phát hành.'}).waitFor();
+ await page.getByRole('heading',{name:'Kho game'}).waitFor();
  assert.ok((await page.locator('#version').innerText()).endsWith('V'+version));
  assert.equal(await page.locator('html').getAttribute('data-site'),'platform');
  await page.waitForFunction(()=>{const img=document.querySelector('.brand-logo');return img?.complete&&img.naturalWidth>0});
- assert.equal(await page.locator('.feature-link').count(),6);if(shots)await page.screenshot({path:join(shots,'01-home-desktop.png'),fullPage:true});
+ assert.equal(await page.locator('.feature-link').count(),0);assert.equal(await page.locator('.brand').getAttribute('href'),'https://fgassets.id.vn/');if(shots)await page.screenshot({path:join(shots,'01-home-desktop.png'),fullPage:true});
  await page.locator('nav a[href="#games"]').click();
  await page.getByRole('searchbox',{name:'Tìm kiếm'}).fill('not-found');
  await page.getByText('0 / 0 sản phẩm đã công bố',{exact:true}).waitFor();
@@ -40,7 +40,7 @@ try{
  await page.getByRole('button',{name:'Nhận thưởng',exact:true}).click();
  await page.locator('#account').getByText(/15 điểm/).waitFor();
  // API phụ hỏng không làm trang chủ trắng; mục cần dữ liệu lỗi có nút thử lại.
- await page.route('**/api/social',r=>r.fulfill({status:503,json:{error:'CI: social unavailable'}}));await page.goto(origin);await page.getByRole('heading',{name:'Sáng tạo. Kết nối. Phát hành.'}).waitFor();await page.locator('nav a[href="#rewards"]').click();await page.getByRole('button',{name:'Thử lại',exact:true}).waitFor();await page.unroute('**/api/social');await page.getByRole('button',{name:'Thử lại',exact:true}).click();await page.getByRole('heading',{name:'Điểm thưởng',exact:true}).waitFor();await page.getByText('15',{exact:true}).waitFor();
+ await page.route('**/api/social',r=>r.fulfill({status:503,json:{error:'CI: social unavailable'}}));await page.goto(origin);await page.getByRole('heading',{name:'Kho game'}).waitFor();await page.locator('nav a[href="#rewards"]').click();await page.getByRole('button',{name:'Thử lại',exact:true}).waitFor();await page.unroute('**/api/social');await page.getByRole('button',{name:'Thử lại',exact:true}).click();await page.getByRole('heading',{name:'Điểm thưởng',exact:true}).waitFor();await page.getByText('15',{exact:true}).waitFor();
  await page.locator('nav a[href="#arcade"]').click();const fish=page.locator('.activity-card').filter({has:page.getByRole('heading',{name:'Fishing',exact:true})});await fish.getByRole('button',{name:'Thả câu',exact:true}).click();const reel=fish.getByRole('button',{name:'Kéo cần',exact:true});await reel.waitFor();await page.waitForFunction(()=>[...document.querySelectorAll('.activity-card button')].some(x=>x.textContent==='Kéo cần'&&!x.disabled));await reel.click();await fish.getByText('1',{exact:true}).waitFor();assert.ok((await page.locator('#account').innerText()).includes('15 điểm'));
  await page.locator('nav a[href="#rewards"]').click();
  assert.equal(await page.getByRole('button',{name:'Điểm danh',exact:true}).count(),0);
