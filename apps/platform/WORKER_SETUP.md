@@ -1,6 +1,6 @@
-# FG Platform — chuẩn bị cấu hình Cloudflare (V0.9.0-dev)
+# FG Platform — chuẩn bị cấu hình Cloudflare (1.0.0-rc.1)
 
-**Trạng thái:** mã nguồn tích lũy, chưa phải production. Không chạy deploy hiện tại. FUGA main và 3 website đang hoạt động chưa bị thay đổi. Bản Worker dùng Durable Object SQLite và R2, không cần VPS để chạy nghiệp vụ chính. Riêng ClamAV cần dịch vụ máy quét độc lập có HTTPS. Không giao dịch thật trước nghiệm thu, xác minh nhà cung cấp, quyền phân phối và điều kiện pháp lý.
+**Trạng thái:** ứng viên phát hành, chưa nghiệm thu production. Xem [RELEASE_CHECK.md](RELEASE_CHECK.md). Không chạy deploy hiện tại. FUGA main và 3 website đang hoạt động chưa bị thay đổi. Bản Worker dùng Durable Object SQLite và R2, không cần VPS để chạy nghiệp vụ chính. Riêng ClamAV cần dịch vụ máy quét độc lập có HTTPS. Không giao dịch thật trước nghiệm thu, xác minh nhà cung cấp, quyền phân phối và điều kiện pháp lý.
 
 ## 1. Kiểm thử không triển khai
 
@@ -73,7 +73,7 @@ Trong Zsh có thể dùng `read 'FG_ADMIN_EMAIL?Email Admin: '` và `read -s 'FG
 - Xác minh email thật, Stream direct upload và SRT/VTT; kiểm chữ ký, signed playback, xóa video và hạn mức chi phí. Widget ba website chỉ hiển thị trạng thái tài khoản FG và dẫn về platform, chưa phải SSO cấp quyền dữ liệu cho các app cũ.
 - Đơn hàng và kênh chi: đối soát trên merchant test account, các trạng thái timeout, hoàn tiền một phần/khác ngân hàng, hủy lệnh, khiếu nại, KYC và nghĩa vụ thuế. Hoàn tiền code hiện tại chỉ cho đơn game đủ điều kiện và các đơn `refund_required` hỗ trợ; không hoàn tiền tự động cho mọi tình huống. Chuyển tiền thật chỉ khi operator xác minh người nhận và phê duyệt từng lệnh. Dữ liệu tài chính do server lưu mã hóa; không nhập thông tin ngân hàng thật vào dữ liệu test.
 - Backup/restore production: chọn chính sách retention Durable Object SQLite và cơ chế point-in-time recovery, sao lưu R2 độc lập (không dùng bản sao public), giữ khóa mã hóa tài chính riêng; nghiệm thu phục hồi trong namespace/bucket thử nghiệm, đối soát toàn bộ order/ledger/transfer với payOS trước khi mở lại write. Không phục hồi dữ liệu production qua một endpoint web công khai. Chưa thực hiện phục hồi thực tế.
-- CI V0.7 đã kiểm tra một số luồng Chromium và mobile; cần mở rộng accessibility, tải/concurrency, bảo mật, review mã và kiểm tra điều khoản sử dụng, quyền phân phối, privacy, pháp lý. Chưa xác minh ba website cũ sau khi link. Các tính năng mở rộng như OAuth đầy đủ, phân chia doanh thu đội, referral và minigame nâng cao không được đánh dấu hoàn thành. Bản hiện tại vẫn là development.
+- CI V0.7 đã kiểm tra một số luồng Chromium và mobile; cần mở rộng accessibility, tải/concurrency, bảo mật, review mã và kiểm tra điều khoản sử dụng, quyền phân phối, privacy, pháp lý. Chưa xác minh ba website cũ sau khi link. OAuth Google đã có nhưng chưa nghiệm thu nhà cung cấp thật; SSO cấp quyền API cho từng app, phân chia doanh thu đội, referral và minigame nâng cao không được đánh dấu hoàn thành.
 - GitHub: đã commit mã sản phẩm và chạy CI trên `feature/fg-platform`. Không đưa nội dung AI-context/hội thoại lên repo Public và không merge `main`.
 
 Tài liệu tham chiếu: https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/ ; https://developers.cloudflare.com/r2/api/workers/workers-api-reference/ ; https://developers.cloudflare.com/stream/ ; https://developers.cloudflare.com/workers/configuration/secrets/ ; https://developers.cloudflare.com/workers/configuration/routing/custom-domains/ ; https://payos.vn/docs/api/ .

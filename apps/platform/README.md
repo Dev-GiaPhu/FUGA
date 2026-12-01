@@ -1,6 +1,6 @@
-# FG Platform — 0.9.0-dev
+# FG Platform — 1.0.0-rc.1
 
-Ứng dụng bổ sung trong `apps/platform/` của FUGA, không sửa các ứng dụng Free Games, IdeaForge và Hub. Node.js 22.13+ (kiểm tra bằng 22.16), SQLite tích hợp. Không cần npm dependencies. **Bản tích hợp phát triển; chưa đủ điều kiện production.** Node/SQLite vẫn là runtime local; Worker có adapter Durable Objects và R2 riêng. Xem `WORKER_SETUP.md` cho cấu hình tập trung và cổng phát hành.
+Ứng dụng bổ sung trong `apps/platform/` của FUGA, không sửa các ứng dụng Free Games, IdeaForge và Hub. Node.js 22.13+ (kiểm tra bằng 22.16), SQLite tích hợp. Không cần npm dependencies. **Ứng viên phát hành; chưa nghiệm thu production.** Xem [RELEASE_CHECK.md](RELEASE_CHECK.md) để biết điều kiện nghiệm thu và các phần còn mở. Node/SQLite vẫn là runtime local; Worker có adapter Durable Objects và R2 riêng. Xem `WORKER_SETUP.md` cho cấu hình tập trung và cổng phát hành.
 
 ## Chạy thử local
 
@@ -97,3 +97,7 @@ Google OAuth PKCE, token RS256/JWKS, nonce/state một lần, cookie host-only v
 Quản trị tài khoản: tìm kiếm phân trang, khóa/mở khóa thành viên, thu hồi session, lý do và nhật ký kiểm duyệt. Không sửa số dư, quyền sở hữu hoặc trạng thái đơn hàng; không cho khóa tài khoản Admin qua giao diện.
 
 Marketplace smoke test kiểm tra thao tác trên Chromium từ Creator, upload, quét adapter, duyệt, mua bằng điểm/VNĐ giả lập, tải ZIP, review, doanh thu và khóa/mở tài khoản. Không kết nối cổng tiền thật trong test. Đơn creation_unknown có nút đối soát lại; nút mua tiền thật hiển thị trạng thái chưa kích hoạt khi dịch vụ tắt.
+
+## 1.0.0-rc.1
+
+Tập hợp các chức năng V0.1–V0.9 thành ứng viên phát hành; xem RELEASE_CHECK.md. Kiểm thử trên GitHub Actions theo đúng HEAD, không deploy và không dùng secrets thật. Các kết quả mô tả ở mốc cũ ở trên là lịch sử, không phải trạng thái hiện tại.

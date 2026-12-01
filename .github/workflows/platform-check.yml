@@ -65,6 +65,10 @@ jobs:
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Kiểm tra bundle Worker (dry-run, không triển khai)
         run: npm run cf:check
+      - name: Xác minh Wrangler hỗ trợ nạp secrets cùng bản phát hành
+        run: |
+          help=$(npx wrangler deploy --help)
+          grep -Fq -- '--secrets-file' <<< "$help"
       - name: Kiểm thử workerd local và Durable Object SQLite
         run: node scripts/worker-smoke.mjs
   legacy:
