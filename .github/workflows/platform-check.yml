@@ -55,6 +55,7 @@ jobs:
         with:
           name: fg-platform-ui-preview
           path: apps/platform/.ui-screenshots/*.png
+          include-hidden-files: true
           retention-days: 7
           if-no-files-found: warn
   worker:
