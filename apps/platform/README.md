@@ -137,3 +137,5 @@ Creator có hồ sơ cập nhật sản phẩm đã công bố tách khỏi bả
 Asset nhập từ Sheet mặc định là nguồn tham khảo. Admin có thể bật phân phối điểm/miễn phí sau khi xác minh quyền phân phối lại và duyệt ZIP; mã hồ sơ xác minh, giá, revision và nhật ký quản trị. Dừng cấp quyền mới không xóa quyền đã cấp; nếu file phải thu hồi thì quản trị viên cần từ chối build. Build của bản cập nhật mới chỉ hiện và tải được sau khi duyệt hồ sơ phát hành, không chỉ quét sạch. Build cũ đã công bố giữ nguyên.
 
 Thư viện và mục đã lưu dùng truy vấn riêng, phân trang server và quyền sở hữu (không phụ thuộc 200 mục mới). Code Challenge xoay 30 câu hỏi theo 10 ngày, giải thích sau khi nộp, mỗi ngày một lượt và chặn nộp câu hỏi của ngày cũ.
+
+Ảnh Asset từ Sheet: xác minh công thức IMAGE tại F2 tham chiếu J2 trước khi đọc cột J, chỉ nhận URL HTTPS từ CDN Unity hoặc itch.io đã đối chiếu, bỏ query/hash, không đọc link tải. Ảnh nội bộ đã kiểm duyệt luôn ưu tiên. Không proxy/tải ảnh tùy ý từ server.

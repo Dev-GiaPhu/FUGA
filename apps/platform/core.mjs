@@ -1,7 +1,7 @@
 import { multipart } from './multipart.mjs';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { normalizeTheme, defaultTheme } from './public/theme.mjs';
-import { fetchSheetAssets,assetIdentity } from './sheets.mjs';
+import { fetchSheetAssets,assetIdentity,publicCover } from './sheets.mjs';
 import { expansion } from './expansion.mjs';
 import { social } from './social.mjs';
 import { rewardPolicy } from './rewards.mjs';
@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS theme_revisions(id INTEGER PRIMARY KEY,actor INTEGER 
 CREATE TABLE IF NOT EXISTS sheet_assets(source_key TEXT PRIMARY KEY,product_id INTEGER NOT NULL REFERENCES products(id));
 CREATE TABLE IF NOT EXISTS sheet_distribution(product_id INTEGER PRIMARY KEY REFERENCES products(id),revision INTEGER NOT NULL,enabled INTEGER NOT NULL,license TEXT NOT NULL,reference TEXT NOT NULL,updated TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS release_build_gates(product_id INTEGER NOT NULL REFERENCES products(id),version TEXT NOT NULL,visible INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(product_id,version));
+CREATE TABLE IF NOT EXISTS sheet_asset_covers(product_id INTEGER PRIMARY KEY REFERENCES products(id),url TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sheet_asset_state(product_id INTEGER PRIMARY KEY REFERENCES products(id),last_seen TEXT NOT NULL,missing_runs INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS sheet_sync_runs(id INTEGER PRIMARY KEY,created TEXT NOT NULL,added INTEGER NOT NULL,updated INTEGER NOT NULL,unchanged INTEGER NOT NULL,missing INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS backup_runs(id INTEGER PRIMARY KEY,created TEXT NOT NULL,state TEXT NOT NULL,detail TEXT NOT NULL);
@@ -125,6 +126,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
     if(seen.has(key))continue;seen.add(key);const old=byKey.get(key);let pid;
     if(old){pid=old.id;if(old.title!==title||old.category!==category||old.url!==url||old.engine!==engine){run('UPDATE products SET title=?,category=?,url=?,engine=? WHERE id=?',title,category,url,engine,pid);updated++}else unchanged++}
     else{const n=run('INSERT INTO products(owner_id,kind,title,description,category,engine,platform,version,license,url,video,caption,price,status,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,'asset',title,'Danh mục nguồn chính thức. Giá và quyền sử dụng xem tại cửa hàng gốc; FG không phân phối lại file.',category,engine,'Kiểm tra tương thích tại nguồn','Xem nguồn chính thức','Kiểm tra giấy phép tại nguồn chính thức',url,'','',0,'pending',date());pid=Number(n.lastInsertRowid);run('INSERT INTO sheet_assets VALUES(?,?)',url,pid);added++}
+    if(Object.hasOwn(item,'cover')){const cover=publicCover(item.cover);if(cover)run('INSERT INTO sheet_asset_covers VALUES(?,?) ON CONFLICT(product_id) DO UPDATE SET url=excluded.url',pid,cover);else run('DELETE FROM sheet_asset_covers WHERE product_id=?',pid)}
     run('INSERT INTO sheet_asset_state VALUES(?,?,0) ON CONFLICT(product_id) DO UPDATE SET last_seen=excluded.last_seen,missing_runs=0',pid,date());
    }
    if(existing.length&&!seen.size)fail(409,'Không còn nguồn hợp lệ; giữ nguyên danh mục.');
@@ -132,7 +134,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    run('INSERT INTO sheet_sync_runs(created,added,updated,unchanged,missing) VALUES(?,?,?,?,?)',date(),added,updated,unchanged,missing);audit(id,'assets.sync',added+updated);return {added,updated,unchanged,missing};
   })}finally{syncing=false}}
  const timer=Number.isInteger(syncMinutes)&&syncMinutes>=5?setInterval(()=>{const owner=get("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1");if(owner)syncAssets(owner.id).catch(e=>console.error('Đồng bộ thất bại:',e.message))},syncMinutes*60000):null;timer?.unref();
- const handle=async(req,res)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://*.cloudflarestream.com; connect-src 'self' https://upload.videodelivery.net; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");res.setHeader('Cache-Control','no-store');
+ const handle=async(req,res)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://i.ytimg.com https://assetstorev1-prd-cdn.unity3d.com https://img.itch.zone; frame-src https://www.youtube-nocookie.com https://*.cloudflarestream.com; connect-src 'self' https://upload.videodelivery.net; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");res.setHeader('Cache-Control','no-store');
   const json=(v,s=200)=>{res.writeHead(s,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(v))};
   try{const u=new URL(req.url,origin),p=u.pathname,m=req.method;const ip=trustTunnel&&typeof req.headers['cf-connecting-ip']==='string'&&/^[a-f0-9:.]{2,45}$/i.test(req.headers['cf-connecting-ip'])?req.headers['cf-connecting-ip']:req.socket.remoteAddress||'unknown';limit('ip:'+ip,240,60000);
    if(!p.startsWith('/api/')){if(m!=='GET'||!files.has(p))return json({error:'Không tìm thấy.'},404);const [f,t]=files.get(p);res.writeHead(200,{'Content-Type':t});return res.end(await staticFile(f))}

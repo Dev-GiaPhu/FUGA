@@ -1,6 +1,8 @@
 import {createSign} from 'node:crypto';
 // Chỉ nhập danh mục công khai; không đọc cột LINK DOWLOAD hay danh tính người đóng góp.
 export function assetIdentity(raw){const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||!['assetstore.unity.com','www.fab.com','fab.com','www.unrealengine.com','unrealengine.com'].includes(u.hostname))return null;const id=u.hostname==='assetstore.unity.com'&&u.pathname.match(/-(\d+)\/?$/)?.[1];const fab=/^(?:www\.)?fab\.com$/.test(u.hostname)&&u.pathname.match(/\/listings\/([a-f0-9-]{36})/i)?.[1];u.hash='';u.search='';return id?'unity:'+id:fab?'fab:'+fab.toLowerCase():u.href;}
+// Chỉ ảnh CDN công khai đã đối chiếu trong Sheet; không tải URL từ phía server.
+export function publicCover(raw){try{if(typeof raw!=='string'||raw.length>1500)return null;const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.port||!['assetstorev1-prd-cdn.unity3d.com','img.itch.zone'].includes(u.hostname)||u.pathname==='/')return null;u.search='';u.hash='';return u.href}catch{return null}}
 export function parseSheetAssets(data){
  const sheet=data?.sheets?.[0]?.data?.[0]?.rowData||[];
  if(!sheet.length)return [];
@@ -8,6 +10,7 @@ export function parseSheetAssets(data){
  const idx=header.findIndex(c=>String(c.formattedValue||'').trim().toUpperCase()==='NGUỒN CHÍNH THỨC');
  const categoryIdx=header.findIndex(c=>String(c.formattedValue||'').trim().toUpperCase()==='LOẠI ASSET');
  if(idx<0||categoryIdx<0)throw Object.assign(Error('Không tìm thấy cột nguồn hoặc loại Asset.'),{status:422});
+ const coverIdx=header.findIndex(c=>c.formattedValue==='URL ẢNH CÔNG KHAI');
  const unique=new Map();
  for(const r of sheet.slice(1)){
   const cell=r.values?.[idx],category=String(r.values?.[categoryIdx]?.formattedValue||'Asset').trim().slice(0,60)||'Asset';
@@ -16,7 +19,7 @@ export function parseSheetAssets(data){
   // Allowlist các nguồn chính thức; tránh đưa URL bất kỳ hoặc URL tải trực tiếp lên catalog.
   if(url.protocol!=='https:'||url.username||url.password||!['assetstore.unity.com','www.fab.com','fab.com','www.unrealengine.com','unrealengine.com'].includes(url.hostname))continue;
   url.hash='';url.search='';const display=String(cell.formattedValue||'').trim();const title=(display.startsWith('https:')||!display?decodeURIComponent(url.pathname.split('/').filter(Boolean).at(-1)||'Asset').replace(/-/g,' '):display.replace(/\s*\|[^|]*\|\s*Unity Asset Store$/i,'').replace(/\s*\|\s*Unity Asset Store$/i,'')).slice(0,120);
-  unique.set(url.href,{key:url.href,url:url.href,title,category});
+  unique.set(url.href,{key:url.href,url:url.href,title,category,...(coverIdx>=0?{cover:publicCover(r.values?.[coverIdx]?.formattedValue||r.values?.[coverIdx]?.hyperlink)}:{})});
  }
  return [...unique.values()];
 }
@@ -42,10 +45,16 @@ return async function fetchSheetAssets(){
  const rowCount=sheet?.properties?.gridProperties?.rowCount;
  if(category<0||source<0||!Number.isSafeInteger(rowCount)||rowCount<1||rowCount>20000)throw Object.assign(Error('Không xác minh được header hoặc giới hạn hàng của Assets Game.'),{status:422});
  const col=i=>{let s='';for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s};
- const rows=[{values:[{formattedValue:'Loại Asset'},{formattedValue:'NGUỒN CHÍNH THỨC'}]}];
- for(let first=2;first<=rowCount;first+=500){const last=Math.min(rowCount,first+499),ranges=[category,source].map(i=>"'Assets Game'!"+col(i)+first+':'+col(i)+last),d=await requestSheet(ranges,mask),grids=d.sheets?.find(x=>x.properties?.title==='Assets Game')?.data;if(!Array.isArray(grids))throw Object.assign(Error('Sheet không trả đầy đủ dữ liệu.'),{status:502});
+ // Cấu trúc thật của Assets Game: F hiển thị IMAGE(J2;1). Chỉ đọc J khi công thức này được xác minh, không đọc cột tải.
+ let cover=false;
+ if(rowCount>=2&&sheet.properties.gridProperties.columnCount>=10&&String(values[5]?.formattedValue||'').trim().toUpperCase()==='HÌNH ẢNH'&&category!==9&&source!==9&&['','URL ẢNH CÔNG KHAI'].includes(String(values[9]?.formattedValue||'').trim().toUpperCase())){
+  const f=await requestSheet(["'Assets Game'!F2:F2"],'sheets(data(rowData(values(userEnteredValue(formulaValue)))) )'.replace(/ /g,''));
+  cover=/\bIMAGE\(\s*\$?J\$?2\s*[;,)]/i.test(f.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values?.[0]?.userEnteredValue?.formulaValue||'');
+ }
+ const rows=[{values:[{formattedValue:'Loại Asset'},{formattedValue:'NGUỒN CHÍNH THỨC'},...(cover?[{formattedValue:'URL ẢNH CÔNG KHAI'}]:[])]}];
+ for(let first=2;first<=rowCount;first+=500){const last=Math.min(rowCount,first+499),ranges=[category,source,...(cover?[9]:[])].map(i=>"'Assets Game'!"+col(i)+first+':'+col(i)+last),d=await requestSheet(ranges,mask),grids=d.sheets?.find(x=>x.properties?.title==='Assets Game')?.data;if(!Array.isArray(grids))throw Object.assign(Error('Sheet không trả đầy đủ dữ liệu.'),{status:502});
   const valuesAt=(column,row)=>{const block=grids.find(g=>(g.startColumn||0)===column);if(!block)throw Object.assign(Error('Sheet thiếu cột yêu cầu.'),{status:502});return block.rowData?.[row-(block.startRow||0)-1]?.values?.[0]||{}};
-  for(let row=first;row<=last;row++)rows.push({values:[valuesAt(category,row),valuesAt(source,row)]});
+  for(let row=first;row<=last;row++)rows.push({values:[valuesAt(category,row),valuesAt(source,row),...(cover?[valuesAt(9,row)]:[])]});
  }
  return parseSheetAssets({sheets:[{data:[{rowData:rows}]}]});
 }
