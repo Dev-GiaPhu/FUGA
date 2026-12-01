@@ -43,6 +43,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Kiểm thử giao diện và nghiệp vụ người dùng
         run: node --experimental-sqlite scripts/browser-smoke.mjs
+      - name: Kiểm thử luồng cửa hàng và quản trị từ trình duyệt
+        run: node --experimental-sqlite scripts/marketplace-smoke.mjs
       - name: Kiểm thử tích hợp ba website cũ trong trình duyệt
         run: node scripts/ecosystem-smoke.mjs
   worker:

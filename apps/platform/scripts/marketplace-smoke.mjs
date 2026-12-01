@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {chromium} from 'playwright';
+import {makeApp} from '../server.mjs';
+const dir=mkdtempSync(join(tmpdir(),'fg-marketplace-')),origin='http://127.0.0.1:8791';
+const zip=Buffer.from('UEsDBBQAAAAIAKh2gV3QegueEgAAABAAAAAKAAAAUkVBRE1FLnR4dAtJLS5RiPIMUEjLrCgpLUoFAFBLAQIUAxQAAAAIAKh2gV3QegueEgAAABAAAAAKAAAAAAAAAAAAAACAAQAAAABSRUFETUUudHh0UEsFBgAAAAABAAEAOAAAADoAAAAAAA==','base64');
+let paid=false;
+// Dịch vụ giả lập chỉ tồn tại trong tiến trình test, không thực hiện chuyển tiền hoặc quét file thật.
+const provider={async create(o){return {id:'test-'+o.id,url:'https://checkout.example.test/'+o.id}},async get(o){return {id:'test-'+o.id,orderCode:o.id,amount:o.amount,amountPaid:paid?o.amount:0,status:paid?'PAID':'PENDING'}},verify(){return false}};
+const app=makeApp({path:':memory:',storageDirectory:dir,origin,secure:false,provider,scanner:async()=> 'clean',feeBps:1000,payoutEnabled:true,mailer:null,google:null,mediaProvider:null,settlementProvider:null,requireAdminMfa:false,requireVerified:false});
+app.createUser('admin@ci.test','CI Admin','password-admin-ci-123','admin');
+app.createUser('seller@ci.test','CI Seller','password-seller-ci-123');
+app.createUser('buyer@ci.test','CI Buyer','password-buyer-ci-123');
+let browser;
+try{
+ await new Promise((resolve,reject)=>{app.server.once('error',reject);app.server.listen(8791,'127.0.0.1',resolve)});
+ browser=await chromium.launch({headless:true});
+ const errors=[];
+ async function signIn(email,password,name){const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());await page.goto(origin);await page.locator('#account').getByRole('button',{name:'Đăng nhập',exact:true}).click();const d=page.locator('#dialog');await d.locator('[name=email]').fill(email);await d.locator('[name=password]').fill(password);await d.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.locator('#account').getByText(new RegExp(name)).waitFor();return page}
+ const seller=await signIn('seller@ci.test','password-seller-ci-123','CI Seller'),buyer=await signIn('buyer@ci.test','password-buyer-ci-123','CI Buyer'),admin=await signIn('admin@ci.test','password-admin-ci-123','CI Admin');
+ const section=(page,title)=>page.locator('section.card').filter({has:page.getByRole('heading',{name:title,exact:true})});
+ async function nav(page,id){await page.locator('nav a[href="#'+id+'"]').click()}
+ async function submit(title,price,version){
+  await nav(seller,'creator');const form=section(seller,'Đăng sản phẩm').locator('form');for(const [k,v] of Object.entries({title,description:'Bản game thử nghiệm CI',category:'Puzzle',engine:'Unity',platform:'Windows',version,license:'Tự sở hữu',price:String(price)}))await form.locator('[name='+k+']').fill(v);
+  await form.locator('[name=rights]').check();await form.getByRole('button',{name:'Gửi kiểm duyệt',exact:true}).click();await section(seller,title).waitFor();
+  if(price===0){await section(seller,title).getByRole('button',{name:'Đặt giá VNĐ',exact:true}).click();const d=seller.locator('#dialog');await d.locator('[name=amount]').fill('20000');await d.getByRole('button',{name:'Lưu giá',exact:true}).click();await d.waitFor({state:'hidden'});}
+  await section(seller,title).getByRole('button',{name:'Quản lý build ZIP',exact:true}).click();const d=seller.locator('#dialog');await d.locator('input[placeholder="Phiên bản, ví dụ 1.0.1"]').fill(version);await d.locator('input[type=file]').setInputFiles({name:'game.zip',mimeType:'application/zip',buffer:zip});await d.getByRole('button',{name:'Tải lên',exact:true}).click();await d.getByText(new RegExp(version+' · quarantine')).waitFor();await d.getByRole('button',{name:'Đóng',exact:true}).click();
+ }
+ async function approve(title,version){await admin.reload();await nav(admin,'admin');const build=section(admin,title+' · '+version);await build.getByRole('button',{name:'Quét mã độc',exact:true}).click();await build.getByRole('button',{name:'Duyệt build',exact:true}).click();await section(admin,title).getByRole('button',{name:'Phê duyệt',exact:true}).click();await section(admin,title).waitFor({state:'detached'});}
+ await submit('CI Points Game',10,'1.0');
+ await buyer.reload();await nav(buyer,'games');assert.equal(await section(buyer,'CI Points Game').count(),0);
+ await approve('CI Points Game','1.0');
+ await nav(buyer,'rewards');await buyer.getByRole('button',{name:'Điểm danh',exact:true}).click();await buyer.getByRole('button',{name:'Nhận thưởng',exact:true}).click();await buyer.locator('#account').getByText(/15 điểm/).waitFor();
+ await buyer.reload();await nav(buyer,'games');await section(buyer,'CI Points Game').getByRole('button',{name:'Xem chi tiết',exact:true}).click();const d=buyer.locator('#dialog');await d.getByRole('button',{name:'Đổi 10 điểm',exact:true}).click();await d.waitFor({state:'hidden'});await buyer.locator('#account').getByText(/5 điểm/).waitFor();
+ await nav(buyer,'library');await section(buyer,'CI Points Game').getByRole('button',{name:'Các bản tải xuống',exact:true}).click();const downloaded=buyer.waitForEvent('download');await d.getByRole('link',{name:'Tải ZIP',exact:true}).click();const file=await downloaded;assert.deepEqual(readFileSync(await file.path()),zip);await d.getByRole('button',{name:'Đóng',exact:true}).click();
+ await nav(buyer,'games');await section(buyer,'CI Points Game').getByRole('button',{name:'Xem chi tiết',exact:true}).click();await d.locator('[name=body]').fill('Đã tải và chơi bản CI.');await d.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();await d.waitFor({state:'hidden'});await section(buyer,'CI Points Game').getByText('5.0 / 5',{exact:true}).waitFor();
+ await submit('CI Paid Game',0,'1.1');await approve('CI Paid Game','1.1');
+ await buyer.reload();await nav(buyer,'games');await section(buyer,'CI Paid Game').getByRole('button',{name:'Xem chi tiết',exact:true}).click();await d.getByRole('button',{name:/Mua game ·/}).click();await d.getByRole('link',{name:'Mở cổng thanh toán',exact:true}).waitFor();assert.equal(await d.getByRole('link',{name:'Mở cổng thanh toán',exact:true}).getAttribute('href').then(x=>new URL(x).hostname),'checkout.example.test');paid=true;await d.getByRole('button',{name:'Kiểm tra trạng thái',exact:true}).click();await d.waitFor({state:'hidden'});await nav(buyer,'library');await section(buyer,'CI Paid Game').waitFor();
+ // Người mua bằng VNĐ vẫn giữ nguyên điểm thưởng; seller có doanh thu chờ giữ theo quy định.
+ await buyer.locator('#account').getByText(/5 điểm/).waitFor();await seller.reload();await nav(seller,'creator');const revenue=await seller.evaluate(async()=>await (await fetch('/api/commerce')).json());assert.equal(revenue.revenue.pending,18000);
+ // Quản trị khóa/mở tài khoản qua giao diện; quyền đã mua và dữ liệu không bị xóa.
+ await admin.reload();await nav(admin,'admin');await admin.getByRole('button',{name:'Quản lý tài khoản',exact:true}).click();const ad=admin.locator('#dialog');await ad.locator('[name=q]').fill('buyer@ci.test');await ad.getByRole('button',{name:'Tìm kiếm',exact:true}).click();await ad.getByText('buyer@ci.test',{exact:true}).waitFor();await ad.getByRole('button',{name:'Khóa',exact:true}).click();await ad.locator('[name=reason]').fill('Kiểm thử quyền quản trị');await ad.getByRole('button',{name:'Xác nhận',exact:true}).click();await ad.getByText('Đã khóa',{exact:true}).waitFor();assert.equal(await buyer.evaluate(async()=> (await fetch('/api/me')).status),401);
+ await ad.getByRole('button',{name:'Mở khóa',exact:true}).click();await ad.locator('[name=reason]').fill('Hoàn thành kiểm thử');await ad.getByRole('button',{name:'Xác nhận',exact:true}).click();await ad.getByText('Đang hoạt động',{exact:true}).waitFor();await buyer.reload();assert.equal(await buyer.evaluate(async()=> (await fetch('/api/me')).status),401);
+ assert.deepEqual(errors,[]);
+ console.log('PASS: Creator → upload ZIP → kiểm duyệt → mua bằng điểm/VNĐ giả lập → download → review → doanh thu → quản trị tài khoản.');
+}finally{if(browser)await browser.close();await new Promise(r=>app.server.close(r));app.close();rmSync(dir,{recursive:true,force:true})}
