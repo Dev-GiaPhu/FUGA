@@ -42,11 +42,21 @@ jobs:
           npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Kiểm thử giao diện và nghiệp vụ người dùng
+        env:
+          FG_SCREENSHOTS_DIR: .ui-screenshots
         run: node --experimental-sqlite scripts/browser-smoke.mjs
       - name: Kiểm thử luồng cửa hàng và quản trị từ trình duyệt
         run: node --experimental-sqlite scripts/marketplace-smoke.mjs
       - name: Kiểm thử tích hợp ba website cũ trong trình duyệt
         run: node scripts/ecosystem-smoke.mjs
+      - name: Lưu ảnh chụp giao diện từ dữ liệu test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fg-platform-ui-preview
+          path: apps/platform/.ui-screenshots/*.png
+          retention-days: 7
+          if-no-files-found: warn
   worker:
     runs-on: ubuntu-latest
     timeout-minutes: 12

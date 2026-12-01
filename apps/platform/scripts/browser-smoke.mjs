@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
+import {mkdtempSync,rmSync,readFileSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
@@ -16,14 +16,14 @@ try{
  await new Promise((resolve,reject)=>{app.server.once('error',reject);app.server.listen(8788,'127.0.0.1',resolve)});
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:1440,height:900}});
- const errors=[];
+ const errors=[];const shots=process.env.FG_SCREENSHOTS_DIR;if(shots)mkdirSync(shots,{recursive:true});
  page.on('pageerror',error=>errors.push(error.message));
  await page.goto(origin);
  await page.getByRole('heading',{name:'Sáng tạo. Kết nối. Phát hành.'}).waitFor();
  assert.ok((await page.locator('#version').innerText()).endsWith('V'+version));
  assert.equal(await page.locator('html').getAttribute('data-site'),'platform');
  await page.waitForFunction(()=>{const img=document.querySelector('.brand-logo');return img?.complete&&img.naturalWidth>0});
- assert.equal(await page.locator('.feature-link').count(),6);
+ assert.equal(await page.locator('.feature-link').count(),6);if(shots)await page.screenshot({path:join(shots,'01-home-desktop.png'),fullPage:true});
  await page.locator('nav a[href="#games"]').click();
  await page.getByRole('searchbox',{name:'Tìm kiếm'}).fill('not-found');
  await page.getByText('0 / 0 sản phẩm đã công bố',{exact:true}).waitFor();
@@ -39,12 +39,16 @@ try{
  await page.getByRole('button',{name:'Điểm danh',exact:true}).click();
  await page.getByRole('button',{name:'Nhận thưởng',exact:true}).click();
  await page.locator('#account').getByText(/15 điểm/).waitFor();
+ // API phụ hỏng không làm trang chủ trắng; mục cần dữ liệu lỗi có nút thử lại.
+ await page.route('**/api/social',r=>r.fulfill({status:503,json:{error:'CI: social unavailable'}}));await page.goto(origin);await page.getByRole('heading',{name:'Sáng tạo. Kết nối. Phát hành.'}).waitFor();await page.locator('nav a[href="#rewards"]').click();await page.getByRole('button',{name:'Thử lại',exact:true}).waitFor();await page.unroute('**/api/social');await page.getByRole('button',{name:'Thử lại',exact:true}).click();await page.getByRole('heading',{name:'Điểm thưởng',exact:true}).waitFor();await page.getByText('15',{exact:true}).waitFor();
+ await page.locator('nav a[href="#arcade"]').click();const fish=page.locator('.activity-card').filter({has:page.getByRole('heading',{name:'Fishing',exact:true})});await fish.getByRole('button',{name:'Thả câu',exact:true}).click();const reel=fish.getByRole('button',{name:'Kéo cần',exact:true});await reel.waitFor();await page.waitForFunction(()=>[...document.querySelectorAll('.activity-card button')].some(x=>x.textContent==='Kéo cần'&&!x.disabled));await reel.click();await fish.getByText('1',{exact:true}).waitFor();assert.ok((await page.locator('#account').innerText()).includes('15 điểm'));
+ await page.locator('nav a[href="#rewards"]').click();
  assert.equal(await page.getByRole('button',{name:'Điểm danh',exact:true}).count(),0);
  await page.locator('nav a[href="#community"]').click();
  await page.locator('[name=title]').fill('CI Devlog');
  await page.locator('[name=body]').fill('Kiểm thử đăng bài từ trình duyệt.');
  await page.getByRole('button',{name:'Đăng bài',exact:true}).click();
- await page.getByText('CI Devlog',{exact:true}).waitFor();
+ await page.getByText('CI Devlog',{exact:true}).waitFor();await page.getByRole('searchbox',{name:'Tìm bài viết'}).fill('zzzz');await page.getByText('Chưa có bài viết phù hợp',{exact:true}).waitFor();await page.getByRole('searchbox',{name:'Tìm bài viết'}).fill('CI Devlog');await page.getByText('CI Devlog',{exact:true}).waitFor();
  await page.locator('#theme').click();
  const mode=await page.locator('html').getAttribute('data-theme');
  await page.reload();
@@ -53,7 +57,7 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.locator('nav a[href="#games"]').click();
  await page.getByRole('heading',{name:'Kho game',exact:true}).waitFor();
- assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots)await page.screenshot({path:join(shots,'02-store-mobile.png'),fullPage:true});
  assert.equal(await page.locator('nav a[href="#admin"]').count(),0);
  await page.locator('#account').getByRole('button',{name:'Đăng xuất',exact:true}).click();
  await page.locator('#account').getByRole('button',{name:'Đăng nhập',exact:true}).waitFor();
@@ -65,7 +69,7 @@ try{
  await dialog.getByRole('button',{name:'Đăng nhập',exact:true}).click();
  await page.locator('nav a[href="#admin"]').click();
  const studio=page.locator('#appearance-studio');
- await studio.waitFor();
+ await studio.waitFor();if(shots)await page.screenshot({path:join(shots,'03-admin-desktop.png'),fullPage:false});
  const initial=await page.evaluate(async()=>await (await fetch('/api/public-theme')).json());
  await studio.getByRole('button',{name:'Xanh đại dương',exact:true}).click();
  assert.equal((await page.evaluate(async()=>await (await fetch('/api/public-theme')).json())).id,initial.id);
