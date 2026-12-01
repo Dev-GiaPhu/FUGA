@@ -46,7 +46,7 @@ try{
  for(const [host,site] of Object.entries(sources)){
   await page.goto(host+'/',{waitUntil:'domcontentloaded'});
   await page.locator('#fg-account-widget').getByText('FG · CI Student',{exact:true}).waitFor();
-  assert.equal(await page.locator('#fg-account-widget').getAttribute('href'),origin+'/#portfolio');
+  assert.equal(await page.locator('#fg-account-widget').getAttribute('href'),origin+'/?from='+site+'#portfolio');
   const token=site==='hub'?'--accent':'--orange';
   await page.waitForFunction(t=>getComputedStyle(document.documentElement).getPropertyValue(t).trim()==='#1d4ed8',token);
   await page.evaluate(()=>window.FGEcosystemTheme.save('dark'));
