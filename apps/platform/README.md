@@ -131,3 +131,5 @@ Game Jam mới có chủ đề/thể lệ, lịch nộp bài và bình chọn, t
 Portfolio có hồ sơ cấu trúc, trạng thái hợp tác, website/GitHub, kỹ năng, kinh nghiệm, 30 dự án cá nhân, sản phẩm đã công bố và xem trước riêng tư; không hiển thị email. Premium Analytics có số liệu 30 ngày từ quyền sở hữu và đơn thanh toán thật, không tạo lượt xem giả. Gói hiện có giữ nguyên quyền/giá.
 
 Admin Dashboard tách thành 10 khu vực có route riêng và tổng quan hàng đợi; danh sách có tìm kiếm và phân trang 20 mục trong tập dữ liệu API hiện hữu. Giữ nguyên kiểm soát quyền API, luồng tài chính/MFA và Appearance Studio. Chưa thay đổi giới hạn truy vấn các hàng đợi Admin phía server.
+
+Creator có hồ sơ cập nhật sản phẩm đã công bố tách khỏi bản đang bán: nháp, gửi duyệt, rút, từ chối, duyệt đúng revision, kiểm build đúng phiên bản, lịch sử phát hành công khai. Không thay giá, ID, quyền sở hữu hoặc đơn hàng. Ảnh bìa sau công bố vẫn cần quy trình kiểm duyệt riêng.

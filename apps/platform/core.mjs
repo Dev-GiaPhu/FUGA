@@ -21,6 +21,7 @@ import {missions} from './missions.mjs';
 import {teamWorkspace} from './team-workspace.mjs';
 import {jamContest} from './jam-contest.mjs';
 import {portfolios} from './portfolio.mjs';
+import {releases} from './releases.mjs';
 import {arcadeWorld} from './arcade-world.mjs';
 import pkg from './package.json' with {type:'json'};
 const version=pkg.version;
@@ -96,6 +97,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const extra=expansion({db,get,all,run,tx,fail,str,integer,date,audit,requireProduct,provider,storageDirectory,storageFactory,scanner,feeBps,payoutEnabled:payoutEnabled||!!(settlementProvider&&provider),membership:membershipService});
  const uploads=multipart({db,get,all,run,tx,fail,str,integer,date,audit,storage:multipartStorage,verified:identityService.verified});
  const contests=jamContest({db,get,all,run,tx,fail,str,integer,date,audit,requireProduct});
+ const releaseService=releases({db,get,all,run,tx,fail,str,integer,https,video,date,audit,approvedBuild:extra.approvedBuild});
  const community=social({db,get,all,run,tx,fail,str,integer,date,day,requireProduct});
  const teamsWorkspace=teamWorkspace({db,get,all,run,tx,fail,str,integer,date,audit});
  const rewardService=rewardPolicy({db,get,all,run,tx,fail,integer,day,date,audit,balance,grant});
@@ -147,7 +149,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(m==='GET'&&/^\/api\/products\/\d+$/.test(p)){
     const id=integer(Number(p.split('/').pop()),1,1e12),row=get(publicSelect+' AND p.id=?',id);if(!row)fail(404,'Sản phẩm chưa được công bố hoặc không tồn tại.');
     const product=images.attach(videoService.attach('product',extra.extendProducts([row])))[0],me=session(req);
-    return json({product,owned:!!(me&&get('SELECT 1 FROM library WHERE user_id=? AND product_id=?',me.id,id)),own:me?.id===get('SELECT owner_id FROM products WHERE id=?',id).owner_id,versions:all("SELECT version,size,created FROM builds WHERE product_id=? AND state='approved' ORDER BY id DESC LIMIT 50",id),related:images.attach(videoService.attach('product',extra.extendProducts(all(publicSelect+' AND p.kind=? AND p.category=? AND p.id<>? ORDER BY p.id DESC LIMIT 4',row.kind,row.category,id))))});
+    return json({product,releases:releaseService.history(id),owned:!!(me&&get('SELECT 1 FROM library WHERE user_id=? AND product_id=?',me.id,id)),own:me?.id===get('SELECT owner_id FROM products WHERE id=?',id).owner_id,versions:all("SELECT version,size,created FROM builds WHERE product_id=? AND state='approved' ORDER BY id DESC LIMIT 50",id),related:images.attach(videoService.attach('product',extra.extendProducts(all(publicSelect+' AND p.kind=? AND p.category=? AND p.id<>? ORDER BY p.id DESC LIMIT 4',row.kind,row.category,id))))});
    }
    if(m==='GET'&&p==='/api/bootstrap'){const me=session(req);return json({version,maxBuildBytes,multipartEnabled:uploads.enabled,multipartMax:uploads.enabled?104857600:null,me:me?publicUser(me):null,unread:forumService.countUnread(me?.id),theme:activeTheme(),emailAvailable:identityService.available,googleEnabled:googleService.enabled,mediaEnabled:videoService.enabled,products:images.attach(videoService.attach('product',extra.extendProducts(publicProducts(me)))),posts:forumService.attach(all('SELECT p.*,u.name AS author FROM posts p JOIN users u ON u.id=p.user_id WHERE hidden=0 ORDER BY p.id DESC LIMIT 100'),me?.id),quiz:questions.map(({q,options})=>({q,options}))})}
    if(m==='POST'&&p==='/api/register'){limit('register:'+ip,5,3600000);const b=await body(req);const id=createUser(b.email,b.name,b.password);issue(res,id);return json({ok:true},201)}
@@ -159,6 +161,9 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(m==='GET'&&/^\/api\/profiles\/\d+$/.test(p))return json(portfolioService.view(integer(Number(p.split('/').pop()),1,1e12),session(req)?.id));
    if(m==='GET'&&/^\/api\/reviews\/\d+$/.test(p)){const id=Number(p.split('/').pop());requireProduct(id);return json(all('SELECT r.rating,r.body,u.name AS author FROM reviews r JOIN users u ON u.id=r.user_id WHERE product_id=? LIMIT 100',id))}
    const a=auth(req,p.startsWith('/api/admin/'));const id=a.id;
+   if(m==='GET'&&/^\/api\/creator\/releases\/\d+$/.test(p))return json(releaseService.ownerView(id,integer(Number(p.split('/').pop()),1,1e12)));
+   if(m==='POST'&&p==='/api/creator/releases')return json(releaseService.mutate(id,await body(req)));
+   if(m==='POST'&&p==='/api/admin/releases')return json(releaseService.review(id,await body(req)));
    if(m==='GET'&&p==='/api/portfolio')return json(portfolioService.view(id,id));
    if(m==='POST'&&p==='/api/portfolio')return json(portfolioService.save(id,await body(req)));
    if(m==='POST'&&p==='/api/portfolio/project')return json(portfolioService.project(id,await body(req)));
@@ -189,7 +194,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(m==='POST'&&p==='/api/arcade/world/play')return json(world.play(id,await body(req)));
    if(await arcadeActivities.route({p,m,req,json,id,body}))return;
    if(m==='GET'&&p==='/api/me'){return json({me:publicUser(a),day:day(),rewardPolicy:rewardService.current(),checked:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='checkin' AND ref=?",id,day()),quest:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='quest' AND ref=?",id,day()),ledger:all('SELECT amount,reason,created FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100',id),library:all("SELECT p.id,p.title,p.kind,p.version,p.url FROM library l JOIN products p ON p.id=l.product_id WHERE l.user_id=? AND p.status='published'",id),projects:images.attach(all("SELECT p.*,COALESCE(r.revision,0) AS revision,COALESCE(r.reason,'') AS review_reason,COALESCE(c.amount,0) AS cashPrice FROM products p LEFT JOIN product_review_state r ON r.product_id=p.id LEFT JOIN cash_prices c ON c.product_id=p.id WHERE p.owner_id=? ORDER BY p.id DESC",id)),score:get('SELECT score FROM arcade WHERE user_id=? AND day=?',id,day())?.score??null})}
-   if(m==='GET'&&p==='/api/admin/dashboard')return json({pending:images.attach(all("SELECT p.*,u.name AS creator,COALESCE(r.revision,0) AS revision FROM products p JOIN users u ON u.id=p.owner_id LEFT JOIN product_review_state r ON r.product_id=p.id WHERE p.status='pending' ORDER BY p.id")),reports:all("SELECT r.*,p.title FROM reports r JOIN posts p ON p.id=r.post_id WHERE r.state='open'"),rewardConfig:rewardService.current(),missionConfig:missionService.policy(),sheetSync:all('SELECT * FROM sheet_sync_runs ORDER BY id DESC LIMIT 5'),backup:all('SELECT created,state FROM backup_runs ORDER BY id DESC LIMIT 10'),themes:all('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 30'),audit:all('SELECT action,ref,created FROM audit ORDER BY id DESC LIMIT 50'),counts:{users:get('SELECT count(*) n FROM users').n,products:get('SELECT count(*) n FROM products').n,posts:get('SELECT count(*) n FROM posts').n}});
+   if(m==='GET'&&p==='/api/admin/dashboard')return json({pending:images.attach(all("SELECT p.*,u.name AS creator,COALESCE(r.revision,0) AS revision FROM products p JOIN users u ON u.id=p.owner_id LEFT JOIN product_review_state r ON r.product_id=p.id WHERE p.status='pending' ORDER BY p.id")),reports:all("SELECT r.*,p.title FROM reports r JOIN posts p ON p.id=r.post_id WHERE r.state='open'"),rewardConfig:rewardService.current(),missionConfig:missionService.policy(),releaseProposals:releaseService.pending(),sheetSync:all('SELECT * FROM sheet_sync_runs ORDER BY id DESC LIMIT 5'),backup:all('SELECT created,state FROM backup_runs ORDER BY id DESC LIMIT 10'),themes:all('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 30'),audit:all('SELECT action,ref,created FROM audit ORDER BY id DESC LIMIT 50'),counts:{users:get('SELECT count(*) n FROM users').n,products:get('SELECT count(*) n FROM products').n,posts:get('SELECT count(*) n FROM posts').n}});
    if(m!=='POST')fail(404,'Không tìm thấy.');const b=await body(req);
    if(p==='/api/checkin')return json(rewardService.claim('checkin',id,b));
    if(p==='/api/quest')return json(rewardService.claim('quest',id,b));
