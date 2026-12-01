@@ -1,6 +1,7 @@
 import {createSign} from 'node:crypto';
+const official=u=>u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(['assetstore.unity.com','www.fab.com','fab.com','www.unrealengine.com','unrealengine.com'].includes(u.hostname)||(/^[a-z0-9-]+\.itch\.io$/.test(u.hostname)&&/^\/[a-z0-9_-]+\/?$/i.test(u.pathname)&&!['www.itch.io','api.itch.io'].includes(u.hostname)));
 // Chỉ nhập danh mục công khai; không đọc cột LINK DOWLOAD hay danh tính người đóng góp.
-export function assetIdentity(raw){const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||!['assetstore.unity.com','www.fab.com','fab.com','www.unrealengine.com','unrealengine.com'].includes(u.hostname))return null;const id=u.hostname==='assetstore.unity.com'&&u.pathname.match(/-(\d+)\/?$/)?.[1];const fab=/^(?:www\.)?fab\.com$/.test(u.hostname)&&u.pathname.match(/\/listings\/([a-f0-9-]{36})/i)?.[1];u.hash='';u.search='';return id?'unity:'+id:fab?'fab:'+fab.toLowerCase():u.href;}
+export function assetIdentity(raw){const u=new URL(raw);if(!official(u))return null;const id=u.hostname==='assetstore.unity.com'&&u.pathname.match(/-(\d+)\/?$/)?.[1];const fab=/^(?:www\.)?fab\.com$/.test(u.hostname)&&u.pathname.match(/\/listings\/([a-f0-9-]{36})/i)?.[1];u.hash='';u.search='';return id?'unity:'+id:fab?'fab:'+fab.toLowerCase():u.href;}
 // Chỉ ảnh CDN công khai đã đối chiếu trong Sheet; không tải URL từ phía server.
 export function publicCover(raw){try{if(typeof raw!=='string'||raw.length>1500)return null;const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.port||!['assetstorev1-prd-cdn.unity3d.com','img.itch.zone'].includes(u.hostname)||u.pathname==='/')return null;u.search='';u.hash='';return u.href}catch{return null}}
 export function parseSheetAssets(data){
@@ -17,8 +18,8 @@ export function parseSheetAssets(data){
   const raw=cell?.hyperlink||cell?.formattedValue||'';let url;
   try{url=new URL(raw)}catch{continue}
   // Allowlist các nguồn chính thức; tránh đưa URL bất kỳ hoặc URL tải trực tiếp lên catalog.
-  if(url.protocol!=='https:'||url.username||url.password||!['assetstore.unity.com','www.fab.com','fab.com','www.unrealengine.com','unrealengine.com'].includes(url.hostname))continue;
-  url.hash='';url.search='';const display=String(cell.formattedValue||'').trim();const title=(display.startsWith('https:')||!display?decodeURIComponent(url.pathname.split('/').filter(Boolean).at(-1)||'Asset').replace(/-/g,' '):display.replace(/\s*\|[^|]*\|\s*Unity Asset Store$/i,'').replace(/\s*\|\s*Unity Asset Store$/i,'')).slice(0,120);
+  if(!official(url))continue;
+  url.hash='';url.search='';const display=String(cell.formattedValue||'').trim();const title=(display.startsWith('https:')||!display?(url.pathname.split('/').filter(Boolean).at(-1)||'Asset').replace(/-/g,' '):display.replace(/\s*\|[^|]*\|\s*Unity Asset Store$/i,'').replace(/\s*\|\s*Unity Asset Store$/i,'')).slice(0,120);
   unique.set(url.href,{key:url.href,url:url.href,title,category,...(coverIdx>=0?{cover:publicCover(r.values?.[coverIdx]?.formattedValue||r.values?.[coverIdx]?.hyperlink)}:{})});
  }
  return [...unique.values()];

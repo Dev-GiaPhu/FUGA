@@ -1,3 +1,4 @@
+import {skillArcade} from './skill-arcade.mjs';
 import { multipart } from './multipart.mjs';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { normalizeTheme, defaultTheme } from './public/theme.mjs';
@@ -57,7 +58,7 @@ CREATE TABLE IF NOT EXISTS sheet_asset_state(product_id INTEGER PRIMARY KEY REFE
 CREATE TABLE IF NOT EXISTS sheet_sync_runs(id INTEGER PRIMARY KEY,created TEXT NOT NULL,added INTEGER NOT NULL,updated INTEGER NOT NULL,unchanged INTEGER NOT NULL,missing INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS backup_runs(id INTEGER PRIMARY KEY,created TEXT NOT NULL,state TEXT NOT NULL,detail TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor INTEGER NOT NULL REFERENCES users(id),action TEXT NOT NULL,ref TEXT NOT NULL,created TEXT NOT NULL);`;
-export function makeCore({db,transaction,staticFile,storageFactory,secure=true,origin='http://127.0.0.1:8788',sheetFetch=fetchSheetAssets,provider=payosProvider(),storageDirectory,scanner,feeBps=process.env.FG_FEE_BPS===undefined?null:Number(process.env.FG_FEE_BPS),payoutEnabled=false,syncMinutes=0,mailer=mailProvider(),activityClock=Date.now,requireVerified=process.env.FG_ENABLE_REAL_PAYMENTS==='yes',requireAdminMfa=process.env.FG_REQUIRE_ADMIN_MFA==='yes',trustTunnel=process.env.FG_TRUST_TUNNEL==='yes',maxBuildBytes=100*1024*1024,persistentRateLimits=false,mediaProvider=streamProvider(),mediaMaxPerUser=5,mediaMaxTotal=100,settlementProvider=payoutProvider(),financeKey=process.env.FG_FINANCE_KEY,financeClock=Date.now,multipartStorage=null,imageStorage=null,google=googleProvider()}={}){
+export function makeCore({db,transaction,staticFile,storageFactory,secure=true,origin='http://127.0.0.1:8788',sheetFetch=fetchSheetAssets,provider=payosProvider(),storageDirectory,scanner,feeBps=process.env.FG_FEE_BPS===undefined?null:Number(process.env.FG_FEE_BPS),payoutEnabled=false,syncMinutes=0,autoPublishSheet=false,mailer=mailProvider(),activityClock=Date.now,requireVerified=process.env.FG_ENABLE_REAL_PAYMENTS==='yes',requireAdminMfa=process.env.FG_REQUIRE_ADMIN_MFA==='yes',trustTunnel=process.env.FG_TRUST_TUNNEL==='yes',maxBuildBytes=100*1024*1024,persistentRateLimits=false,mediaProvider=streamProvider(),mediaMaxPerUser=5,mediaMaxTotal=100,settlementProvider=payoutProvider(),financeKey=process.env.FG_FINANCE_KEY,financeClock=Date.now,multipartStorage=null,imageStorage=null,google=googleProvider()}={}){
  db.exec(schema);
  const get=(sql,...a)=>db.prepare(sql).get(...a),all=(sql,...a)=>db.prepare(sql).all(...a),run=(sql,...a)=>db.prepare(sql).run(...a);
  // Giao dịch đồng bộ: kiểm tra số dư và ghi sổ cái/cấp quyền trong cùng một transaction.
@@ -107,6 +108,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const rewardService=rewardPolicy({db,get,all,run,tx,fail,integer,day,date,audit,balance,grant});
  const financeService=finance({db,get,all,run,tx,fail,str,integer,date,audit,revenue:extra.revenue,provider:settlementProvider,paymentProvider:provider,verified:identityService.verified,encryptionKey:financeKey,clock:financeClock});
  const videoService=media({db,get,all,run,tx,fail,integer,date,audit,provider:mediaProvider,origin,verified:identityService.verified,maxPerUser:mediaMaxPerUser,maxTotal:mediaMaxTotal});
+ const skillGames=skillArcade({db,get,all,run,tx,fail,day,balance,grant,clock:activityClock});
  const arcadeActivities=activities({db,get,run,all,tx,fail,clock:activityClock});
  const world=arcadeWorld({db,get,run,tx,fail,integer,clock:activityClock});
  const images=productImages({db,get,all,run,tx,fail,integer,date,audit,storage:imageStorage});
@@ -115,19 +117,19 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const portfolioService=portfolios({db,get,all,run,tx,fail,str,integer,date,audit,publicStyle:membershipService.publicStyle,publicProducts:id=>images.attach(videoService.attach('product',extra.extendProducts(all(publicSelect+' AND p.owner_id=? ORDER BY p.id DESC LIMIT 50',id))))});
  const activeTheme=()=>{const r=get('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 1');return r?{id:r.id,value:JSON.parse(r.value)}:{id:0,value:defaultTheme}};
  const questions=()=>quizForDay(day());
- const files=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.mjs',['app.mjs','text/javascript; charset=utf-8']],['/arcade-world.mjs',['arcade-world.mjs','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/theme.mjs',['theme.mjs','text/javascript; charset=utf-8']],['/logo.png',['logo.png','image/png']],['/fg-design-system.css',['fg-design-system.css','text/css; charset=utf-8']],['/theme-sync.js',['theme-sync.js','text/javascript; charset=utf-8']]]);
- // Đồng bộ định kỳ chỉ nhập nguồn chính thức; không công khai tự động.
+ const files=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.mjs',['app.mjs','text/javascript; charset=utf-8']],['/arcade-world.mjs',['arcade-world.mjs','text/javascript; charset=utf-8']],['/skill-arcade.mjs',['skill-arcade.mjs','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/theme.mjs',['theme.mjs','text/javascript; charset=utf-8']],['/logo.png',['logo.png','image/png']],['/fg-design-system.css',['fg-design-system.css','text/css; charset=utf-8']],['/theme-sync.js',['theme-sync.js','text/javascript; charset=utf-8']]]);
+ // Đồng bộ nguồn chính thức, công bố danh mục khi được bật; không cấp quyền phân phối.
  let syncing=false;async function syncAssets(id){if(syncing)fail(409,'Đang đồng bộ.');syncing=true;try{const rows=await sheetFetch();if(!Array.isArray(rows))fail(502,'Dữ liệu Sheet không hợp lệ.');
-  return tx(()=>{let added=0,updated=0,unchanged=0,missing=0;const existing=all('SELECT s.source_key,p.id,p.title,p.category,p.url,p.engine FROM sheet_assets s JOIN products p ON p.id=s.product_id'),byKey=new Map();
+  return tx(()=>{let added=0,updated=0,unchanged=0,missing=0;const existing=all('SELECT s.source_key,p.id,p.title,p.category,p.url,p.engine,p.status FROM sheet_assets s JOIN products p ON p.id=s.product_id'),byKey=new Map();
    for(const x of existing){let key;try{key=assetIdentity(x.source_key)}catch{}if(key)byKey.set(key,x)}
    if(existing.length&&!rows.length)fail(409,'Sheet rỗng hoặc chưa tính xong công thức. Giữ nguyên toàn bộ danh mục.');
    const seen=new Set();
-   for(const item of rows){let key;try{key=assetIdentity(item.url)}catch{}if(!key)continue;const title=str(item.title,120),category=str(item.category,60),url=https(item.url),engine=new URL(url).hostname==='assetstore.unity.com'?'Unity':'Fab / kiểm tra tương thích';
+   for(const item of rows){let key;try{key=assetIdentity(item.url)}catch{}if(!key)continue;const title=str(item.title,120),category=str(item.category,60),url=https(item.url),engine=new URL(url).hostname==='assetstore.unity.com'?'Unity':new URL(url).hostname.endsWith('.itch.io')?'itch.io / kiểm tra tương thích':'Fab / kiểm tra tương thích';
     if(seen.has(key))continue;seen.add(key);const old=byKey.get(key);let pid;
-    if(old){pid=old.id;if(old.title!==title||old.category!==category||old.url!==url||old.engine!==engine){run('UPDATE products SET title=?,category=?,url=?,engine=? WHERE id=?',title,category,url,engine,pid);updated++}else unchanged++}
-    else{const n=run('INSERT INTO products(owner_id,kind,title,description,category,engine,platform,version,license,url,video,caption,price,status,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,'asset',title,'Danh mục nguồn chính thức. Giá và quyền sử dụng xem tại cửa hàng gốc; FG không phân phối lại file.',category,engine,'Kiểm tra tương thích tại nguồn','Xem nguồn chính thức','Kiểm tra giấy phép tại nguồn chính thức',url,'','',0,'pending',date());pid=Number(n.lastInsertRowid);run('INSERT INTO sheet_assets VALUES(?,?)',url,pid);added++}
-    if(Object.hasOwn(item,'cover')){const cover=publicCover(item.cover);if(cover)run('INSERT INTO sheet_asset_covers VALUES(?,?) ON CONFLICT(product_id) DO UPDATE SET url=excluded.url',pid,cover);else run('DELETE FROM sheet_asset_covers WHERE product_id=?',pid)}
-    run('INSERT INTO sheet_asset_state VALUES(?,?,0) ON CONFLICT(product_id) DO UPDATE SET last_seen=excluded.last_seen,missing_runs=0',pid,date());
+    if(old){pid=old.id;if(old.title!==title||old.category!==category||old.url!==url||old.engine!==engine){run('UPDATE products SET title=?,category=?,url=?,engine=? WHERE id=?',title,category,url,engine,pid);updated++}else unchanged++;if(autoPublishSheet&&old.status==='pending'&&!get('SELECT 1 FROM product_review_state WHERE product_id=?',pid))run("UPDATE products SET status='published' WHERE id=? AND status='pending'",pid)}
+    else{const n=run('INSERT INTO products(owner_id,kind,title,description,category,engine,platform,version,license,url,video,caption,price,status,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,'asset',title,'Danh mục nguồn chính thức. Giá và quyền sử dụng xem tại cửa hàng gốc; FG không phân phối lại file.',category,engine,'Kiểm tra tương thích tại nguồn','Xem nguồn chính thức','Kiểm tra giấy phép tại nguồn chính thức',url,'','',0,autoPublishSheet?'published':'pending',date());pid=Number(n.lastInsertRowid);run('INSERT INTO sheet_assets VALUES(?,?)',url,pid);added++}
+    if(Object.hasOwn(item,'cover')){const cover=publicCover(item.cover),prev=get('SELECT url FROM sheet_asset_covers WHERE product_id=?',pid)?.url;if(cover&&cover!==prev)run('INSERT INTO sheet_asset_covers VALUES(?,?) ON CONFLICT(product_id) DO UPDATE SET url=excluded.url',pid,cover);else if(!cover&&prev)run('DELETE FROM sheet_asset_covers WHERE product_id=?',pid)}
+    const prior=get('SELECT missing_runs FROM sheet_asset_state WHERE product_id=?',pid);if(!prior||prior.missing_runs>0||!old||old.title!==title||old.category!==category||old.url!==url||old.engine!==engine)run('INSERT INTO sheet_asset_state VALUES(?,?,0) ON CONFLICT(product_id) DO UPDATE SET last_seen=excluded.last_seen,missing_runs=0',pid,date());
    }
    if(existing.length&&!seen.size)fail(409,'Không còn nguồn hợp lệ; giữ nguyên danh mục.');
    for(const [key,x] of byKey){if(!seen.has(key)){run("INSERT INTO sheet_asset_state VALUES(?, '',1) ON CONFLICT(product_id) DO UPDATE SET missing_runs=MIN(2,sheet_asset_state.missing_runs+1)",x.id);missing++}}
@@ -217,7 +219,11 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(m==='GET'&&/^\/api\/teams\/\d+$/.test(p))return json(teamsWorkspace.detail(integer(Number(p.split('/').pop()),1,1e12),id));
    if(m==='POST'&&p==='/api/teams/workspace')return json(teamsWorkspace.mutate(id,await body(req)));
    if(await community.route({p,m,req,json,id,body}))return;
-   if(m==='GET'&&p==='/api/arcade/world')return json(world.view(id));
+   if(m==='GET'&&p==='/api/skill-arcade')return json(skillGames.view(id));
+    if(m==='POST'&&p==='/api/skill-arcade/start')return json(skillGames.start(id,await body(req)));
+    if(m==='POST'&&p==='/api/skill-arcade/move')return json(skillGames.move(id,await body(req)));
+    if(m==='POST'&&p==='/api/skill-arcade/finish')return json(skillGames.finish(id,await body(req)));
+    if(m==='GET'&&p==='/api/arcade/world')return json(world.view(id));
    if(m==='POST'&&p==='/api/arcade/world/play')return json(world.play(id,await body(req)));
    if(await arcadeActivities.route({p,m,req,json,id,body}))return;
    if(m==='GET'&&p==='/api/me'){return json({me:publicUser(a),day:day(),rewardPolicy:rewardService.current(),checked:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='checkin' AND ref=?",id,day()),quest:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='quest' AND ref=?",id,day()),ledger:all('SELECT amount,reason,created FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100',id),library:all("SELECT p.id,p.title,p.kind,p.version,p.url FROM library l JOIN products p ON p.id=l.product_id WHERE l.user_id=? AND p.status='published'",id),projects:images.attach(all("SELECT p.*,COALESCE(r.revision,0) AS revision,COALESCE(r.reason,'') AS review_reason,COALESCE(c.amount,0) AS cashPrice FROM products p LEFT JOIN product_review_state r ON r.product_id=p.id LEFT JOIN cash_prices c ON c.product_id=p.id WHERE p.owner_id=? ORDER BY p.id DESC",id)),score:get('SELECT score FROM arcade WHERE user_id=? AND day=?',id,day())?.score??null})}

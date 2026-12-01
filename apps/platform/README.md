@@ -139,3 +139,6 @@ Asset nhập từ Sheet mặc định là nguồn tham khảo. Admin có thể b
 Thư viện và mục đã lưu dùng truy vấn riêng, phân trang server và quyền sở hữu (không phụ thuộc 200 mục mới). Code Challenge xoay 30 câu hỏi theo 10 ngày, giải thích sau khi nộp, mỗi ngày một lượt và chặn nộp câu hỏi của ngày cũ.
 
 Ảnh Asset từ Sheet: xác minh công thức IMAGE tại F2 tham chiếu J2 trước khi đọc cột J, chỉ nhận URL HTTPS từ CDN Unity hoặc itch.io đã đối chiếu, bỏ query/hash, không đọc link tải. Ảnh nội bộ đã kiểm duyệt luôn ưu tiên. Không proxy/tải ảnh tùy ý từ server.
+
+## Preview — danh mục và Arcade
+Worker tự công bố Asset nguồn chính thức từ Sheet (Unity/Fab/itch.io), không tự cấp quyền tải file. Asset bị từ chối giữ nguyên. Arcade UI mới: Tile Shift và Light Grid, phí 5 FG điểm, thưởng theo số nước đi 5/8/12, tối đa 3 lượt/ngày; chỉ điểm kiếm được, không mua bằng tiền hoặc đổi ra tiền. API cũ giữ để tương thích dữ liệu và kiểm thử, không còn trong giao diện Arcade.
