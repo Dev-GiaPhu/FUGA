@@ -21,6 +21,13 @@ try{
  await page.goto(origin);
  await page.getByRole('heading',{name:'Sáng tạo. Kết nối. Phát hành.'}).waitFor();
  assert.ok((await page.locator('#version').innerText()).endsWith('V'+version));
+ assert.equal(await page.locator('html').getAttribute('data-site'),'platform');
+ assert.ok(await page.locator('.brand-logo').evaluate(img=>img.complete&&img.naturalWidth>0));
+ assert.equal(await page.locator('.feature-link').count(),6);
+ await page.locator('nav a[href="#games"]').click();
+ await page.getByRole('searchbox',{name:'Tìm kiếm'}).fill('not-found');
+ await page.getByText('0 / 0 sản phẩm đã công bố',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Xóa bộ lọc'}).click();
  await page.locator('#account').getByRole('button',{name:'Đăng ký',exact:true}).click();
  const dialog=page.locator('#dialog');
  await dialog.locator('[name=name]').fill('CI Student');
@@ -46,6 +53,7 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.locator('nav a[href="#games"]').click();
  await page.getByRole('heading',{name:'Kho game',exact:true}).waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  assert.equal(await page.locator('nav a[href="#admin"]').count(),0);
  await page.locator('#account').getByRole('button',{name:'Đăng xuất',exact:true}).click();
  await page.locator('#account').getByRole('button',{name:'Đăng nhập',exact:true}).waitFor();

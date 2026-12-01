@@ -101,3 +101,7 @@ Marketplace smoke test kiểm tra thao tác trên Chromium từ Creator, upload,
 ## 1.0.0-rc.1
 
 Tập hợp các chức năng V0.1–V0.9 thành ứng viên phát hành; xem RELEASE_CHECK.md. Kiểm thử trên GitHub Actions theo đúng HEAD, không deploy và không dùng secrets thật. Các kết quả mô tả ở mốc cũ ở trên là lịch sử, không phải trạng thái hiện tại.
+
+## 1.0.0-preview.2
+
+Bản RC trước chưa được nghiệm thu về UI/UX. Dùng logo, CSS hệ thống và theme-sync từ hệ sinh thái; phân nhóm điều hướng, trang chủ dữ liệu thật, bộ lọc danh mục, trạng thái trống, thông báo trong dialog, lỗi API phụ được cách ly, minigame cập nhật thời gian tự động. Bản này vẫn là preview, không tuyên bố production. Các chức năng nâng cao, dữ liệu và tích hợp thật cần nghiệm thu riêng.
