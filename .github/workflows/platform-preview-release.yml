@@ -71,8 +71,8 @@ jobs:
           npm run cf:prepare
       - name: Tạo bucket private còn thiếu và phát hành preview
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.FG_PREVIEW_CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FG_PREVIEW_CLOUDFLARE_API_TOKEN }}
           FG_RESOURCE_APPROVED: 'yes'
           FG_RELEASE_APPROVED: 'yes'
         run: |
