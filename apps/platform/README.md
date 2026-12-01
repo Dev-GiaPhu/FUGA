@@ -148,3 +148,6 @@ Snake Run bổ sung ván thời gian thực dùng replay mô phỏng lại ở s
 Danh mục khởi tạo lấy từ các cột B/C và J của Assets Game, chỉ gồm tiêu đề, loại, URL cửa hàng chính thức và ảnh CDN công khai. Không chứa link tải hay người đóng góp. Snapshot 39 mục ngày 2026-12-02 dùng một lần khi chưa có lần sync thành công; không báo là sync trực tuyến, không xóa mục khác. Live sync vẫn dùng Service Account.
 
 Dev Arcade: năm thử thách mới Overclock 21, Compile Reels, Dev Symbols, Logic Wheel, Packet Builder, bên cạnh Tile Shift, Light Grid, Snake Run. Kết quả từ trạng thái giải đố công khai và nước đi được kiểm tra server, không có jackpot/cược theo kết quả ngẫu nhiên. Phí cố định 5 điểm, thưởng 0/5/8/12 theo thành tích, tối đa 3 lượt/ngày.
+
+### Workspace refinement
+Bootstrap compact, nhiệm vụ Arcade hiện hành, tách Asset nhập Sheet khỏi sản phẩm Creator, ẩn tác vụ thu phí chưa mở, quản trị sổ điểm phân trang theo thành viên và cộng/trừ, sửa lỗi giao diện responsive và quyền quản trị. Chưa nghiệm thu dịch vụ thật.
