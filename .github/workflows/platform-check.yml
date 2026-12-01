@@ -26,3 +26,40 @@ jobs:
         run: find . -name '*.mjs' -not -path './node_modules/*' -print0 | xargs -0 -n 1 node --check
       - name: Chạy kiểm thử HTTP và SQLite
         run: npm test
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: apps/platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cài trình kiểm thử trình duyệt
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Kiểm thử giao diện và nghiệp vụ người dùng
+        run: node --experimental-sqlite scripts/browser-smoke.mjs
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      CI: 'true'
+    defaults:
+      run:
+        working-directory: apps/platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cài Wrangler
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Kiểm tra bundle Worker (dry-run, không triển khai)
+        run: npm run cf:check
+      - name: Kiểm thử workerd local và Durable Object SQLite
+        run: node scripts/worker-smoke.mjs
