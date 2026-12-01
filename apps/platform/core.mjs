@@ -4,6 +4,7 @@ import { normalizeTheme, defaultTheme } from './public/theme.mjs';
 import { fetchSheetAssets } from './sheets.mjs';
 import { expansion } from './expansion.mjs';
 import { social } from './social.mjs';
+import { rewardPolicy } from './rewards.mjs';
 import { activities } from './activities.mjs';
 import { payosProvider } from './payment.mjs';
 import { identity,mailProvider } from './identity.mjs';
@@ -64,6 +65,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const extra=expansion({db,get,all,run,tx,fail,str,integer,date,audit,requireProduct,provider,storageDirectory,storageFactory,scanner,feeBps,payoutEnabled:payoutEnabled||!!(settlementProvider&&provider),membership:membershipService});
  const uploads=multipart({db,get,all,run,tx,fail,str,integer,date,audit,storage:multipartStorage,verified:identityService.verified});
  const community=social({db,get,all,run,tx,fail,str,integer,date,day,requireProduct});
+ const rewardService=rewardPolicy({db,get,all,run,tx,fail,integer,day,date,audit,balance,grant});
  const financeService=finance({db,get,all,run,tx,fail,str,integer,date,audit,revenue:extra.revenue,provider:settlementProvider,paymentProvider:provider,verified:identityService.verified,encryptionKey:financeKey,clock:financeClock});
  const videoService=media({db,get,all,run,tx,fail,integer,date,audit,provider:mediaProvider,origin,verified:identityService.verified,maxPerUser:mediaMaxPerUser,maxTotal:mediaMaxTotal});
  const arcadeActivities=activities({db,get,run,all,tx,fail,clock:activityClock});
@@ -104,11 +106,12 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(await extra.route({p,m,req,res,json,a,id,body}))return;
    if(await community.route({p,m,req,json,id,body}))return;
    if(await arcadeActivities.route({p,m,req,json,id,body}))return;
-   if(m==='GET'&&p==='/api/me'){return json({me:publicUser(a),day:day(),checked:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='checkin' AND ref=?",id,day()),quest:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='quest' AND ref=?",id,day()),ledger:all('SELECT amount,reason,created FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100',id),library:all("SELECT p.id,p.title,p.kind,p.version,p.url FROM library l JOIN products p ON p.id=l.product_id WHERE l.user_id=? AND p.status='published'",id),projects:all('SELECT * FROM products WHERE owner_id=? ORDER BY id DESC',id),score:get('SELECT score FROM arcade WHERE user_id=? AND day=?',id,day())?.score??null})}
-   if(m==='GET'&&p==='/api/admin/dashboard')return json({pending:all("SELECT p.*,u.name AS creator FROM products p JOIN users u ON p.owner_id=u.id WHERE status='pending' ORDER BY id"),reports:all("SELECT r.*,p.title FROM reports r JOIN posts p ON p.id=r.post_id WHERE r.state='open'"),themes:all('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 30'),audit:all('SELECT action,ref,created FROM audit ORDER BY id DESC LIMIT 50'),counts:{users:get('SELECT count(*) n FROM users').n,products:get('SELECT count(*) n FROM products').n,posts:get('SELECT count(*) n FROM posts').n}});
+   if(m==='GET'&&p==='/api/me'){return json({me:publicUser(a),day:day(),rewardPolicy:rewardService.current(),checked:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='checkin' AND ref=?",id,day()),quest:!!get("SELECT id FROM ledger WHERE user_id=? AND reason='quest' AND ref=?",id,day()),ledger:all('SELECT amount,reason,created FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100',id),library:all("SELECT p.id,p.title,p.kind,p.version,p.url FROM library l JOIN products p ON p.id=l.product_id WHERE l.user_id=? AND p.status='published'",id),projects:all('SELECT * FROM products WHERE owner_id=? ORDER BY id DESC',id),score:get('SELECT score FROM arcade WHERE user_id=? AND day=?',id,day())?.score??null})}
+   if(m==='GET'&&p==='/api/admin/dashboard')return json({pending:all("SELECT p.*,u.name AS creator FROM products p JOIN users u ON p.owner_id=u.id WHERE status='pending' ORDER BY id"),reports:all("SELECT r.*,p.title FROM reports r JOIN posts p ON p.id=r.post_id WHERE r.state='open'"),rewardConfig:rewardService.current(),themes:all('SELECT * FROM theme_revisions ORDER BY id DESC LIMIT 30'),audit:all('SELECT action,ref,created FROM audit ORDER BY id DESC LIMIT 50'),counts:{users:get('SELECT count(*) n FROM users').n,products:get('SELECT count(*) n FROM products').n,posts:get('SELECT count(*) n FROM posts').n}});
    if(m!=='POST')fail(404,'Không tìm thấy.');const b=await body(req);
-   if(p==='/api/checkin')return json(tx(()=>{if(get("SELECT id FROM ledger WHERE user_id=? AND reason='checkin' AND ref=?",id,day()))fail(409,'Hôm nay đã điểm danh.');grant(id,10,'checkin',day());return {points:balance(id)}}));
-   if(p==='/api/quest')return json(tx(()=>{if(!get("SELECT id FROM ledger WHERE user_id=? AND reason='checkin' AND ref=?",id,day()))fail(409,'Cần điểm danh trước.');if(get("SELECT id FROM ledger WHERE user_id=? AND reason='quest' AND ref=?",id,day()))fail(409,'Đã nhận nhiệm vụ.');grant(id,5,'quest',day());return {points:balance(id)}}));
+   if(p==='/api/checkin')return json(rewardService.claim('checkin',id,b));
+   if(p==='/api/quest')return json(rewardService.claim('quest',id,b));
+   if(p==='/api/admin/rewards')return json(rewardService.save(id,b));
    if(p==='/api/profile'){run('UPDATE users SET name=?,bio=?,skills=?,public_profile=? WHERE id=?',str(b.name,60),str(b.bio,1000,0),str(b.skills,300,0),b.public_profile===true?1:0,id);return json({ok:true})}
    if(p==='/api/posts'){const category=str(b.category,40);if(!['Showcase','Devlog','Hỏi đáp','Tuyển đội','Review','Tutorial'].includes(category))fail(400,'Chuyên mục không hợp lệ.');const n=run('INSERT INTO posts(user_id,title,body,category,video,caption,created) VALUES(?,?,?,?,?,?,?)',id,str(b.title,120),str(b.body,5000),category,video(b.video),str(b.caption||'',1000,0),date());return json({id:Number(n.lastInsertRowid)},201)}
    if(p==='/api/comments'){const post=integer(b.post_id,1,1e12);if(!get('SELECT id FROM posts WHERE id=? AND hidden=0',post))fail(404,'Không tìm thấy bài viết.');run('INSERT INTO comments(post_id,user_id,body,created) VALUES(?,?,?,?)',post,id,str(b.body,1000),date());return json({ok:true},201)}

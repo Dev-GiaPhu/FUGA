@@ -1,4 +1,4 @@
-# FG Platform — 0.6.0-dev
+# FG Platform — 0.7.0-dev
 
 Ứng dụng bổ sung trong `apps/platform/` của FUGA, không sửa các ứng dụng Free Games, IdeaForge và Hub. Node.js 22.13+ (kiểm tra bằng 22.16), SQLite tích hợp. Không cần npm dependencies. **Bản tích hợp phát triển; chưa đủ điều kiện production.** Node/SQLite vẫn là runtime local; Worker có adapter Durable Objects và R2 riêng. Xem `WORKER_SETUP.md` cho cấu hình tập trung và cổng phát hành.
 
@@ -81,3 +81,7 @@ SSO/OAuth, MFA, vai trò chi tiết, email production; adapter database/worker p
 ## Bổ sung V0.6
 
 Appearance Studio có bảng màu mẫu, mã HEX và color picker đồng bộ, preview độc lập sáng/tối theo Desktop/Tablet/Mobile, thông báo tương phản và khóa nút công bố khi dữ liệu không hợp lệ. Bản nháp không thay màu giao diện chính hoặc DB; công bố và khôi phục vẫn dùng revision có kiểm tra quyền phía server. Footer đọc version từ package.json. CI kiểm tra backend, Chromium và Wrangler/workerd local, không triển khai hoặc dùng secrets production.
+
+## Bổ sung V0.7
+
+Admin có thể cấu hình số điểm danh, nhiệm vụ và thưởng mỗi mốc chuỗi ngày liên tục. Mặc định giữ 10/5 điểm, thưởng chuỗi tắt. Mọi thay đổi tạo revision và audit log, không sửa lịch sử ledger. Request từ giao diện mang revision để không nhận theo chính sách đã cũ; số điểm chỉ tính phía server. Thưởng chuỗi dùng cùng transaction với điểm danh, không quy đổi ra VNĐ. Các giới hạn số nguyên 1–100.000 điểm và chu kỳ 2–365 ngày là giới hạn an toàn của bản phát triển, có thể rà soát lại khi cân bằng kinh tế.

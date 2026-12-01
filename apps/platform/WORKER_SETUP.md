@@ -1,4 +1,4 @@
-# FG Platform — chuẩn bị cấu hình Cloudflare (V0.6.0-dev)
+# FG Platform — chuẩn bị cấu hình Cloudflare (V0.7.0-dev)
 
 **Trạng thái:** mã nguồn tích lũy, chưa phải production. Không chạy deploy hiện tại. FUGA main và 3 website đang hoạt động chưa bị thay đổi. Bản Worker dùng Durable Object SQLite và R2, không cần VPS để chạy nghiệp vụ chính. Riêng ClamAV cần dịch vụ máy quét độc lập có HTTPS. Không giao dịch thật trước nghiệm thu, xác minh nhà cung cấp, quyền phân phối và điều kiện pháp lý.
 
