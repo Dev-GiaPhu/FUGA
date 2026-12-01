@@ -93,3 +93,5 @@ Kiểm thử tích hợp tạo bản HTML/CSP/registry/widget từ đúng mã ng
 ## Bổ sung V0.9
 
 Google OAuth PKCE, token RS256/JWKS, nonce/state một lần, cookie host-only và liên kết account có xác minh/mật khẩu; Admin không dùng OAuth để vượt MFA. Backup DB nhất quán mã hóa, kho R2 riêng và khôi phục SQLite ngoại tuyến vào thư mục mới. Các API nhà cung cấp và production vẫn cần nghiệm thu.
+
+Quản trị tài khoản: tìm kiếm phân trang, khóa/mở khóa thành viên, thu hồi session, lý do và nhật ký kiểm duyệt. Không sửa số dư, quyền sở hữu hoặc trạng thái đơn hàng; không cho khóa tài khoản Admin qua giao diện.

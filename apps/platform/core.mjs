@@ -14,6 +14,7 @@ import {finance,payoutProvider} from './finance.mjs';
 import {accountStatus} from './ecosystem-account.mjs';
 import {membership} from './membership.mjs';
 import {googleAuth,googleProvider} from './google-auth.mjs';
+import {moderation} from './moderation.mjs';
 import pkg from './package.json' with {type:'json'};
 const version=pkg.version;
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -50,16 +51,17 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const grant=(id,amount,reason,ref)=>run('INSERT INTO ledger(user_id,amount,reason,ref,created) VALUES(?,?,?,?,?)',id,amount,reason,ref,date());
  const audit=(id,action,ref)=>run('INSERT INTO audit(actor,action,ref,created) VALUES(?,?,?,?)',id,action,String(ref),date());
  const identityService=identity({db,get,run,tx,fail,str,mailer});
+ const moderationService=moderation({db,get,all,run,tx,fail,str,integer,date,audit});
  const adminMfa=mfa({db,get,run,tx,fail});
  function bootstrapAdmin(email,password){if(get("SELECT 1 FROM users WHERE role='admin'"))fail(409,'Admin đã được tạo.');const id=createUser(email,'Quản trị viên',password,'admin');try{return {email,...adminMfa.enroll(id)}}catch(e){run('DELETE FROM users WHERE id=?',id);throw e}}
  function enrollAdmin(email){const u=get("SELECT id,email FROM users WHERE email=? AND role='admin'",String(email).toLowerCase());if(!u)fail(404,'Không tìm thấy admin.');return {email:u.email,...adminMfa.enroll(u.id)}}
  const publicUser=u=>({id:u.id,name:u.name,role:u.role,bio:u.bio,skills:u.skills,public_profile:u.public_profile,emailVerified:identityService.verified(u.id),googleLinked:googleService.linked(u.id),points:balance(u.id),premiumUntil:get('SELECT expires FROM premium WHERE user_id=?',u.id)?.expires||0});
  const rates=new Map();if(persistentRateLimits)db.exec('CREATE TABLE IF NOT EXISTS rate_limits(key TEXT PRIMARY KEY,n INTEGER NOT NULL,expires INTEGER NOT NULL)');let nextPrune=0;function limit(key,max,window){if(persistentRateLimits){const now=Date.now(),k=hash(key);if(now>=nextPrune){run('DELETE FROM rate_limits WHERE expires<=?',now);nextPrune=now+60000;}const r=get('SELECT n,expires FROM rate_limits WHERE key=?',k);if(r&&r.expires>now&&r.n>=max)fail(429,'Quá nhiều yêu cầu. Vui lòng thử lại sau.');if(r&&r.expires>now)run('UPDATE rate_limits SET n=n+1 WHERE key=?',k);else run('INSERT INTO rate_limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET n=1,expires=excluded.expires',k,now+window);return;}const now=Date.now();if(rates.size>10000){for(const [k,v] of rates)if(v.end<now)rates.delete(k);if(rates.size>10000)fail(429,'Máy chủ bận.')}let r=rates.get(key);if(!r||r.end<now){r={n:0,end:now+window};rates.set(key,r)}if(++r.n>max)fail(429,'Quá nhiều yêu cầu. Vui lòng thử lại sau.')}
  function loginCookie(res,t){res.setHeader('Set-Cookie',`fg_session=${t}; Path=/; HttpOnly; SameSite=Strict; ${secure?'Secure; ':''}Max-Age=${t?604800:0}`)}
- function session(req){const t=(req.headers.cookie||'').match(/(?:^|;\s*)fg_session=([a-f0-9]{64})(?:;|$)/)?.[1];return t?get('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=? AND s.expires>?',hash(t),Date.now()):null}
+ function session(req){const t=(req.headers.cookie||'').match(/(?:^|;\s*)fg_session=([a-f0-9]{64})(?:;|$)/)?.[1];const user=t?get('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=? AND s.expires>?',hash(t),Date.now()):null;return user&&!moderationService.blocked(user.id)?user:null}
  function auth(req,admin=false){const u=session(req);if(!u)fail(401,'Vui lòng đăng nhập.');if(admin&&u.role!=='admin')fail(403,'Không có quyền quản trị.');if(admin&&requireAdminMfa&&!adminMfa.enabled(u.id))fail(403,'Admin chưa thiết lập xác thực hai bước.');return u}
  async function body(req){if(!(req.headers['content-type']||'').startsWith('application/json'))fail(415,'Yêu cầu JSON.');let n=0;const chunks=[];for await(const c of req){n+=c.length;if(n>65536)fail(413,'Nội dung quá lớn.');chunks.push(c)}let v;try{v=JSON.parse(Buffer.concat(chunks))}catch{fail(400,'JSON không hợp lệ.')}if(!v||typeof v!=='object'||Array.isArray(v))fail(400,'JSON không hợp lệ.');return v}
- function issue(res,id){const t=token();run('INSERT INTO sessions VALUES(?,?,?)',hash(t),id,Date.now()+604800000);loginCookie(res,t)}
+ function issue(res,id){if(moderationService.blocked(id))fail(403,'Tài khoản bị khóa. Liên hệ quản trị viên.');const t=token();run('INSERT INTO sessions VALUES(?,?,?)',hash(t),id,Date.now()+604800000);loginCookie(res,t)}
  function createUser(email,name,password,role='member'){email=str(email,254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Email không hợp lệ.');name=str(name,60);if(typeof password!=='string'||password.length<12||password.length>128)fail(400,'Mật khẩu cần từ 12 đến 128 ký tự.');if(get('SELECT id FROM users WHERE email=?',email))fail(409,'Email đã được sử dụng.');const salt=randomBytes(16).toString('hex');const digest=scryptSync(password,salt,64).toString('hex');return Number(run('INSERT INTO users(email,name,password,role) VALUES(?,?,?,?)',email,name,salt+':'+digest,role).lastInsertRowid)}
  const googleService=googleAuth({db,get,run,tx,fail,origin,secure,provider:google,createUser,issue,audit,session});
  function requireProduct(id){const p=get('SELECT * FROM products WHERE id=? AND status=?',id,'published');if(!p)fail(404,'Không tìm thấy sản phẩm.');return p}
@@ -99,6 +101,8 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(m==='GET'&&/^\/api\/profiles\/\d+$/.test(p)){const id=Number(p.split('/').pop()),a=get('SELECT u.id,u.name,u.bio,u.skills,COALESCE(p.expires,0) AS premiumUntil FROM users u LEFT JOIN premium p ON p.user_id=u.id WHERE u.id=? AND u.public_profile=1',id);if(!a)fail(404,'Hồ sơ không công khai.');return json({profile:{...a,premiumAccent:membershipService.publicStyle(id)},games:all("SELECT id,title,description FROM products WHERE owner_id=? AND kind='game' AND status='published'",id)})}
    if(m==='GET'&&/^\/api\/reviews\/\d+$/.test(p)){const id=Number(p.split('/').pop());requireProduct(id);return json(all('SELECT r.rating,r.body,u.name AS author FROM reviews r JOIN users u ON u.id=r.user_id WHERE product_id=? LIMIT 100',id))}
    const a=auth(req,p.startsWith('/api/admin/'));const id=a.id;
+   if(m==='GET'&&p==='/api/admin/users')return json(moderationService.list(u));
+   if(m==='POST'&&p==='/api/admin/users/moderate'){limit('moderation:'+id,20,60000);return json(moderationService.change(id,await body(req)))}
    if(m==='POST')limit('write:'+id,50,60000);
    if(m==='POST'&&p==='/api/admin/mfa-rotate'){limit('mfa-rotate:'+id,5,600000);const b=await body(req);const [salt,digest]=a.password.split(':');if(typeof b.password!=='string'||b.password.length>128||!timingSafeEqual(scryptSync(b.password,salt,64),Buffer.from(digest,'hex')))fail(401,'Thông tin đăng nhập không hợp lệ.');const result=adminMfa.rotate(id,b.otp);audit(id,'mfa.rotate',id);loginCookie(res,'');return json(result)}
    if(m==='POST'&&p==='/api/identity/verify-request'){limit('verify:'+id,3,600000);return json(await identityService.requestVerify(a))}
