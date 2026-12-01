@@ -16,7 +16,7 @@ export function releases({db,get,all,run,tx,fail,str,integer,https,video,date,au
   if(b.action==='save'){
    if(old&&(integer(b.revision,0,1e12)!==old.revision||old.state==='pending'))fail(409,'Hồ sơ đã thay đổi hoặc đang chờ duyệt.');
    if(!old&&b.revision!==undefined&&b.revision!==0)fail(409,'Hồ sơ đã thay đổi.');
-   const value=fields(b,p);if(old)run("UPDATE release_proposals SET value=?,revision=revision+1,state='draft',updated=? WHERE id=?",JSON.stringify(value),date(),old.id);else run("INSERT INTO release_proposals(product_id,revision,value,state,reason,created,updated) VALUES(?,0,?,'draft','',?,?)",pid,JSON.stringify(value),date(),date());
+   const value=fields(b,p);if(!get("SELECT 1 FROM builds WHERE product_id=? AND version=? AND state='approved'",pid,value.version))run('INSERT OR IGNORE INTO release_build_gates VALUES(?,?,0)',pid,value.version);if(old)run("UPDATE release_proposals SET value=?,revision=revision+1,state='draft',updated=? WHERE id=?",JSON.stringify(value),date(),old.id);else run("INSERT INTO release_proposals(product_id,revision,value,state,reason,created,updated) VALUES(?,0,?,'draft','',?,?)",pid,JSON.stringify(value),date(),date());
   }else{
    if(!old||integer(b.revision,0,1e12)!==old.revision)fail(409,'Hồ sơ đã thay đổi.');
    if(b.action==='submit'){
@@ -35,6 +35,7 @@ export function releases({db,get,all,run,tx,fail,str,integer,https,video,date,au
   if((!v.url||p.price>0||get('SELECT 1 FROM cash_prices WHERE product_id=?',p.id))&&!get("SELECT 1 FROM builds WHERE product_id=? AND version=? AND state='approved'",p.id,v.version))fail(409,'Build đúng phiên bản phải được quét và duyệt.');
   // ID, giá, chủ sở hữu, ledger, đơn hàng, đánh giá và thư viện không đổi.
   run('UPDATE products SET title=?,description=?,category=?,engine=?,platform=?,version=?,license=?,url=?,video=?,caption=? WHERE id=?',v.title,v.description,v.category,v.engine,v.platform,v.version,v.license,v.url,v.video,v.caption,p.id);
+  run('UPDATE release_build_gates SET visible=1 WHERE product_id=? AND version=?',p.id,v.version);
   run('INSERT INTO release_history(product_id,version,notes,created,proposal_id) VALUES(?,?,?,?,?)',p.id,v.version,v.notes,date(),old.id);
   run("UPDATE release_proposals SET state='approved',revision=revision+1,updated=? WHERE id=?",date(),old.id);audit(actor,'release.approve',p.id);return {ok:true};
  })}

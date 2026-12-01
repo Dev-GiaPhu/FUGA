@@ -7,6 +7,6 @@ test('Cập nhật sản phẩm giữ bản cũ, build đúng phiên bản và q
  db.prepare("INSERT INTO builds(product_id,version,storage_key,sha256,size,state,created) VALUES(?,?,?,?,?,?,?)").run(pid,'2','a'.repeat(64),'b'.repeat(64),100,'quarantine',new Date().toISOString());
  assert.equal((await call('creator/releases',{product_id:pid,action:'submit',revision:0},o)).status,200);const r=(await (await call('creator/releases/'+pid,undefined,o)).json()).proposal;
  assert.equal((await (await call('products/'+pid)).json()).product.version,'1');assert.equal((await call('admin/releases',{id:r.id,revision:r.revision,accept:true},a)).status,409);
- db.prepare("UPDATE builds SET state='approved' WHERE product_id=?").run(pid);assert.equal((await call('admin/releases',{id:r.id,revision:r.revision,accept:true},a)).status,200);
+ db.prepare("UPDATE builds SET state='approved' WHERE product_id=?").run(pid);assert.equal((await (await call('products/'+pid)).json()).versions.length,0);assert.equal((await (await call('builds/'+pid,undefined,b)).json()).length,0);assert.equal((await call('admin/releases',{id:r.id,revision:r.revision,accept:true},a)).status,200);
  const d=await (await call('products/'+pid,undefined,b)).json();assert.equal(d.product.version,'2');assert.equal(d.releases[0].notes,'Fix bugs');assert.equal(d.owned,true);assert.equal(db.prepare('SELECT user_id FROM library WHERE product_id=?').get(pid).user_id,buyer);
  }finally{app.close()}});
