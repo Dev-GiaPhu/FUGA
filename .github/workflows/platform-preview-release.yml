@@ -79,6 +79,8 @@ jobs:
         run: |
           npm run cf:resources
           npm run cf:release
+      - name: Nghiệm thu API công khai trên tên miền thật
+        run: node scripts/verify-live-preview.mjs
       - name: Xóa file chứa bí mật khỏi runner
         if: always()
         run: rm -f .cloudflare-config.json .cloudflare-secrets.json .wrangler-release.json
