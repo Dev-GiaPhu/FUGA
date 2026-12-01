@@ -22,7 +22,7 @@ try{
  await page.getByRole('heading',{name:'Sáng tạo. Kết nối. Phát hành.'}).waitFor();
  assert.ok((await page.locator('#version').innerText()).endsWith('V'+version));
  assert.equal(await page.locator('html').getAttribute('data-site'),'platform');
- assert.ok(await page.locator('.brand-logo').evaluate(img=>img.complete&&img.naturalWidth>0));
+ await page.waitForFunction(()=>{const img=document.querySelector('.brand-logo');return img?.complete&&img.naturalWidth>0});
  assert.equal(await page.locator('.feature-link').count(),6);
  await page.locator('nav a[href="#games"]').click();
  await page.getByRole('searchbox',{name:'Tìm kiếm'}).fill('not-found');
