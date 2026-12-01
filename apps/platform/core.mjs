@@ -163,7 +163,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
       if(!['draft','rejected'].includes(item.status))fail(409,'Hồ sơ không ở trạng thái bản nháp.');
       if(!get('SELECT 1 FROM product_images WHERE product_id=? AND slot=0',product))fail(409,'Hãy thêm ảnh bìa trước khi gửi duyệt.');
       if(item.kind==='game'&&(!item.url||extra.price(product))&&!get("SELECT 1 FROM builds WHERE product_id=? AND state IN ('quarantine','scanned','approved')",product))fail(409,'Hãy tải một bản ZIP để Admin quét và duyệt.');
-     }else if(!['draft','pending','rejected'].includes(item.status))fail(409,'Không thể thu hồi hồ sơ này.');
+     }else if(!['pending','rejected'].includes(item.status))fail(409,'Không thể thu hồi hồ sơ này.');
      const status=b.action==='submit'?'pending':'draft';
      run('UPDATE products SET status=? WHERE id=?',status,product);run("INSERT INTO product_review_state VALUES(?,?,'',?) ON CONFLICT(product_id) DO UPDATE SET revision=excluded.revision,reason=CASE WHEN ?='draft' THEN product_review_state.reason ELSE '' END,updated=excluded.updated",product,revision+1,date(),status);
      audit(id,'product.'+b.action,product);return {status,revision:revision+1};
@@ -174,7 +174,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
     const product=integer(b.id,1,1e12);
     return json(tx(()=>{const item=get("SELECT p.*,COALESCE(r.revision,0) AS revision FROM products p LEFT JOIN product_review_state r ON r.product_id=p.id WHERE p.id=? AND p.owner_id=?",product,id);
      if(!item)fail(404,'Không tìm thấy sản phẩm của bạn.');
-     if(!['pending','rejected'].includes(item.status))fail(409,'Sản phẩm đã công bố không thể sửa theo luồng này.');
+     if(!['draft','pending','rejected'].includes(item.status))fail(409,'Sản phẩm đã công bố không thể sửa theo luồng này.');
      if(get('SELECT 1 FROM sheet_assets WHERE product_id=?',product))fail(409,'Mục đồng bộ phải chỉnh tại Sheet nguồn.');
      if(integer(b.revision,0,1e12)!==item.revision)fail(409,'Hồ sơ đã thay đổi. Tải lại trước khi sửa.');
      if(b.rights!==true)fail(400,'Cần xác nhận quyền phân phối.');
