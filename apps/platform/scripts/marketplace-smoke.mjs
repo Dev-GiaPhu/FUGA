@@ -9,7 +9,7 @@ const zip=Buffer.from('UEsDBBQAAAAIAKh2gV3QegueEgAAABAAAAAKAAAAUkVBRE1FLnR4dAtJL
 let paid=false;
 // Dịch vụ giả lập chỉ tồn tại trong tiến trình test, không thực hiện chuyển tiền hoặc quét file thật.
 const provider={async create(o){return {id:'test-'+o.id,url:'https://checkout.example.test/'+o.id}},async get(o){return {id:'test-'+o.id,orderCode:o.id,amount:o.amount,amountPaid:paid?o.amount:0,status:paid?'PAID':'PENDING'}},verify(){return false}};
-const app=makeApp({path:':memory:',storageDirectory:dir,origin,secure:false,provider,scanner:async()=> 'clean',feeBps:1000,payoutEnabled:true,mailer:null,google:null,mediaProvider:null,settlementProvider:null,requireAdminMfa:false,requireVerified:false});
+const app=makeApp({path:':memory:',storageDirectory:dir,origin,secure:false,provider,scanner:async()=> 'clean',feeBps:1000,payoutEnabled:true,mailer:null,google:null,mediaProvider:null,settlementProvider:null,requireAdminMfa:false,requireVerified:false,trustTunnel:true});
 app.createUser('admin@ci.test','CI Admin','password-admin-ci-123','admin');
 app.createUser('seller@ci.test','CI Seller','password-seller-ci-123');
 app.createUser('buyer@ci.test','CI Buyer','password-buyer-ci-123');
@@ -17,8 +17,9 @@ let browser;
 try{
  await new Promise((resolve,reject)=>{app.server.once('error',reject);app.server.listen(8791,'127.0.0.1',resolve)});
  browser=await chromium.launch({headless:true});
- const errors=[];
- async function signIn(email,password,name){const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());await page.goto(origin);await page.locator('#account').getByRole('button',{name:'Đăng nhập',exact:true}).click();const d=page.locator('#dialog');await d.locator('[name=email]').fill(email);await d.locator('[name=password]').fill(password);await d.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.locator('#account').getByText(new RegExp(name)).waitFor();return page}
+ const errors=[];let clientNumber=0;
+ async function signIn(email,password,name){const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.on('pageerror',e=>errors.push(e.message));// Mô phỏng IP khác nhau của 3 người dùng qua proxy tin cậy, chỉ trong test localhost.
+ const ip='192.0.2.'+(++clientNumber);await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue({headers:{...r.request().headers(),'cf-connecting-ip':ip}}):r.abort());await page.goto(origin);await page.locator('#account').getByRole('button',{name:'Đăng nhập',exact:true}).click();const d=page.locator('#dialog');await d.locator('[name=email]').fill(email);await d.locator('[name=password]').fill(password);await d.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.locator('#account').getByText(new RegExp(name)).waitFor();return page}
  const seller=await signIn('seller@ci.test','password-seller-ci-123','CI Seller'),buyer=await signIn('buyer@ci.test','password-buyer-ci-123','CI Buyer'),admin=await signIn('admin@ci.test','password-admin-ci-123','CI Admin');
  const section=(page,title)=>page.locator('section.card').filter({has:page.getByRole('heading',{name:title,exact:true})});
  async function nav(page,id){await page.locator('nav a[href="#'+id+'"]').click()}
