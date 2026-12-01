@@ -125,3 +125,5 @@ Arcade Adventures thay UI ba nút chờ bằng hồ câu nhịp điệu 3 lần,
 Đồng bộ Sheet đọc header và chỉ hai cột loại/nguồn, theo từng khối 500 hàng. Định danh Unity theo package ID/Fab listing ID nếu có; cập nhật tên/loại/URL, ghi lịch sử sync, mục vắng 2 lần thành công ẩn khỏi catalog nhưng không xóa data. Sheet rỗng/lỗi không thay đổi dữ liệu. Asset nguồn chính thức không được quảng cáo miễn phí hoặc đổi điểm; chỉ Asset Creator có file được cấp quyền và đã duyệt mới đổi điểm. Chưa lấy ảnh từ công thức IMAGE không truy xuất được URL công khai; không đọc link tải riêng.
 
 Đội nhóm có danh mục phân trang và không gian riêng cho thành viên đã duyệt: tuyển dụng, vị trí, engine, liên kết dự án, bảng Kanban, phân công, hạn, nhật ký và quản lý thành viên. Chủ đội quản lý tất cả; thành viên chỉ sửa việc được phân công. Không công khai dữ liệu nội bộ.
+
+Game Jam mới có chủ đề/thể lệ, lịch nộp bài và bình chọn, trang sự kiện riêng, điểm 1–5 theo 3 tiêu chí, xác minh email, chống tự bình chọn, một phiếu có thể sửa trên mỗi game, khóa kết quả một lần sau khi đóng. Giải danh dự; chưa tự cấp tiền hoặc FG điểm. Sự kiện cũ vẫn đọc được, không tự mở bình chọn khi chưa có lịch.

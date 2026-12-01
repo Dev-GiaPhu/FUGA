@@ -19,6 +19,7 @@ import {productImages} from './product-images.mjs';
 import {forum} from './forum.mjs';
 import {missions} from './missions.mjs';
 import {teamWorkspace} from './team-workspace.mjs';
+import {jamContest} from './jam-contest.mjs';
 import {arcadeWorld} from './arcade-world.mjs';
 import pkg from './package.json' with {type:'json'};
 const version=pkg.version;
@@ -93,6 +94,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const membershipService=membership({db,get,all,run,tx,fail,str,integer,date,audit,balance,grant,token});
  const extra=expansion({db,get,all,run,tx,fail,str,integer,date,audit,requireProduct,provider,storageDirectory,storageFactory,scanner,feeBps,payoutEnabled:payoutEnabled||!!(settlementProvider&&provider),membership:membershipService});
  const uploads=multipart({db,get,all,run,tx,fail,str,integer,date,audit,storage:multipartStorage,verified:identityService.verified});
+ const contests=jamContest({db,get,all,run,tx,fail,str,integer,date,audit,requireProduct});
  const community=social({db,get,all,run,tx,fail,str,integer,date,day,requireProduct});
  const teamsWorkspace=teamWorkspace({db,get,all,run,tx,fail,str,integer,date,audit});
  const rewardService=rewardPolicy({db,get,all,run,tx,fail,integer,day,date,audit,balance,grant});
@@ -137,6 +139,8 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(m==='GET'&&p==='/api/health'){return json({ok:get('SELECT 1 AS ok').ok===1,version})}
    if(m==='GET'&&p==='/api/forum')return json(forumService.feed(u,session(req)?.id));
    if(m==='GET'&&/^\/api\/forum\/\d+$/.test(p))return json(forumService.thread(u,integer(Number(p.split('/').pop()),1,1e12),session(req)?.id));
+   if(m==='GET'&&p==='/api/jam-contests')return json(contests.directory(u));
+   if(m==='GET'&&/^\/api\/jam-contests\/\d+$/.test(p))return json(contests.detail(integer(Number(p.split('/').pop()),1,1e12),session(req)?.id,u));
    if(m==='GET'&&p==='/api/catalog')return json(catalogPage(u));
    if(m==='GET'&&/^\/api\/products\/\d+$/.test(p)){
     const id=integer(Number(p.split('/').pop()),1,1e12),row=get(publicSelect+' AND p.id=?',id);if(!row)fail(404,'Sản phẩm chưa được công bố hoặc không tồn tại.');
@@ -168,6 +172,9 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
    if(await financeService.route({p,m,req,res,json,a,id,body}))return;
    if(await videoService.route({p,m,req,json,a,id,body}))return;
    if(await uploads.route({p,m,req,res,json,a,id,body}))return;
+   if(m==='POST'&&p==='/api/jam-contests/vote')return json(contests.vote(id,await body(req)));
+   if(m==='POST'&&p==='/api/admin/jam-contests')return json(contests.create(id,await body(req)),201);
+   if(m==='POST'&&p==='/api/admin/jam-contests/finalize')return json(contests.finalize(id,await body(req)));
    if(await extra.route({p,m,req,res,json,a,id,body}))return;
    if(m==='GET'&&p==='/api/teams/directory')return json(teamsWorkspace.directory(u,id));
    if(m==='GET'&&/^\/api\/teams\/\d+$/.test(p))return json(teamsWorkspace.detail(integer(Number(p.split('/').pop()),1,1e12),id));
