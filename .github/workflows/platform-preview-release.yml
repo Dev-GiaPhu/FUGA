@@ -1,0 +1,83 @@
+name: FG Platform - phát hành preview theo yêu cầu
+on:
+  push:
+    tags:
+      - 'fg-platform-preview-*'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: fg-platform-preview-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Chỉ chấp nhận HEAD nhánh preview đã qua toàn bộ CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          head=$(git ls-remote origin refs/heads/feature/fg-platform | cut -f1)
+          test "$SHA" = "$head"
+          run=$(gh api --method GET "repos/$REPO/actions/workflows/platform-check.yml/runs" -f branch=feature/fg-platform -f head_sha="$SHA" -f status=success --jq '.workflow_runs[] | select(.head_sha == env.SHA and .event == "push") | .id' | head -n 1)
+          test -n "$run"
+          gh api "repos/$REPO/actions/runs/$run/jobs" --jq '[.jobs[] | select(.conclusion == "success") | .name] | sort | join(",")' | grep -Fx 'browser,legacy,test,worker'
+  preview:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: fg-platform-preview
+      url: https://platform-preview.fgassets.id.vn
+    defaults:
+      run:
+        working-directory: apps/platform
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cài công cụ và kiểm thử không dùng secret
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          npm test
+          npm run cf:check
+      - name: Chuẩn bị cấu hình riêng cho preview
+        env:
+          FG_PREVIEW_CONFIG_JSON: ${{ secrets.FG_PREVIEW_CONFIG_JSON }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {writeFileSync} from 'node:fs';
+          let d;
+          try { d=JSON.parse(process.env.FG_PREVIEW_CONFIG_JSON || ''); }
+          catch { throw Error('Thiếu hoặc sai JSON trong FG_PREVIEW_CONFIG_JSON.'); }
+          if(d.domain!=='platform-preview.fgassets.id.vn'||d.enableRealPayments!==false||d.enablePayout!==false||d.commerceApproved!==false||d.payoutApproved!==false) throw Error('Chỉ cho phép preview, không thu/chi tiền thật.');
+          if(Object.entries(d.secrets||{}).some(([k,v])=>k.startsWith('PAYOS_')&&v)) throw Error('Không đưa khóa payOS vào preview.');
+          for(const value of Object.values(d.secrets||{})) if(typeof value==='string'&&value) for(const line of value.split(/\r?\n/)) if(line) console.log('::add-mask::'+line.replace(/%/g,'%25').replace(/\r/g,'%0D'));
+          writeFileSync('.cloudflare-config.json',JSON.stringify(d),{mode:0o600,flag:'wx'});
+          NODE
+          npm run cf:prepare
+      - name: Tạo bucket private còn thiếu và phát hành preview
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          FG_RESOURCE_APPROVED: 'yes'
+          FG_RELEASE_APPROVED: 'yes'
+        run: |
+          npm run cf:resources -- --apply
+          npm run cf:release
+      - name: Xóa file chứa bí mật khỏi runner
+        if: always()
+        run: rm -f .cloudflare-config.json .cloudflare-secrets.json .wrangler-release.json
