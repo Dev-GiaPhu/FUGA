@@ -47,6 +47,8 @@ jobs:
         run: node --experimental-sqlite scripts/browser-smoke.mjs
       - name: Kiểm thử luồng cửa hàng và quản trị từ trình duyệt
         run: node --experimental-sqlite scripts/marketplace-smoke.mjs
+      - name: Kiểm thử cộng tác, Portfolio, Premium và Game Jam
+        run: node --experimental-sqlite scripts/collaboration-smoke.mjs
       - name: Kiểm thử tích hợp ba website cũ trong trình duyệt
         run: node scripts/ecosystem-smoke.mjs
       - name: Lưu ảnh chụp giao diện từ dữ liệu test
