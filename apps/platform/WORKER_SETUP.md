@@ -1,4 +1,4 @@
-# FG Platform — chuẩn bị cấu hình Cloudflare (V0.7.0-dev)
+# FG Platform — chuẩn bị cấu hình Cloudflare (V0.8.0-dev)
 
 **Trạng thái:** mã nguồn tích lũy, chưa phải production. Không chạy deploy hiện tại. FUGA main và 3 website đang hoạt động chưa bị thay đổi. Bản Worker dùng Durable Object SQLite và R2, không cần VPS để chạy nghiệp vụ chính. Riêng ClamAV cần dịch vụ máy quét độc lập có HTTPS. Không giao dịch thật trước nghiệm thu, xác minh nhà cung cấp, quyền phân phối và điều kiện pháp lý.
 
@@ -52,7 +52,7 @@ Cấu hình `FG_SCANNER_TOKEN` ngẫu nhiên (64 hex, trùng token trong Worker)
 
 ## 4. Các thao tác phát hành sau khi nghiệm thu (chưa được thực hiện)
 
-- Tạo branch sản phẩm `feature/fg-platform` từ `main` bằng GitHub theo gate đã yêu cầu; đưa **mã sản phẩm** vào nhánh này, không đưa file context/memory vào. Không merge `main` trước nghiệm thu vì workflow hiện tại có deploy tự động. Repository Public: không ghi hội thoại vào đó.
+- Nhánh `feature/fg-platform` đã tồn tại và chứa mã sản phẩm; không đưa file context/memory vào. Không merge `main` trước nghiệm thu vì workflow hiện tại có deploy tự động. Repository Public: không ghi hội thoại vào đó.
 - Đăng nhập Wrangler; tạo bucket R2 **private** đúng tên trong `.wrangler-release.json` (môi trường production: `fg-platform-builds-private`; preview: `fg-platform-builds-private-preview`). Chỉ tài khoản đã xác thực tạo tài nguyên có thể phát sinh chi phí. Không bật R2 public access.
 - Cấu hình tên miền chưa được sử dụng. Custom Domains do Wrangler cấu hình khi deploy; trước đó kiểm tra DNS và không ghi đè website/worker đang hoạt động. `npm run cf:release` bắt buộc biến `FG_RELEASE_APPROVED=yes`, chạy test, dry-run và mới gọi `wrangler deploy --secrets-file`. Không chạy trong CI tự động. Gói Wrangler phải hỗ trợ `--secrets-file`; nếu không, không bỏ kiểm tra, cập nhật toolchain rồi chạy lại. Dùng preview riêng để nghiệm thu trước.
 - Tạo Admin một lần qua HTTPS. Trên Bash/Zsh, nhập email/mật khẩu ở terminal riêng, không để mật khẩu vào lịch sử lệnh:
@@ -69,11 +69,11 @@ Trong Zsh có thể dùng `read 'FG_ADMIN_EMAIL?Email Admin: '` và `read -s 'FG
 
 ## 5. Các điều kiện nghiệm thu còn mở
 
-- Cloudflare thật: `npm install`, `npm test`, `npm run cf:check`, Worker preview và R2 multipart; test cùng một file lớn bị gián đoạn, đối soát hash, quét ZIP/ClamAV thật, quyền tải và chi phí. Runtime Node adapter test không thay cho workerd. Không phát hành công khai khi dry-run chưa thành công.
+- Cloudflare thật: `npm install`, `npm test`, `npm run cf:check`, Worker preview và R2 multipart; test cùng một file lớn bị gián đoạn, đối soát hash, quét ZIP/ClamAV thật, quyền tải và chi phí. Runtime Node adapter test không thay cho workerd. CI đã chạy dry-run và workerd local ở V0.7; vẫn cần preview thật.
 - Xác minh email thật, Stream direct upload và SRT/VTT; kiểm chữ ký, signed playback, xóa video và hạn mức chi phí. Widget ba website chỉ hiển thị trạng thái tài khoản FG và dẫn về platform, chưa phải SSO cấp quyền dữ liệu cho các app cũ.
 - Đơn hàng và kênh chi: đối soát trên merchant test account, các trạng thái timeout, hoàn tiền một phần/khác ngân hàng, hủy lệnh, khiếu nại, KYC và nghĩa vụ thuế. Hoàn tiền code hiện tại chỉ cho đơn game đủ điều kiện và các đơn `refund_required` hỗ trợ; không hoàn tiền tự động cho mọi tình huống. Chuyển tiền thật chỉ khi operator xác minh người nhận và phê duyệt từng lệnh. Dữ liệu tài chính do server lưu mã hóa; không nhập thông tin ngân hàng thật vào dữ liệu test.
 - Backup/restore production: chọn chính sách retention Durable Object SQLite và cơ chế point-in-time recovery, sao lưu R2 độc lập (không dùng bản sao public), giữ khóa mã hóa tài chính riêng; nghiệm thu phục hồi trong namespace/bucket thử nghiệm, đối soát toàn bộ order/ledger/transfer với payOS trước khi mở lại write. Không phục hồi dữ liệu production qua một endpoint web công khai. Chưa thực hiện phục hồi thực tế.
-- Kiểm thử giao diện Chromium, mobile, accessibility, tải/concurrency, bảo mật, review mã và kiểm tra điều khoản sử dụng, quyền phân phối, privacy, pháp lý. Chưa xác minh ba website cũ sau khi link. Các tính năng mở rộng như OAuth đầy đủ, phân chia doanh thu đội, referral và minigame nâng cao không được đánh dấu hoàn thành. Bản V0.5 vẫn là development.
-- GitHub: chưa có nhánh sản phẩm được khởi tạo theo quy tắc quản trị đã giao. Chưa có remote commit. Không đưa nội dung AI-context/hội thoại lên repo Public và không merge `main`.
+- CI V0.7 đã kiểm tra một số luồng Chromium và mobile; cần mở rộng accessibility, tải/concurrency, bảo mật, review mã và kiểm tra điều khoản sử dụng, quyền phân phối, privacy, pháp lý. Chưa xác minh ba website cũ sau khi link. Các tính năng mở rộng như OAuth đầy đủ, phân chia doanh thu đội, referral và minigame nâng cao không được đánh dấu hoàn thành. Bản hiện tại vẫn là development.
+- GitHub: đã commit mã sản phẩm và chạy CI trên `feature/fg-platform`. Không đưa nội dung AI-context/hội thoại lên repo Public và không merge `main`.
 
 Tài liệu tham chiếu: https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/ ; https://developers.cloudflare.com/r2/api/workers/workers-api-reference/ ; https://developers.cloudflare.com/stream/ ; https://developers.cloudflare.com/workers/configuration/secrets/ ; https://developers.cloudflare.com/workers/configuration/routing/custom-domains/ ; https://payos.vn/docs/api/ .

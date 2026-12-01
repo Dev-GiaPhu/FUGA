@@ -43,6 +43,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Kiểm thử giao diện và nghiệp vụ người dùng
         run: node --experimental-sqlite scripts/browser-smoke.mjs
+      - name: Kiểm thử tích hợp ba website cũ trong trình duyệt
+        run: node scripts/ecosystem-smoke.mjs
   worker:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -63,3 +65,21 @@ jobs:
         run: npm run cf:check
       - name: Kiểm thử workerd local và Durable Object SQLite
         run: node scripts/worker-smoke.mjs
+  legacy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Kiểm tra hồi quy Free Games
+        run: npm run check
+      - name: Kiểm tra hồi quy IdeaForge và Hub
+        working-directory: apps/idea-forge
+        run: |
+          npm install --no-audit --no-fund --no-package-lock
+          npm run check
+      - name: Kiểm tra tích hợp ở chế độ dry-run
+        working-directory: apps/platform
+        run: npm run ecosystem:link

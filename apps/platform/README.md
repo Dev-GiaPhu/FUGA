@@ -1,4 +1,4 @@
-# FG Platform — 0.7.0-dev
+# FG Platform — 0.8.0-dev
 
 Ứng dụng bổ sung trong `apps/platform/` của FUGA, không sửa các ứng dụng Free Games, IdeaForge và Hub. Node.js 22.13+ (kiểm tra bằng 22.16), SQLite tích hợp. Không cần npm dependencies. **Bản tích hợp phát triển; chưa đủ điều kiện production.** Node/SQLite vẫn là runtime local; Worker có adapter Durable Objects và R2 riêng. Xem `WORKER_SETUP.md` cho cấu hình tập trung và cổng phát hành.
 
@@ -85,3 +85,7 @@ Appearance Studio có bảng màu mẫu, mã HEX và color picker đồng bộ, 
 ## Bổ sung V0.7
 
 Admin có thể cấu hình số điểm danh, nhiệm vụ và thưởng mỗi mốc chuỗi ngày liên tục. Mặc định giữ 10/5 điểm, thưởng chuỗi tắt. Mọi thay đổi tạo revision và audit log, không sửa lịch sử ledger. Request từ giao diện mang revision để không nhận theo chính sách đã cũ; số điểm chỉ tính phía server. Thưởng chuỗi dùng cùng transaction với điểm danh, không quy đổi ra VNĐ. Các giới hạn số nguyên 1–100.000 điểm và chu kỳ 2–365 ngày là giới hạn an toàn của bản phát triển, có thể rà soát lại khi cân bằng kinh tế.
+
+## Bổ sung V0.8
+
+Kiểm thử tích hợp tạo bản HTML/CSP/registry/widget từ đúng mã nguồn Free Games, IdeaForge và Hub; chạy trong Chromium với toàn bộ request mạng được chặn hoặc mô phỏng. Test màu sáng/tối và trạng thái tài khoản, fallback khi Platform lỗi, mobile và cache registry. Bổ sung CI hồi quy ứng dụng cũ. Chưa công bố URL Platform hoặc sửa các file sản phẩm cũ: script ghi thực tế vẫn đòi health endpoint trên domain thật và phê duyệt phát hành. Đây là tài khoản trung tâm hiển thị trạng thái, chưa cấp quyền đọc dữ liệu app cũ. V0.7 đã đạt 49 test backend, Chromium và workerd local trên GitHub.
