@@ -54,7 +54,7 @@ return async function fetchSheetAssets(){
  }
  const rows=[{values:[{formattedValue:'Loại Asset'},{formattedValue:'NGUỒN CHÍNH THỨC'},...(cover?[{formattedValue:'URL ẢNH CÔNG KHAI'}]:[])]}];
  for(let first=2;first<=rowCount;first+=500){const last=Math.min(rowCount,first+499),ranges=[category,source,...(cover?[9]:[])].map(i=>"'Assets Game'!"+col(i)+first+':'+col(i)+last),d=await requestSheet(ranges,mask),grids=d.sheets?.find(x=>x.properties?.title==='Assets Game')?.data;if(!Array.isArray(grids))throw Object.assign(Error('Sheet không trả đầy đủ dữ liệu.'),{status:502});
-  const valuesAt=(column,row)=>{const block=grids.find(g=>(g.startColumn||0)===column);if(!block&&column===9&&cover)return {};if(!block)throw Object.assign(Error('Sheet thiếu cột yêu cầu.'),{status:502});return block.rowData?.[row-(block.startRow||0)-1]?.values?.[0]||{}};
+  const anyValues=grids.some(g=>(g.rowData||[]).some(r=>(r.values||[]).some(v=>v.formattedValue||v.hyperlink)));const valuesAt=(column,row)=>{const block=grids.find(g=>(g.startColumn||0)===column);if(!block&&(!anyValues||column===9&&cover))return {};if(!block)throw Object.assign(Error('Sheet thiếu cột yêu cầu.'),{status:502});return block.rowData?.[row-(block.startRow||0)-1]?.values?.[0]||{}};
   for(let row=first;row<=last;row++)rows.push({values:[valuesAt(category,row),valuesAt(source,row),...(cover?[valuesAt(9,row)]:[])]});
  }
  return parseSheetAssets({sheets:[{data:[{rowData:rows}]}]});

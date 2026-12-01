@@ -69,6 +69,8 @@ jobs:
           writeFileSync('.cloudflare-config.json',JSON.stringify(d),{mode:0o600,flag:'wx'});
           NODE
           npm run cf:prepare
+      - name: Kiểm tra Google Sheets thật bằng Service Account
+        run: node scripts/check-live-sheet.mjs
       - name: Kiểm tra kho Supabase private và phát hành preview
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.FG_PREVIEW_CLOUDFLARE_ACCOUNT_ID }}
