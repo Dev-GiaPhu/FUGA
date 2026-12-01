@@ -68,6 +68,7 @@ try{
  await dialog.locator('[name=password]').fill('ci-admin-password-123');
  await dialog.getByRole('button',{name:'Đăng nhập',exact:true}).click();
  await page.locator('nav a[href="#admin"]').click();
+ await page.locator('.admin-tabs a[href="#admin-appearance"]').click();
  const studio=page.locator('#appearance-studio');
  await studio.waitFor();if(shots)await page.screenshot({path:join(shots,'03-admin-desktop.png'),fullPage:false});
  const initial=await page.evaluate(async()=>await (await fetch('/api/public-theme')).json());
