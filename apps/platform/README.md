@@ -135,3 +135,5 @@ Admin Dashboard tách thành 10 khu vực có route riêng và tổng quan hàng
 Creator có hồ sơ cập nhật sản phẩm đã công bố tách khỏi bản đang bán: nháp, gửi duyệt, rút, từ chối, duyệt đúng revision, kiểm build đúng phiên bản, lịch sử phát hành công khai. Không thay giá, ID, quyền sở hữu hoặc đơn hàng. Ảnh bìa sau công bố vẫn cần quy trình kiểm duyệt riêng.
 
 Asset nhập từ Sheet mặc định là nguồn tham khảo. Admin có thể bật phân phối điểm/miễn phí sau khi xác minh quyền phân phối lại và duyệt ZIP; mã hồ sơ xác minh, giá, revision và nhật ký quản trị. Dừng cấp quyền mới không xóa quyền đã cấp; nếu file phải thu hồi thì quản trị viên cần từ chối build. Build của bản cập nhật mới chỉ hiện và tải được sau khi duyệt hồ sơ phát hành, không chỉ quét sạch. Build cũ đã công bố giữ nguyên.
+
+Thư viện và mục đã lưu dùng truy vấn riêng, phân trang server và quyền sở hữu (không phụ thuộc 200 mục mới). Code Challenge xoay 30 câu hỏi theo 10 ngày, giải thích sau khi nộp, mỗi ngày một lượt và chặn nộp câu hỏi của ngày cũ.

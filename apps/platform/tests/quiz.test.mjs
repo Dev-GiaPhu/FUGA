@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {quizForDay} from '../quiz.mjs';
+test('Ngân hàng 30 câu, mỗi ngày 3 câu, ổn định trong ngày và đổi qua ngày',()=>{const seen=new Set();for(let i=1;i<=10;i++){const day='2026-12-'+String(i).padStart(2,'0'),rows=quizForDay(day);assert.equal(rows.length,3);assert.deepEqual(rows,quizForDay(day));for(const x of rows){assert.equal(x.options.length,3);assert.ok(x.answer>=0&&x.answer<3);assert.ok(x.explanation);seen.add(x.q)}}assert.equal(seen.size,30)});

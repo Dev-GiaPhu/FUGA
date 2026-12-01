@@ -44,3 +44,6 @@ body[data-route=creator] main>section.card:first-of-type form{max-width:none;dis
 .analytics-chart{display:flex;align-items:flex-end;gap:3px;height:130px;padding:10px;background:var(--background);border-bottom:1px solid var(--line)}.analytics-bar{flex:1;min-width:2px;background:var(--primary);border-radius:3px 3px 0 0}
 
 .admin-tabs{gap:4px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:0 0 22px}.admin-tabs a{font-weight:700;color:var(--muted);padding:8px 12px;border-radius:8px}.admin-tabs a[aria-current=page]{background:var(--accent-soft);color:var(--primary)}.admin-hash{overflow-wrap:anywhere;font-size:12px}
+
+/* Thư viện và danh sách đã lưu dùng trang riêng, không giới hạn theo feed công khai. */
+body[data-route=library] main .grid>.card,body[data-route=saved] main .grid>.card{min-width:0}
