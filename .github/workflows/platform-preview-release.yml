@@ -26,7 +26,7 @@ jobs:
           set -euo pipefail
           head=$(git ls-remote origin refs/heads/feature/fg-platform | cut -f1)
           test "$SHA" = "$head"
-          run=$(gh api --method GET "repos/$REPO/actions/workflows/platform-check.yml/runs" -f branch=feature/fg-platform -f head_sha="$SHA" -f status=success --jq '.workflow_runs[] | select(.head_sha == env.SHA and .event == "push") | .id' | head -n 1)
+          run=$(gh api --method GET "repos/$REPO/actions/workflows/platform-check.yml/runs" -f branch=feature/fg-platform -f head_sha="$SHA" -f status=success | jq -r --arg sha "$SHA" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push") | .id][0] // empty')
           test -n "$run"
           gh api "repos/$REPO/actions/runs/$run/jobs" --jq '[.jobs[] | select(.conclusion == "success") | .name] | sort | join(",")' | grep -Fx 'browser,legacy,test,worker'
   preview:
