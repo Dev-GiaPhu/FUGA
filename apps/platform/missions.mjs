@@ -1,12 +1,12 @@
 // Nhiệm vụ xác minh bằng dữ liệu nghiệp vụ của server, không nhận điểm/tiến độ từ client.
 const defaults={quiz:3,memory:2,profile:10};
-const definitions=[{id:'quiz',label:'Hoàn thành thử thách kiến thức',description:'Nộp bài Code Challenge hôm nay.',route:'arcade',daily:true},{id:'memory',label:'Hoàn thành Memory Cards',description:'Ghép đủ 6 cặp thẻ trong một lượt chơi hôm nay.',route:'arcade',daily:true},{id:'profile',label:'Hoàn thiện hồ sơ nhà phát triển',description:'Xác minh email, có giới thiệu và kỹ năng.',route:'portfolio',daily:false}];
-export function missions({db,get,all,run,tx,fail,integer,day,date,audit,balance,grant,verified}){
+const definitions=[{id:'quiz',label:'Hoàn thành một lượt FG Arcade',description:'Hoàn thành một lượt thử thách (không bỏ lượt hoặc hết hạn) hôm nay.',route:'arcade',daily:true},{id:'memory',label:'Đạt thành tích FG Arcade',description:'Hoàn thành thử thách và nhận thưởng từ máy chủ hôm nay.',route:'arcade',daily:true},{id:'profile',label:'Hoàn thiện hồ sơ nhà phát triển',description:'Xác minh email, có giới thiệu và kỹ năng.',route:'portfolio',daily:false}];
+export function missions({db,get,all,run,tx,fail,integer,day,date,audit,balance,grant,verified,modernOnly=false}){
  db.exec('CREATE TABLE IF NOT EXISTS mission_revisions(id INTEGER PRIMARY KEY,actor INTEGER NOT NULL REFERENCES users(id),value TEXT NOT NULL,created TEXT NOT NULL)');
  function policy(){const p=get('SELECT id,value FROM mission_revisions ORDER BY id DESC LIMIT 1');return p?{id:p.id,value:JSON.parse(p.value)}:{id:0,value:{...defaults}}}
  function complete(id,key,today){const start=Date.parse(today+'T00:00:00+07:00');
-  if(key==='quiz')return !!get('SELECT 1 FROM arcade WHERE user_id=? AND day=?',id,today);
-  if(key==='memory')return !!get('SELECT 1 FROM memory_sessions WHERE user_id=? AND finished>=? AND finished<?',id,start,start+86400000);
+  if(key==='quiz')return !!get("SELECT 1 FROM skill_rounds WHERE user_id=? AND day=? AND state IN ('won','lost') LIMIT 1",id,today)||(!modernOnly&&!!get('SELECT 1 FROM arcade WHERE user_id=? AND day=?',id,today));
+  if(key==='memory')return !!get("SELECT 1 FROM skill_rounds WHERE user_id=? AND day=? AND state='won' AND reward>0 LIMIT 1",id,today)||(!modernOnly&&!!get('SELECT 1 FROM memory_sessions WHERE user_id=? AND finished>=? AND finished<?',id,start,start+86400000));
   if(key==='profile'){const u=get('SELECT bio,skills FROM users WHERE id=?',id);return verified(id)&&u.bio.trim().length>=20&&u.skills.trim().length>=2}
   return false;
  }
