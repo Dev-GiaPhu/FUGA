@@ -151,3 +151,6 @@ Dev Arcade: năm thử thách mới Overclock 21, Compile Reels, Dev Symbols, Lo
 
 ### Workspace refinement
 Bootstrap compact, nhiệm vụ Arcade hiện hành, tách Asset nhập Sheet khỏi sản phẩm Creator, ẩn tác vụ thu phí chưa mở, quản trị sổ điểm phân trang theo thành viên và cộng/trừ, sửa lỗi giao diện responsive và quyền quản trị. Chưa nghiệm thu dịch vụ thật.
+
+### Arcade UI và Admin Test
+Thư viện game card nhỏ, bàn chơi mở dialog độc lập, có tiếp tục lượt. Overclock 21 thay bằng blackjack luyện tập với Dealer AI (Hit/Stand, A 1/11, J/Q/K 10, dealer đứng soft 17); không thu phí, không cộng/trừ FG điểm. Admin xác minh quyền phía server, miễn phí, không giới hạn lượt/ngày hoặc thời hạn phiên; phần thưởng mô phỏng không ghi ledger và không tính nhiệm vụ. Giữ giới hạn luật chơi và bảo vệ hệ thống. Chip Builder cũ giữ API để tương thích lượt cũ.
