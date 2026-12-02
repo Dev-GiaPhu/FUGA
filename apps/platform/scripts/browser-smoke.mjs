@@ -72,6 +72,22 @@ try{
  await dialog.locator('[name=email]').fill('ci-admin@example.test');
  await dialog.locator('[name=password]').fill('ci-admin-password-123');
  await dialog.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+ // Exercise the actual game panels in Admin Test without consuming the real point ledger.
+ await page.locator('nav a[href="#arcade"]').click();await page.getByText('ADMIN · TEST không giới hạn',{exact:true}).waitFor();const adminStartPoints=await page.locator('#account').innerText();
+ async function openGame(name){await page.getByRole('button',{name,exact:true}).click();await page.getByRole('button',{name:'Bắt đầu miễn phí',exact:true}).click();}
+ async function quitGame(){page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Kết thúc lượt (không nhận thưởng)',exact:true}).click();await page.getByRole('button',{name:'Đóng bàn chơi'}).click();}
+ if(shots)await page.screenshot({path:join(shots,'04-arcade-library.png'),fullPage:false});
+ await openGame('Packet Builder');await page.locator('.pc-rack').waitFor();
+ for(const parts of [['Core A3','Pixel 40','8 GB','Board A'],['Core A7','Render 80','16 GB','Board A'],['Core A7','Studio X','32 GB','Board A']]){
+  for(const name of parts){await page.getByRole('button',{name,exact:true}).click();await page.locator('.pc-part[aria-pressed=true][aria-label="'+name+'"]').waitFor();}
+  if(shots&&parts[0]==='Core A3')await page.screenshot({path:join(shots,'05-pc-builder.png'),fullPage:false});
+  await page.getByRole('button',{name:'Giao máy cho khách',exact:true}).click();
+ }
+ await page.locator('.arcade-outcome').getByText('Thưởng mô phỏng: 12',{exact:true}).waitFor();await page.getByRole('button',{name:'Đóng bàn chơi'}).click();
+ await page.setViewportSize({width:390,height:844});await openGame('Snake Run');await page.locator('.snake-canvas').waitFor();assert.ok(await page.locator('.arcade-panel').evaluate(el=>el.scrollWidth<=el.clientWidth+1));if(shots)await page.screenshot({path:join(shots,'06-snake-mobile.png'),fullPage:false});await page.getByRole('button',{name:'Chơi Snake Run',exact:true}).click();await page.locator('.arcade-outcome').waitFor();await page.getByRole('button',{name:'Đóng bàn chơi'}).click();
+ await page.setViewportSize({width:1440,height:900});await openGame('Compile Reels');await page.locator('.compile-stage').waitFor();await page.getByRole('button',{name:'Bắt đầu thử thách',exact:true}).click();await page.locator('.compile-lane.on-beat').first().click({timeout:7000});await page.locator('.arcade-hud').getByText('1/18',{exact:true}).waitFor({timeout:5000});await quitGame();
+ await openGame('Bug Hunter');await page.locator('.bug-stage').waitFor();await page.getByRole('button',{name:'Bắt đầu thử thách',exact:true}).click();await page.locator('.bug-cell.cue').first().click({timeout:7000});await page.locator('.arcade-hud').getByText('1/24',{exact:true}).waitFor({timeout:5000});await quitGame();
+ assert.equal(await page.locator('#account').innerText(),adminStartPoints);
  await page.locator('nav a[href="#admin"]').click();
  await page.locator('.admin-tabs a[href="#admin-appearance"]').click();
  const studio=page.locator('#appearance-studio');
