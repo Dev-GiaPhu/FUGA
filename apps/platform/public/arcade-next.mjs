@@ -41,11 +41,11 @@ export function cuePlan(game,seed){
  return {cues,duration:at+cues.at(-1).window+250,lanes:game==='compile'?3:20};
 }
 export function scoreCues(game,seed,events){
- const plan=cuePlan(game,seed);if(!Array.isArray(events)||events.length>100)throw Error('Replay không hợp lệ.');let prev=-1,score=0,combo=0,bestCombo=0,hits=0,misses=0,perfect=0;const used=new Set();
+ const plan=cuePlan(game,seed);if(!Array.isArray(events)||events.length>100)throw Error('Replay không hợp lệ.');let prev=-1,score=0,combo=0,bestCombo=0,hits=0,misses=0,perfect=0,lastSuccess=-1;const used=new Set();
  for(const e of events){if(!e||!Number.isInteger(e.at)||e.at<prev||e.at<0||e.at>plan.duration||!Number.isInteger(e.lane)||e.lane<0||e.lane>=plan.lanes)throw Error('Replay không hợp lệ.');
-  prev=e.at;const idx=plan.cues.findIndex((c,i)=>!used.has(i)&&(game==='compile'?Math.abs(e.at-c.at)<=c.window:e.at>=c.at&&e.at<=c.at+c.window));const c=plan.cues[idx];
+  prev=e.at;const idx=plan.cues.findIndex((c,i)=>!used.has(i)&&i>lastSuccess&&(game==='compile'?Math.abs(e.at-c.at)<=c.window:e.at>=c.at&&e.at<=c.at+c.window));const c=plan.cues[idx];
   if(!c||c.lane!==e.lane){combo=0;misses++;score=Math.max(0,score-40);continue;}
-  used.add(idx);hits++;combo++;bestCombo=Math.max(bestCombo,combo);const precise=game==='compile'?Math.abs(e.at-c.at)<=85:e.at-c.at<=220;if(precise)perfect++;score+=(precise?150:100)+Math.min(5,combo-1)*10;
+  if(idx!==lastSuccess+1)combo=0;lastSuccess=idx;used.add(idx);hits++;combo++;bestCombo=Math.max(bestCombo,combo);const precise=game==='compile'?Math.abs(e.at-c.at)<=85:e.at-c.at<=220;if(precise)perfect++;score+=(precise?150:100)+Math.min(5,combo-1)*10;
  }
  return {score,elapsed:plan.duration,reward:prize(score,...(game==='compile'?[600,1400,2400]:[600,1300,2300])),detail:{hits,misses:misses+plan.cues.length-hits,perfect,bestCombo,total:plan.cues.length}};
 }
@@ -53,7 +53,7 @@ export const TOWERS=[{name:'Pulse',cost:40,damage:3,range:4,color:'#50d9fa',desc
 export function defenseStart(seed){const random=rng(seed),waves=Array.from({length:4},(_,w)=>Array.from({length:3},(_,lane)=>({lane,count:2+w+(random(3)===0?1:0),hp:3+w*2+(random(2)),gap:3})));return {wave:0,hp:12,credits:145,towers:Array(6).fill(null),waves,score:0,last:null};}
 export function runWave(board){
  const b=JSON.parse(JSON.stringify(board)),wave=b.waves[b.wave];if(!wave)return null;const enemies=[],frames=[];let kills=0,leaks=0,nextId=0;const padX=[5,11];
- for(let tick=0;tick<38;tick++){
+ for(let tick=0;tick<60;tick++){
   for(const a of wave){if(tick%a.gap===0&&tick/a.gap<a.count)enemies.push({id:nextId++,lane:a.lane,x:0,hp:a.hp,max:a.hp,slow:0});}
   const shots=[];
   for(let i=0;i<6;i++){const t=b.towers[i];if(!t||t.type===2&&tick%2)continue;const d=TOWERS[t.type],lane=Math.floor(i/2),x=padX[i%2];const target=enemies.filter(e=>e.lane===lane&&e.hp>0&&Math.abs(e.x-x)<=d.range).sort((a,z)=>z.x-a.x)[0];if(!target)continue;target.hp-=d.damage+(t.level-1)*2;if(t.type===1)target.slow=2;shots.push({pad:i,x:target.x,lane});}
@@ -61,7 +61,7 @@ export function runWave(board){
   frames.push({enemies:enemies.map(e=>({...e})),shots});
   if(tick>=Math.max(...wave.map(a=>(a.count-1)*a.gap))&&!enemies.length)break;
  }
- b.wave++;b.hp=Math.max(0,b.hp-leaks);b.credits+=35+kills*8;b.score+=kills*100;b.last={kills,leaks,frames};const done=b.hp===0||b.wave===4;return {board:b,done,score:b.score+b.hp*25,reward:done?(b.hp>0&&b.wave===4?(b.hp>=9?12:8):b.wave>=2?5:0):0};
+ leaks+=enemies.length;b.wave++;b.hp=Math.max(0,b.hp-leaks);b.credits+=35+kills*8;b.score+=kills*100;b.last={kills,leaks,frames};const done=b.hp===0||b.wave===4;return {board:b,done,score:b.score+b.hp*25,reward:done?(b.hp>0&&b.wave===4?(b.hp>=9?12:8):b.wave>=2?5:0):0};
 }
 export function defenseMove(board,index){if(!Number.isInteger(index)||board.hp<=0||board.wave>=4)return null;const b=JSON.parse(JSON.stringify(board));b.last=null;if(index===99)return runWave(b);if(index>=0&&index<18){const slot=Math.floor(index/3),type=index%3,cost=TOWERS[type].cost;if(b.towers[slot]||b.credits<cost)return null;b.credits-=cost;b.towers[slot]={type,level:1};}else if(index>=20&&index<26){const t=b.towers[index-20];if(!t||t.level>=3||b.credits<35)return null;b.credits-=35;t.level++;}else if(index>=30&&index<36){const t=b.towers[index-30];if(!t)return null;b.credits+=Math.floor(TOWERS[t.type].cost/2)+(t.level-1)*15;b.towers[index-30]=null;}else return null;return {board:b,done:false,reward:0,score:b.score};}
 const parts=[
