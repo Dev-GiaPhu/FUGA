@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {generateKeyPairSync} from 'node:crypto';
+import sheetSeed from '../asset-seed.json' with {type:'json'};
 import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -8,7 +10,7 @@ import {join} from 'node:path';
 const directory=mkdtempSync(join(tmpdir(),'fg-workerd-'));
 const origin='http://127.0.0.1:8789';
 const testConfig='.wrangler-local-test-'+process.pid+'.json';
-const conf=JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url),'utf8'));conf.r2_buckets=[{binding:'BUILDS',bucket_name:'test-builds'},{binding:'BACKUPS',bucket_name:'test-backups'}];writeFileSync(testConfig,JSON.stringify(conf),{flag:'wx'});
+const conf=JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url),'utf8'));conf.vars={...conf.vars,FG_LOCAL_SHEET_FIXTURE:'yes',FG_SHEET_ID:'fixture-sheet-1234567890',FG_SHEETS_SERVICE_EMAIL:'fixture@example.test',FG_SHEETS_PRIVATE_KEY:generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'pem',type:'pkcs8'}).toString()};conf.r2_buckets=[{binding:'BUILDS',bucket_name:'test-builds'},{binding:'BACKUPS',bucket_name:'test-backups'}];writeFileSync(testConfig,JSON.stringify(conf),{flag:'wx'});
 const child=spawn('node_modules/.bin/wrangler',['dev','--config',testConfig,'--local','--ip','127.0.0.1','--port','8789','--persist-to',directory,'--var','FG_ORIGIN:'+origin,'--var','FG_BACKUP_ENABLED:yes','--var','FG_BACKUP_KEY:'+'a'.repeat(64),'--var','FG_BOOTSTRAP_KEY:'+'b'.repeat(64)],{stdio:'inherit',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
 let exited=false;
 child.on('exit',()=>{exited=true});
@@ -41,6 +43,8 @@ try{
  const login=await call('login',{email:'backup-admin@example.test',password:'local-backup-admin-123',otp:totp(keys.secret,Math.floor(Date.now()/30000))});
  assert.equal(login.status,200,await login.clone().text());
  const adminCookie=login.headers.get('set-cookie').split(';')[0];
+ const catalog=await (await call('catalog?kind=asset')).json();assert.equal(catalog.total,sheetSeed.items.length,'Seed Asset thật trong workerd');
+ const sync=await call('admin/sync-assets',{},adminCookie);assert.equal(sync.status,200,await sync.clone().text());assert.equal((await sync.json()).unchanged,sheetSeed.items.length);const after=await (await call('catalog?kind=asset')).json();assert.equal(after.total,sheetSeed.items.length);
  let completed=false;
  for(let i=0;i<30;i++){const r=await call('admin/dashboard',undefined,adminCookie);assert.equal(r.status,200);const d=await r.json();if(d.backup.length){assert.equal(d.backup[0].state,'ok');completed=true;break}await sleep(250)}
  assert.ok(completed,'Durable Object alarm không lưu kết quả backup.');

@@ -1,4 +1,6 @@
-import {webcrypto} from 'node:crypto';
+// Web Crypto global is supported directly by both Node 22 and workerd.
+const sheetError=(code,message,status=502)=>Object.assign(Error(message),{status,sheetCode:code});
+async function checked(stage,fn){try{return await fn()}catch(e){if(e?.sheetCode||e?.status)throw e;throw sheetError(stage,({SHEET_KEY:'Không thể ký xác thực Service Account.',SHEET_TOKEN:'Không thể kết nối máy chủ xác thực Google.',SHEET_READ:'Không thể đọc phản hồi Google Sheets.'})[stage]);}}
 const official=u=>u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(['assetstore.unity.com','www.fab.com','fab.com','www.unrealengine.com','unrealengine.com'].includes(u.hostname)||(/^[a-z0-9-]+\.itch\.io$/.test(u.hostname)&&/^\/[a-z0-9_-]+\/?$/i.test(u.pathname)&&!['www.itch.io','api.itch.io'].includes(u.hostname)));
 // Chỉ nhập danh mục công khai; không đọc cột LINK DOWLOAD hay danh tính người đóng góp.
 export function assetIdentity(raw){const u=new URL(raw);if(!official(u))return null;const id=u.hostname==='assetstore.unity.com'&&u.pathname.match(/-(\d+)\/?$/)?.[1];const fab=/^(?:www\.)?fab\.com$/.test(u.hostname)&&u.pathname.match(/\/listings\/([a-f0-9-]{36})/i)?.[1];u.hash='';u.search='';return id?'unity:'+id:fab?'fab:'+fab.toLowerCase():u.href;}
@@ -31,15 +33,15 @@ async function sheetsToken(){
  if(tokenCache&&tokenCache.expires>Date.now()+60000)return tokenCache.token;
  const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');const now=Math.floor(Date.now()/1000),aud='https://oauth2.googleapis.com/token';
  const message=enc({alg:'RS256',typ:'JWT'})+'.'+enc({iss:email,scope:'https://www.googleapis.com/auth/spreadsheets.readonly',aud,iat:now,exp:now+3600});
- const pem=key.replace(/\\n/g,'\n').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');const signingKey=await webcrypto.subtle.importKey('pkcs8',Buffer.from(pem,'base64'),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);const signature=await webcrypto.subtle.sign('RSASSA-PKCS1-v1_5',signingKey,new TextEncoder().encode(message));const assertion=message+'.'+Buffer.from(signature).toString('base64url');
- const response=await request(aud,{method:'POST',body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion}),redirect:'error',signal:AbortSignal.timeout(15000)});const j=await response.json();if(!response.ok||typeof j.access_token!=='string'||!Number.isFinite(j.expires_in))throw Object.assign(Error('Không thể lấy token Google Sheets.'),{status:502});tokenCache={token:j.access_token,expires:Date.now()+j.expires_in*1000};return tokenCache.token;
+ const assertion=await checked('SHEET_KEY',async()=>{const pem=key.replace(/\\n/g,'\n').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');const signingKey=await globalThis.crypto.subtle.importKey('pkcs8',Buffer.from(pem,'base64'),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);const signature=await globalThis.crypto.subtle.sign('RSASSA-PKCS1-v1_5',signingKey,new TextEncoder().encode(message));return message+'.'+Buffer.from(signature).toString('base64url');});
+ const response=await checked('SHEET_TOKEN',()=>request(aud,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion}).toString(),redirect:'error',signal:AbortSignal.timeout(15000)}));const j=await checked('SHEET_TOKEN',()=>response.json());if(!response.ok||typeof j.access_token!=='string'||!Number.isFinite(j.expires_in))throw Object.assign(Error('Không thể lấy token Google Sheets.'),{status:502});tokenCache={token:j.access_token,expires:Date.now()+j.expires_in*1000};return tokenCache.token;
 }
 return async function fetchSheetAssets(){
  const id=env.FG_SHEET_ID,token=await sheetsToken();
  if(!id||!token||!/^[\w-]{20,120}$/.test(id))throw Object.assign(Error('Chưa cấu hình kết nối Google Sheets phía máy chủ.'),{status:503});
  // Đọc header để xác định cột thật; chỉ request hai cột dữ liệu được phép, không đọc link tải/người đóng góp.
  const base='https://sheets.googleapis.com/v4/spreadsheets/'+id;
- async function requestSheet(ranges,fields){const url=new URL(base);for(const range of ranges)url.searchParams.append('ranges',range);url.searchParams.set('fields',fields);const r=await request(url,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Object.assign(Error('Google Sheets HTTP '+r.status+'.'),{status:502});return r.json()}
+ async function requestSheet(ranges,fields){const url=new URL(base);for(const range of ranges)url.searchParams.append('ranges',range);url.searchParams.set('fields',fields);const r=await checked('SHEET_READ',()=>request(url.href,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(15000)}));if(!r.ok)throw Object.assign(Error('Google Sheets HTTP '+r.status+'.'),{status:502});return checked('SHEET_READ',()=>r.json())}
  const mask='sheets(properties(title,gridProperties(rowCount,columnCount)),data(startRow,startColumn,rowData(values(formattedValue,hyperlink))) )'.replace(/ /g,'');
  const header=await requestSheet(["'Assets Game'!1:1"],mask),sheet=header.sheets?.find(x=>x.properties?.title==='Assets Game'),values=sheet?.data?.[0]?.rowData?.[0]?.values||[];
  const category=values.findIndex(x=>String(x.formattedValue||'').trim().toUpperCase()==='LOẠI ASSET'),source=values.findIndex(x=>String(x.formattedValue||'').trim().toUpperCase()==='NGUỒN CHÍNH THỨC');
@@ -55,7 +57,7 @@ return async function fetchSheetAssets(){
  const rows=[{values:[{formattedValue:'Loại Asset'},{formattedValue:'NGUỒN CHÍNH THỨC'},...(cover?[{formattedValue:'URL ẢNH CÔNG KHAI'}]:[])]}];
  for(let first=2;first<=rowCount;first+=500){const last=Math.min(rowCount,first+499),ranges=[category,source,...(cover?[9]:[])].map(i=>"'Assets Game'!"+col(i)+first+':'+col(i)+last),d=await requestSheet(ranges,mask),grids=d.sheets?.find(x=>x.properties?.title==='Assets Game')?.data;if(!Array.isArray(grids))throw Object.assign(Error('Sheet không trả đầy đủ dữ liệu.'),{status:502});
   const anyValues=grids.some(g=>(g.rowData||[]).some(r=>(r.values||[]).some(v=>v.formattedValue||v.hyperlink)));const valuesAt=(column,row)=>{const block=grids.find(g=>(g.startColumn||0)===column);if(!block&&(!anyValues||column===9&&cover))return {};if(!block)throw Object.assign(Error('Sheet thiếu cột yêu cầu.'),{status:502});return block.rowData?.[row-(block.startRow||0)-1]?.values?.[0]||{}};
-  for(let row=first;row<=last;row++)rows.push({values:[valuesAt(category,row),valuesAt(source,row),...(cover?[valuesAt(9,row)]:[])]});
+  const block=grids.find(g=>(g.startColumn||0)===source);const end=Math.min(last,(block?.startRow||0)+(block?.rowData?.length||0));for(let row=first;row<=end;row++)rows.push({values:[valuesAt(category,row),valuesAt(source,row),...(cover?[valuesAt(9,row)]:[])]});
  }
  return parseSheetAssets({sheets:[{data:[{rowData:rows}]}]});
 }
