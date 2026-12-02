@@ -154,3 +154,6 @@ Bootstrap compact, nhiệm vụ Arcade hiện hành, tách Asset nhập Sheet kh
 
 ### Arcade UI và Admin Test
 Thư viện game card nhỏ, bàn chơi mở dialog độc lập, có tiếp tục lượt. Overclock 21 thay bằng blackjack luyện tập với Dealer AI (Hit/Stand, A 1/11, J/Q/K 10, dealer đứng soft 17); không thu phí, không cộng/trừ FG điểm. Admin xác minh quyền phía server, miễn phí, không giới hạn lượt/ngày hoặc thời hạn phiên; phần thưởng mô phỏng không ghi ledger và không tính nhiệm vụ. Giữ giới hạn luật chơi và bảo vệ hệ thống. Chip Builder cũ giữ API để tương thích lượt cũ.
+
+### Preview.8 — Arcade
+Firewall Defense (4 wave, 3 lane, 3 trụ, nâng cấp/bán), Bug Hunter (24 mục tiêu có decoy), Compile Reels (18 nhịp kỹ năng), Snake Run (16x16, chướng ngại, combo, data bonus, tăng tốc), Packet Builder (CPU/GPU/RAM/mainboard, socket, ngân sách, 3 đơn hàng). Giữ Overclock 21 miễn phí, Tile Shift và Light Grid. Các trò cũ chỉ hiển thị nếu có ván đang dở; giữ API để tương thích. HUD, âm thanh tùy chọn (tắt mặc định), hiệu ứng thẻ, điểm cá nhân xác minh server. Đồ họa Canvas/CSS gốc, không tải tài nguyên ngoài. Replay thời gian thực được mô phỏng/xác minh server, không chống bot hoàn toàn. Phiên thời gian thực lưu trong panel hiện tại, reload khởi động lại lượt đang mở, không thu phí lần nữa.
