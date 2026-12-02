@@ -111,7 +111,7 @@ export function makeCore({db,transaction,staticFile,storageFactory,secure=true,o
  const rewardService=rewardPolicy({db,get,all,run,tx,fail,integer,day,date,audit,balance,grant});
  const financeService=finance({db,get,all,run,tx,fail,str,integer,date,audit,revenue:extra.revenue,provider:settlementProvider,paymentProvider:provider,verified:identityService.verified,encryptionKey:financeKey,clock:financeClock});
  const videoService=media({db,get,all,run,tx,fail,integer,date,audit,provider:mediaProvider,origin,verified:identityService.verified,maxPerUser:mediaMaxPerUser,maxTotal:mediaMaxTotal});
- const skillGames=skillArcade({db,get,all,run,tx,fail,day,balance,grant,clock:activityClock});
+ const skillGames=skillArcade({db,get,all,run,tx,fail,day,balance,grant,clock:activityClock,isAdmin:id=>get('SELECT role FROM users WHERE id=?',id)?.role==='admin'});
  const arcadeActivities=activities({db,get,run,all,tx,fail,clock:activityClock});
  const world=arcadeWorld({db,get,run,tx,fail,integer,clock:activityClock});
  const images=productImages({db,get,all,run,tx,fail,integer,date,audit,storage:imageStorage});

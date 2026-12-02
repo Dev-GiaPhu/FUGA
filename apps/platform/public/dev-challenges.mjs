@@ -2,7 +2,7 @@
 export const icons=['CPU','GPU','RAM','BUG','CODE','BUILD'];
 export const glyphs=['◈','▣','▤','✣','⌘','⬡'];
 export const devGames={
- overclock:{name:'Overclock 21',description:'Chọn tối đa 4 chip có tổng xung nhịp đúng 21. Vượt 21 là quá nhiệt.',rule:'Đúng 21 bằng tối đa 3 chip: 12 điểm; 4 chip: 8; 19–20 sau 4 chip: 5.',art:'21'},
+ overclock:{name:'Chip Builder (cũ)',description:'Chọn tối đa 4 chip có tổng xung nhịp đúng 21. Vượt 21 là quá nhiệt.',rule:'Đúng 21 bằng tối đa 3 chip: 12 điểm; 4 chip: 8; 19–20 sau 4 chip: 5.',art:'21'},
  reels:{name:'Compile Reels',description:'Xoay ba trục biểu tượng để khớp mẫu build. Mỗi trục có nút xoay trái/phải.',rule:'Khớp mẫu với tối đa mức tối ưu +1 nước: 12 điểm; +4: 8; còn lại: 5. Tối đa 18 nước.',art:'◈ ▣ ⌘'},
  symbols:{name:'Dev Symbols',description:'Quan sát bảng 9 biểu tượng và tìm biểu tượng xuất hiện nhiều nhất qua 3 màn.',rule:'Đúng 1/2/3 màn: 5/8/12 điểm.',art:'✣ ◈ ▤'},
  wheel:{name:'Logic Wheel',description:'Điều hướng con trỏ qua ba node mục tiêu trên vòng 12 ô bằng lệnh +1, +3, −2.',rule:'Đến 1/2/3 mục tiêu trong 16 nước: 5/8/12 điểm.',art:'⟳'},
