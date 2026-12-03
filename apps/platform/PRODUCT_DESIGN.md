@@ -5,8 +5,8 @@ Cập nhật 03/12/2026 (UTC+7). Trạng thái: **bản thiết kế đang lấy
 ## 1. Phạm vi và yêu cầu đã được ghi nhận
 
 - Repository Dev-GiaPhu/FUGA; mã Platform tại apps/platform; nhánh làm việc feature/fg-platform. Không merge main, sửa ứng dụng cũ hoặc tạo tên miền khi chưa có phê duyệt.
-- Trang chính duy nhất https://fgassets.id.vn/; IdeaForge https://ideaforge.fgassets.id.vn/. Giữ các tên miền đang vận hành. https://platform-preview.fgassets.id.vn/ chỉ là môi trường thử nghiệm đang tồn tại. Tên sản phẩm và tên miền phát hành chính thức CHƯA CHỐT.
-- Nền tảng phục vụ cộng đồng phát triển game; người dùng từng yêu cầu điểm danh, tích/tiêu điểm, minigame, kho Asset từ Sheet, đăng game miễn phí hoặc có giá, video giới thiệu và nội dung Creator; quyền quản trị và quyền lợi Premium. Mục tiêu sản phẩm đã được người dùng xác nhận ở Q001; Q002 đã được làm rõ và điều chỉnh bởi Q003: hệ sinh thái gồm các website chuyên biệt thay vì một Platform nhiều tab, cùng tài khoản/hồ sơ dùng chung theo định hướng. Q004 xác nhận không có website/trang học tập hoặc thư viện tài liệu chuyên biệt; tài liệu do người dùng chia sẻ trong diễn đàn hoặc dưới dạng tài nguyên game. Q005 xác nhận Asset Store là website riêng, độc lập với Game Store sinh viên; dùng chung tài khoản và quyền sở hữu theo định hướng. Sitemap, tên thương hiệu/tên miền, phạm vi từng bản phát hành và thứ tự ưu tiên cụ thể chưa chốt.
+- Trang chính duy nhất https://fgassets.id.vn/; IdeaForge https://ideaforge.fgassets.id.vn/. Giữ các tên miền đang vận hành. https://platform-preview.fgassets.id.vn/ chỉ là môi trường thử nghiệm đang tồn tại. Q006 đã chốt bốn tên sản phẩm và hostname mục tiêu trong thiết kế; xem bảng Q006. Chưa xác minh xung đột hoặc cấp phép triển khai DNS/route.
+- Nền tảng phục vụ cộng đồng phát triển game; người dùng từng yêu cầu điểm danh, tích/tiêu điểm, minigame, kho Asset từ Sheet, đăng game miễn phí hoặc có giá, video giới thiệu và nội dung Creator; quyền quản trị và quyền lợi Premium. Mục tiêu sản phẩm đã được người dùng xác nhận ở Q001; Q002 đã được làm rõ và điều chỉnh bởi Q003: hệ sinh thái gồm các website chuyên biệt thay vì một Platform nhiều tab, cùng tài khoản/hồ sơ dùng chung theo định hướng. Q004 xác nhận không có website/trang học tập hoặc thư viện tài liệu chuyên biệt; tài liệu do người dùng chia sẻ trong diễn đàn hoặc dưới dạng tài nguyên game. Q005 xác nhận Asset Store là website riêng, độc lập với Game Store sinh viên; dùng chung tài khoản và quyền sở hữu theo định hướng. Q006 xác nhận tên ngắn theo chức năng và bốn hostname mục tiêu. Sitemap, phạm vi từng bản phát hành và thứ tự ưu tiên cụ thể chưa chốt.
 - Tự động đồng bộ dữ liệu Asset mới từ Google Sheets; chỉ công khai liên kết nguồn và nội dung có quyền công khai; không phân phối trái phép.
 - Tinh gọn menu, không trùng tab/nút, không hiển thị chức năng chưa khả dụng như đang hoạt động. Chất lượng từng luồng quan trọng hơn số lượng trang.
 - Minigame có gameplay thực sự, đồ họa, âm thanh, phản hồi điều khiển, khả năng chơi lại. Card gọn, mở panel khi chọn. Đánh giá người dùng: 2/10; chưa được nghiệm thu. Overclock 21 phải có luật blackjack với dealer; triển khai hiện tại là luyện tập không cược điểm. Không dùng kết quả ngẫu nhiên để phân phối điểm có giá trị đổi hàng.
@@ -89,7 +89,7 @@ Mọi phương án đều giữ truy cập vào toàn bộ nhóm nhu cầu Q001;
 | Kho Asset | Tìm kiếm tài nguyên phát triển game, bao gồm tài liệu phù hợp dưới dạng asset | Website riêng theo Q005, độc lập với Game Store |
 | Tài liệu | Người dùng tự chia sẻ tài liệu trên diễn đàn hoặc dưới dạng asset game | Q004: không tạo website/trang tài liệu hay học tập riêng |
 
-Tên trong bảng là mô tả chức năng, không phải tên thương hiệu/tên miền được phê duyệt. Đề xuất dùng chung xác thực, dữ liệu và ledger an toàn để giảm trùng lặp; tách trải nghiệm không đồng nghĩa tách vật lý mọi dịch vụ. Chưa chọn cách triển khai.
+Các nhãn trong bảng Q003 mô tả chức năng; tên thương hiệu và hostname mục tiêu được chốt sau tại Q006. Đề xuất dùng chung xác thực, dữ liệu và ledger an toàn để giảm trùng lặp; tách trải nghiệm không đồng nghĩa tách vật lý mọi dịch vụ. Chưa chọn cách triển khai.
 
 ### Q004 — Kho Asset và tài liệu học tập (ĐÃ TRẢ LỜI D — 03/12/2026)
 
@@ -114,7 +114,7 @@ Chỉ chốt cách phân chia website. Chưa chốt nguồn hàng nào ngoài Sh
 
 **Kết quả Q005:** chọn A. Asset Store là một website chuyên biệt, tách Game Store sinh viên. Hai cửa hàng có giao diện và tìm kiếm phù hợp từng loại nội dung, hướng tới dùng chung tài khoản và quyền sở hữu. Không lập trang học tập riêng; tài liệu tiếp tục là nội dung cộng đồng hoặc asset theo Q004. Tổng thể có Hub và hai website hiện có (IdeaForge, Free Games), bốn website chức năng mới (Cộng đồng, Minigame/Quyền lợi, Game Store, Asset Store); profile/portfolio gắn tài khoản, không bắt buộc website riêng. Đây là phân chia sản phẩm, không phải quyết định số Worker, số repository hoặc tên miền.
 
-### Q006 — Tên và tên miền của bốn website mới (CHƯA TRẢ LỜI)
+### Q006 — Tên và tên miền của bốn website mới (ĐÃ TRẢ LỜI A — 03/12/2026)
 
 Để tránh tự đặt tên miền sai yêu cầu như trước, cần chủ dự án chọn quy ước đặt tên. Giữ nguyên fgassets.id.vn, IdeaForge và Free Games; không đổi hoặc tạo DNS trong giai đoạn thiết kế.
 - A. Tên ngắn mô tả chức năng: Community — community.fgassets.id.vn; Arcade — arcade.fgassets.id.vn; Game Store — games.fgassets.id.vn; Asset Store — assets.fgassets.id.vn.
@@ -124,9 +124,30 @@ Chỉ chốt cách phân chia website. Chưa chốt nguồn hàng nào ngoài Sh
 
 Các tên và hostname ở A chỉ là đề xuất, chưa kiểm tra khả năng sử dụng hay xung đột với cấu hình hiện có. Chọn A là chốt hướng đặt tên thiết kế, không tự cấp quyền tạo DNS, route hay deploy. Với B, AI chỉ đề xuất, không tự chốt.
 
+**Kết quả Q006:** chọn A. Tên và hostname mục tiêu trong thiết kế:
+
+| Website | Hostname mục tiêu |
+|---|---|
+| Community | community.fgassets.id.vn |
+| Arcade | arcade.fgassets.id.vn |
+| Game Store | games.fgassets.id.vn |
+| Asset Store | assets.fgassets.id.vn |
+
+Giữ nguyên fgassets.id.vn, IdeaForge và Free Games. Đây là lựa chọn thiết kế của người dùng, chưa phải cấu hình DNS đã tạo hoặc xác nhận hostname không xung đột. Không tự tạo route, đổi domain preview, xóa dữ liệu hoặc deploy. Cần kiểm tra registry hostname, cấu hình Cloudflare, OAuth callback, CORS, phân quyền và phương án chuyển đổi trước khi triển khai.
+
+### Q007 — Quyền truy cập khi chưa đăng nhập (CHƯA TRẢ LỜI)
+
+Đã có định hướng một tài khoản dùng chung, không hỏi lại quyết định đó. Cần chốt khách chưa đăng nhập được sử dụng hệ sinh thái đến mức nào:
+- A. Công khai khám phá: xem bài đăng công khai, profile công khai, danh mục và chi tiết game/asset không cần tài khoản; đăng nhập khi đăng bài, bình luận, theo dõi, phát hành, nhận/mua/tải nội dung cần quyền, điểm danh, đổi thưởng hoặc sử dụng tính năng Arcade có điểm. Trò luyện tập không thưởng có thể cho khách chơi nếu phù hợp. Đề xuất A vì giảm rào cản tiếp cận, giữ quyền tài khoản cho thao tác cá nhân.
+- B. Cửa hàng công khai, Community và Arcade chỉ mở sau đăng nhập; profile công khai theo lựa chọn của chủ hồ sơ.
+- C. Toàn bộ bốn website yêu cầu đăng nhập trước khi sử dụng; chỉ có trang giới thiệu công khai.
+- D. Khác/chưa quyết định, mô tả riêng quyền khách theo từng website.
+
+Không suy ra quyền tải asset miễn phí, quyền chơi game miễn phí, quyền riêng tư chi tiết, xác minh sinh viên hoặc thay đổi cơ chế đăng nhập hiện có từ Q007; các nội dung đó cần đặc tả riêng. Không có dữ liệu cá nhân, bài đăng riêng tư hoặc nội dung chưa được phép công khai hiển thị cho khách.
+
 ### Các quyết định tiếp theo (chưa hỏi, chưa duyệt)
 
-Đối tượng và nhu cầu từng nhóm; chức năng cần giữ/gộp/ẩn; tên miền chính thức (không thay đổi trước phê duyệt); giao diện tham chiếu; quyền và nội dung marketplace; minigame và tiêu chí chơi; nguồn điểm, quyền lợi, giới hạn và cân bằng; liên kết hệ sinh thái; vai trò admin và dữ liệu test; ưu tiên triển khai và tiêu chuẩn nghiệm thu.
+Đối tượng và nhu cầu từng nhóm; chức năng cần giữ/gộp/ẩn; kiểm tra hostname và phương án triển khai trước khi đổi cấu hình; giao diện tham chiếu; quyền và nội dung marketplace; minigame và tiêu chí chơi; nguồn điểm, quyền lợi, giới hạn và cân bằng; liên kết hệ sinh thái; vai trò admin và dữ liệu test; ưu tiên triển khai và tiêu chuẩn nghiệm thu.
 
 ## 5. Tiêu chuẩn nghiệm thu đề xuất — CHƯA DUYỆT
 
@@ -147,4 +168,5 @@ Các tên và hostname ở A chỉ là đề xuất, chưa kiểm tra khả năn
 - 03/12/2026: Q003 chọn D, xác định các website chuyên biệt cho cộng đồng, minigame/điểm danh/tích điểm và cửa hàng game sinh viên; profile có portfolio gắn tài khoản, không nhất thiết website riêng. Điều chỉnh phần tổ chức của Q002, giữ lịch sử. Mở Q004 về vị trí kho Asset và tài liệu. Không đổi domain, mã nguồn, hạ tầng hay triển khai.
 - 03/12/2026: Q004 chọn D, bỏ ý tưởng website/trang tài liệu học tập riêng; tài liệu do người dùng chia sẻ trên diễn đàn hoặc như asset game. Giữ lịch sử lựa chọn, mở Q005 về vị trí kho Asset. Chỉ cập nhật đặc tả, không sửa mã, domain hoặc deploy.
 - 03/12/2026: Q005 chọn A, tách Asset Store thành website riêng, độc lập Game Store sinh viên. Ghi nhận cấu trúc sản phẩm mới và mở Q006 về quy ước tên/tên miền. Chỉ cập nhật đặc tả; không sửa code, DNS, hạ tầng hoặc deploy.
-- Điểm tiếp nhận tiếp theo: đọc tài liệu này, đọc lại Rules nguồn, kiểm HEAD và diff mới, tiếp tục Q006 hoặc câu hỏi đang mở. Không tự triển khai khi đang ở phạm vi thiết kế.
+- 03/12/2026: Q006 chọn A, ghi nhận Community, Arcade, Game Store, Asset Store và bốn hostname mục tiêu; mở Q007 về truy cập của khách chưa đăng nhập. Chỉ cập nhật tài liệu, không đổi DNS, route, code hay deploy.
+- Điểm tiếp nhận tiếp theo: đọc tài liệu này, đọc lại Rules nguồn, kiểm HEAD và diff mới, tiếp tục Q007 hoặc câu hỏi đang mở. Không tự triển khai khi đang ở phạm vi thiết kế.
