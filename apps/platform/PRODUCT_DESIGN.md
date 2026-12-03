@@ -6,7 +6,7 @@ Cập nhật 03/12/2026 (UTC+7). Trạng thái: **bản thiết kế đang lấy
 
 - Repository Dev-GiaPhu/FUGA; mã Platform tại apps/platform; nhánh làm việc feature/fg-platform. Không merge main, sửa ứng dụng cũ hoặc tạo tên miền khi chưa có phê duyệt.
 - Trang chính duy nhất https://fgassets.id.vn/; IdeaForge https://ideaforge.fgassets.id.vn/. Giữ các tên miền đang vận hành. https://platform-preview.fgassets.id.vn/ chỉ là môi trường thử nghiệm đang tồn tại. Tên sản phẩm và tên miền phát hành chính thức CHƯA CHỐT.
-- Nền tảng phục vụ cộng đồng phát triển game; người dùng từng yêu cầu điểm danh, tích/tiêu điểm, minigame, kho Asset từ Sheet, đăng game miễn phí hoặc có giá, video giới thiệu và nội dung Creator; quyền quản trị và quyền lợi Premium. Mục tiêu sản phẩm đã được người dùng xác nhận ở Q001; cách tổ chức, phạm vi từng bản phát hành và thứ tự ưu tiên cụ thể chưa chốt.
+- Nền tảng phục vụ cộng đồng phát triển game; người dùng từng yêu cầu điểm danh, tích/tiêu điểm, minigame, kho Asset từ Sheet, đăng game miễn phí hoặc có giá, video giới thiệu và nội dung Creator; quyền quản trị và quyền lợi Premium. Mục tiêu sản phẩm đã được người dùng xác nhận ở Q001; mô hình hệ sinh thái kết hợp đã được chọn ở Q002. Sitemap, phạm vi từng bản phát hành và thứ tự ưu tiên cụ thể chưa chốt.
 - Tự động đồng bộ dữ liệu Asset mới từ Google Sheets; chỉ công khai liên kết nguồn và nội dung có quyền công khai; không phân phối trái phép.
 - Tinh gọn menu, không trùng tab/nút, không hiển thị chức năng chưa khả dụng như đang hoạt động. Chất lượng từng luồng quan trọng hơn số lượng trang.
 - Minigame có gameplay thực sự, đồ họa, âm thanh, phản hồi điều khiển, khả năng chơi lại. Card gọn, mở panel khi chọn. Đánh giá người dùng: 2/10; chưa được nghiệm thu. Overclock 21 phải có luật blackjack với dealer; triển khai hiện tại là luyện tập không cược điểm. Không dùng kết quả ngẫu nhiên để phân phối điểm có giá trị đổi hàng.
@@ -53,7 +53,7 @@ Khi người dùng truy cập Platform, hành động quan trọng nhất nên l
 
 **Phân tích thiết kế (đề xuất chưa duyệt):** Các nhu cầu có thể được quy về khám phá game/tài nguyên, học tập, kết nối cộng đồng, xây dựng hồ sơ dự án, và quyền lợi thành viên. Đây là các trụ cột chức năng, chưa phải tên menu hay quyết định tạo trang hoặc tên miền. Portfolio dùng để giới thiệu game của sinh viên; vai trò, quyền công khai, cách liên kết nhóm/dự án và phân phối game vẫn cần xác định. Giữ nguyên các dịch vụ đang chạy; không tự đổi tên miền. Không bật thanh toán thật ở bước thiết kế.
 
-### Q002 — Tổ chức trải nghiệm hệ sinh thái (CHƯA TRẢ LỜI)
+### Q002 — Tổ chức trải nghiệm hệ sinh thái (ĐÃ TRẢ LỜI C — 03/12/2026)
 
 Hệ sinh thái nên được tổ chức thế nào để tránh quá nhiều tab rời rạc?
 - A. Một Platform tích hợp: giữ FG Assets là website chính; từ đó mở một không gian thống nhất chứa game, asset, học tập, cộng đồng, hồ sơ và quyền lợi. Các website hiện có vẫn là ứng dụng riêng liên kết với Platform.
@@ -61,7 +61,19 @@ Hệ sinh thái nên được tổ chức thế nào để tránh quá nhiều t
 - C. Kết hợp: một Platform thống nhất cho game, asset, cộng đồng, học tập và portfolio; các công cụ chuyên biệt đang có như IdeaForge và Free Games duy trì ứng dụng riêng, được liên kết theo nhu cầu. Thiết kế điều hướng chi tiết sẽ chốt ở câu sau.
 - D. Khác/chưa quyết định, mô tả tự do.
 
-Các phương án chỉ mô tả tổ chức sản phẩm, không phê duyệt tên miền, thay đổi website chính, công nghệ, đăng nhập liên thông hay triển khai. Cần một câu trả lời và ghi chú trước khi chốt sitemap.
+Các phương án chỉ mô tả tổ chức sản phẩm, không phê duyệt tên miền, thay đổi website chính, công nghệ, đăng nhập liên thông hay triển khai.
+
+**Kết quả Q002:** chọn C, mô hình kết hợp. FG Assets giữ vai trò Hub/trang chính; IdeaForge và Free Games tiếp tục là ứng dụng chuyên biệt; Platform tích hợp game, asset, cộng đồng, học tập, portfolio và quyền lợi. Tài khoản và dịch vụ dùng chung là định hướng kiến trúc mục tiêu, chưa phải SSO đã hoàn thiện. Không suy ra tên miền production hay quyền thay đổi website cũ từ lựa chọn này.
+
+### Q003 — Điều hướng chính của Platform (CHƯA TRẢ LỜI)
+
+Mục tiêu: giảm tab, không làm trùng chức năng, mỗi nhóm có hành trình rõ ràng. Chọn cấu trúc điều hướng cấp cao (tên nhãn và bố cục chỉ là đề xuất):
+- A. 5 mục: Khám phá | Game | Asset | Học tập | Cộng đồng. Khám phá là tổng quan bên trong Platform, không thay thế trang chủ FG Assets. Portfolio, thư viện và Creator Studio nằm trong menu tài khoản; Gift Asset, điểm, Arcade và gói mở rộng nằm trong trung tâm quyền lợi truy cập từ thanh công cụ.
+- B. 4 mục: Cửa hàng (Game + Asset) | Học tập | Cộng đồng | Quyền lợi. Trang tổng quan không có tab riêng; hồ sơ, thư viện và Creator Studio nằm trong menu tài khoản.
+- C. 3 mục: Khám phá (Game, Asset, tài liệu) | Cộng đồng (diễn đàn, dự án, hồ sơ công khai) | Không gian của tôi (portfolio, thư viện, sáng tạo, quyền lợi). Tìm kiếm toàn hệ thống và bộ lọc điều hướng theo nội dung.
+- D. Khác/chưa quyết định, mô tả tự do.
+
+Mọi phương án đều giữ truy cập vào toàn bộ nhóm nhu cầu Q001; phân cấp trang con và tài khoản không đồng nghĩa xóa chức năng. Quản trị chỉ hiển thị cho người có quyền. IdeaForge và Free Games mở qua bộ chuyển ứng dụng, không tạo thêm tab chức năng trùng. Chưa chốt route, tên miền, thứ tự trang, wireframe, cách phát hành hoặc phạm vi triển khai. Đề xuất A vì phân biệt hai loại nội dung Game và Asset, cho học tập và cộng đồng vị trí rõ, vẫn hạn chế số mục chính.
 
 ### Các quyết định tiếp theo (chưa hỏi, chưa duyệt)
 
@@ -82,4 +94,5 @@ Các phương án chỉ mô tả tổ chức sản phẩm, không phê duyệt t
 - 03/12/2026: yêu cầu rà soát và xây lại thiết kế trước khi tiếp tục mở rộng; ghi nhận Arcade 2/10, điều hướng quá nhiều và chất lượng chung chưa đạt. Bắt đầu Q001. Chưa sửa mã, đổi domain hoặc deploy.
 - Vị trí tài liệu theo yêu cầu: apps/platform/PRODUCT_DESIGN.md trên feature/fg-platform. Đây chỉ là đặc tả và trạng thái sản phẩm có thể công khai. Không thay đổi Rules/Context/Config chính thức, quyền GitHub hoặc ghi nhật ký hội thoại riêng tư vào nhánh code. Quy tắc tham chiếu: https://github.com/Dev-GiaPhu/Project-Start-Template/blob/ai-context/AI_PROJECT_WORKING_RULES.md (blob 4ff5736e4ada65613db1329c03cdf4048d9284b0 tại thời điểm đọc); nếu cần thay đổi cơ chế ghi tài liệu nội bộ, phải tách khỏi đặc tả này và xử lý đúng quy trình quản trị.
 - 03/12/2026: Q001 chọn E, xác nhận định hướng hệ sinh thái Steam + asset + kết nối nhà phát triển/người chơi/sinh viên, học tập, portfolio và chương trình quyền lợi; ghi nhận Q002 đang mở. Chỉ sửa tài liệu sản phẩm, chưa sửa code/deploy.
-- Điểm tiếp nhận tiếp theo: đọc tài liệu này, đọc lại Rules nguồn, kiểm HEAD và diff mới, tiếp tục Q002 hoặc câu hỏi đang mở. Không tự triển khai khi đang ở phạm vi thiết kế.
+- 03/12/2026: Q002 chọn C (mô hình kết hợp), mở Q003 về điều hướng cấp cao; không thay mã, domain hay deploy.
+- Điểm tiếp nhận tiếp theo: đọc tài liệu này, đọc lại Rules nguồn, kiểm HEAD và diff mới, tiếp tục Q003 hoặc câu hỏi đang mở. Không tự triển khai khi đang ở phạm vi thiết kế.
