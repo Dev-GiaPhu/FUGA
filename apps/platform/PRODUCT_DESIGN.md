@@ -6,12 +6,12 @@ Cập nhật 03/12/2026 (UTC+7). Trạng thái: **bản thiết kế đang lấy
 
 - Repository Dev-GiaPhu/FUGA; mã Platform tại apps/platform; nhánh làm việc feature/fg-platform. Không merge main, sửa ứng dụng cũ hoặc tạo tên miền khi chưa có phê duyệt.
 - Trang chính duy nhất https://fgassets.id.vn/; IdeaForge https://ideaforge.fgassets.id.vn/. Giữ các tên miền đang vận hành. https://platform-preview.fgassets.id.vn/ chỉ là môi trường thử nghiệm đang tồn tại. Tên sản phẩm và tên miền phát hành chính thức CHƯA CHỐT.
-- Nền tảng phục vụ cộng đồng phát triển game; người dùng từng yêu cầu điểm danh, tích/tiêu điểm, minigame, kho Asset từ Sheet, đăng game miễn phí hoặc có giá, video giới thiệu và nội dung Creator; quyền quản trị và quyền lợi Premium. Mục tiêu ưu tiên và cách tổ chức cụ thể CHƯA CHỐT.
+- Nền tảng phục vụ cộng đồng phát triển game; người dùng từng yêu cầu điểm danh, tích/tiêu điểm, minigame, kho Asset từ Sheet, đăng game miễn phí hoặc có giá, video giới thiệu và nội dung Creator; quyền quản trị và quyền lợi Premium. Mục tiêu sản phẩm đã được người dùng xác nhận ở Q001; cách tổ chức, phạm vi từng bản phát hành và thứ tự ưu tiên cụ thể chưa chốt.
 - Tự động đồng bộ dữ liệu Asset mới từ Google Sheets; chỉ công khai liên kết nguồn và nội dung có quyền công khai; không phân phối trái phép.
 - Tinh gọn menu, không trùng tab/nút, không hiển thị chức năng chưa khả dụng như đang hoạt động. Chất lượng từng luồng quan trọng hơn số lượng trang.
 - Minigame có gameplay thực sự, đồ họa, âm thanh, phản hồi điều khiển, khả năng chơi lại. Card gọn, mở panel khi chọn. Đánh giá người dùng: 2/10; chưa được nghiệm thu. Overclock 21 phải có luật blackjack với dealer; triển khai hiện tại là luyện tập không cược điểm. Không dùng kết quả ngẫu nhiên để phân phối điểm có giá trị đổi hàng.
 - Admin có môi trường test không mất điểm/không giới hạn lượt, không gây biến động số dư thật; vẫn giữ bảo mật và giới hạn tài nguyên.
-- Chi phí mục tiêu 0 VND/tháng, không tự kích hoạt gói trả phí hoặc overage. Nạp tiền và chi trả chỉ là nhu cầu lịch sử; chưa được phép bật ở preview.
+- Chi phí mục tiêu 0 VND/tháng, không tự kích hoạt gói trả phí hoặc overage. Nạp tiền mua các gói mở rộng là yêu cầu mục tiêu được tái xác nhận ở Q001; cơ chế nạp, giá, quyền lợi, chi trả và việc kích hoạt tiền thật chưa chốt hoặc được phép bật ở preview.
 - Tăng phiên bản sản phẩm khi phát hành thay đổi chức năng; tài liệu thay đổi không tự tạo release. Không coi test kỹ thuật là nghiệm thu UX.
 
 ## 2. Mốc đã kiểm chứng
@@ -41,7 +41,7 @@ Các nguồn trên là tài liệu chính thức đã tra cứu, không phải k
 
 Không chốt công nghệ, theme, domain, sitemap hoặc quy mô kinh tế trước khi xác định mục tiêu sản phẩm. Đặc tả sẽ bao gồm: đối tượng, hành trình, phạm vi từng trang, sitemap và route, wireframe desktop/mobile, hệ thống thiết kế, trạng thái loading/empty/error, quyền và mô hình dữ liệu, các game với luật và tiêu chí trải nghiệm, kinh tế, điều kiện phát hành, migration/rollback.
 
-### Q001 — Mục tiêu chính của nền tảng (CHƯA TRẢ LỜI)
+### Q001 — Mục tiêu chính của nền tảng (ĐÃ TRẢ LỜI E — 03/12/2026)
 
 Khi người dùng truy cập Platform, hành động quan trọng nhất nên là gì?
 - A. Khám phá, tải và đăng game/asset (marketplace + creator, tham chiếu itch.io/Fab).
@@ -49,11 +49,23 @@ Khi người dùng truy cập Platform, hành động quan trọng nhất nên l
 - C. Kết nối sinh viên/nhà phát triển, xây dựng dự án và hồ sơ (cộng đồng sáng tạo, kho tài nguyên và arcade là bổ trợ).
 - D. Kết hợp cả ba nhưng cần chỉ định một mục tiêu ưu tiên rõ ràng.
 - E. Khác/chưa quyết định, mô tả tự do.
-Không mặc định chọn A, B, C hay D. Chờ phản hồi để định hình điều hướng và chọn sản phẩm tham chiếu thích hợp.
+**Kết quả Q001 (yêu cầu trực tiếp, không phải xác nhận tính năng đã xây):** Xây dựng hệ sinh thái tương tự Steam nhưng tích hợp kho asset và trung tâm kết nối nhà phát triển game, người chơi game, sinh viên. Sinh viên có nơi tham khảo tài nguyên, tài liệu, diễn đàn, tìm asset và tạo portfolio game cá nhân. Có các chương trình nhỏ như ví dụ gift asset hàng tuần, tích điểm đổi asset, nạp tiền mua gói mở rộng và có khả năng mở rộng sau này. Không giản lược thành cửa hàng, website điểm danh hoặc trang minigame độc lập. Gift hàng tuần là ví dụ chương trình được nêu, lịch và quyền nhận chưa chốt.
+
+**Phân tích thiết kế (đề xuất chưa duyệt):** Các nhu cầu có thể được quy về khám phá game/tài nguyên, học tập, kết nối cộng đồng, xây dựng hồ sơ dự án, và quyền lợi thành viên. Đây là các trụ cột chức năng, chưa phải tên menu hay quyết định tạo trang hoặc tên miền. Portfolio dùng để giới thiệu game của sinh viên; vai trò, quyền công khai, cách liên kết nhóm/dự án và phân phối game vẫn cần xác định. Giữ nguyên các dịch vụ đang chạy; không tự đổi tên miền. Không bật thanh toán thật ở bước thiết kế.
+
+### Q002 — Tổ chức trải nghiệm hệ sinh thái (CHƯA TRẢ LỜI)
+
+Hệ sinh thái nên được tổ chức thế nào để tránh quá nhiều tab rời rạc?
+- A. Một Platform tích hợp: giữ FG Assets là website chính; từ đó mở một không gian thống nhất chứa game, asset, học tập, cộng đồng, hồ sơ và quyền lợi. Các website hiện có vẫn là ứng dụng riêng liên kết với Platform.
+- B. Mô hình Hub: FG Assets là cổng điều hướng giữa các khu vực chuyên biệt; mỗi khu vực có trải nghiệm riêng, hướng tới tài khoản và hồ sơ chung; không nhất thiết là tên miền riêng.
+- C. Kết hợp: một Platform thống nhất cho game, asset, cộng đồng, học tập và portfolio; các công cụ chuyên biệt đang có như IdeaForge và Free Games duy trì ứng dụng riêng, được liên kết theo nhu cầu. Thiết kế điều hướng chi tiết sẽ chốt ở câu sau.
+- D. Khác/chưa quyết định, mô tả tự do.
+
+Các phương án chỉ mô tả tổ chức sản phẩm, không phê duyệt tên miền, thay đổi website chính, công nghệ, đăng nhập liên thông hay triển khai. Cần một câu trả lời và ghi chú trước khi chốt sitemap.
 
 ### Các quyết định tiếp theo (chưa hỏi, chưa duyệt)
 
-Đối tượng cốt lõi; chức năng cần giữ/gộp/ẩn; tên miền chính thức (không thay đổi trước phê duyệt); giao diện tham chiếu; quyền và nội dung marketplace; minigame và tiêu chí chơi; nguồn điểm, quyền lợi, giới hạn và cân bằng; liên kết hệ sinh thái; vai trò admin và dữ liệu test; ưu tiên triển khai và tiêu chuẩn nghiệm thu.
+Đối tượng và nhu cầu từng nhóm; chức năng cần giữ/gộp/ẩn; tên miền chính thức (không thay đổi trước phê duyệt); giao diện tham chiếu; quyền và nội dung marketplace; minigame và tiêu chí chơi; nguồn điểm, quyền lợi, giới hạn và cân bằng; liên kết hệ sinh thái; vai trò admin và dữ liệu test; ưu tiên triển khai và tiêu chuẩn nghiệm thu.
 
 ## 5. Tiêu chuẩn nghiệm thu đề xuất — CHƯA DUYỆT
 
@@ -69,4 +81,5 @@ Không mặc định chọn A, B, C hay D. Chờ phản hồi để định hìn
 - 01–02/12/2026: chuyển preview sang Supabase Free, thay cron bằng alarm, đồng bộ Sheet, cải tiến Arcade và giao diện. Release preview.8 thành công. Không coi release là duyệt thiết kế.
 - 03/12/2026: yêu cầu rà soát và xây lại thiết kế trước khi tiếp tục mở rộng; ghi nhận Arcade 2/10, điều hướng quá nhiều và chất lượng chung chưa đạt. Bắt đầu Q001. Chưa sửa mã, đổi domain hoặc deploy.
 - Vị trí tài liệu theo yêu cầu: apps/platform/PRODUCT_DESIGN.md trên feature/fg-platform. Đây chỉ là đặc tả và trạng thái sản phẩm có thể công khai. Không thay đổi Rules/Context/Config chính thức, quyền GitHub hoặc ghi nhật ký hội thoại riêng tư vào nhánh code. Quy tắc tham chiếu: https://github.com/Dev-GiaPhu/Project-Start-Template/blob/ai-context/AI_PROJECT_WORKING_RULES.md (blob 4ff5736e4ada65613db1329c03cdf4048d9284b0 tại thời điểm đọc); nếu cần thay đổi cơ chế ghi tài liệu nội bộ, phải tách khỏi đặc tả này và xử lý đúng quy trình quản trị.
-- Điểm tiếp nhận tiếp theo: đọc tài liệu này, đọc lại Rules nguồn, kiểm HEAD và diff mới, tiếp tục Q001 hoặc câu hỏi đang mở. Không tự triển khai khi đang ở phạm vi thiết kế.
+- 03/12/2026: Q001 chọn E, xác nhận định hướng hệ sinh thái Steam + asset + kết nối nhà phát triển/người chơi/sinh viên, học tập, portfolio và chương trình quyền lợi; ghi nhận Q002 đang mở. Chỉ sửa tài liệu sản phẩm, chưa sửa code/deploy.
+- Điểm tiếp nhận tiếp theo: đọc tài liệu này, đọc lại Rules nguồn, kiểm HEAD và diff mới, tiếp tục Q002 hoặc câu hỏi đang mở. Không tự triển khai khi đang ở phạm vi thiết kế.
