@@ -218,7 +218,7 @@ Q012 chỉ chốt hướng phân bổ giá trị gói. Không áp đặt giá, s
 | Asset Store | Khám phá, nhận asset miễn phí và đổi/mua theo điều kiện | Ưu đãi, quyền lợi asset bổ sung | Gói ưu đãi/asset giá trị cao hơn nếu có quyền phân phối và nguồn lực |
 | Arcade | Chơi, điểm danh, tích điểm theo luật chung | Tiện ích hoặc trang trí bổ sung | Thống kê và tùy chỉnh nâng cao; không mua lợi thế đổi thưởng |
 
-Bảng minh họa chỉ để thể hiện cách tạo giá trị bổ sung; không coi tính năng nào trong bảng đã được duyệt riêng. Không hứa số lượng, dung lượng, giá hoặc gói asset cụ thể. Không khóa chức năng bảo mật cơ bản, không pay-to-win, không gắn tiền hoặc điểm có giá trị đổi hàng với kết quả may rủi. Tạm hoãn chốt giá, quyền lợi định lượng và chu kỳ gói đến sau khi xác định các chức năng từng website và tính khả thi.
+Bảng minh họa chỉ để thể hiện cách tạo giá trị bổ sung; không coi tính năng nào trong bảng đã được duyệt riêng. Không hứa số lượng, dung lượng, giá hoặc gói asset cụ thể. Không khóa chức năng bảo mật cơ bản, không pay-to-win, không gắn tiền hoặc điểm có giá trị đổi hàng với kết quả may rủi. Tạm hoãn chốt giá, quyền lợi định lượng và chu kỳ gói đến sau khi xác định các chức năng từng website và tính khả thi. Q018 làm rõ riêng quota tài nguyên upload: dung lượng khác nhau theo Free/Plus/Pro; đây là hạn mức tài nguyên công bố trước, không phải tước quyền sử dụng chức năng upload của Free. Số GB và cách tính quota vẫn chưa chốt.
 
 ### Q013 — Cách phân phối game trên Game Store (ĐÃ TRẢ LỜI D, CHƯA CHỐT CHI TIẾT — 03/12/2026)
 
@@ -288,15 +288,27 @@ Q017 không chốt nhà cung cấp, dung lượng miễn phí, giới hạn tả
 
 **Ghi chú lịch sử — giải thích ban đầu cho Q016, trước khi người dùng làm rõ yêu cầu tải trực tiếp từ FG (không phải phương án UX hiện tại):** nhà phát triển có thể cung cấp mã nhận game hoặc liên kết cấp quyền hợp lệ từ nguồn phát hành. Ví dụ minh họa, không phải giá hay tồn kho thật: 100 mã riêng, game 50.000 VND, một đơn được giao một mã và tồn kho còn 99. Người mua dùng mã tại nguồn phát hành; FG không lưu file game. Tài liệu chính thức tra cứu 03/12/2026: [Steam Keys](https://partner.steamgames.com/doc/features/keys) mô tả phân phối/bán ngoài Steam theo điều kiện của Steam; [itch.io Download Keys](https://itch.io/docs/creators/download-keys) và [Creator FAQ](https://itch.io/docs/creators/faq) mô tả liên kết cấp quyền tải riêng. Không suy ra mọi mã được phép bán, không bảo đảm nguồn mã hoặc quyền bán của một Creator cụ thể. Cấp quyền tự động chỉ khả thi nếu có tích hợp chính thức phù hợp; đăng nhập FG không tự động cấp game trên nền tảng khác. Đề xuất C với mã/liên kết hợp lệ trước, tích hợp tự động khi đủ điều kiện, và chuyển người chơi sang nguồn chính thức nếu không thể giao quyền tại FG. Phải xác minh điều khoản, tồn kho, quyền phân phối, giao nhận, bảo mật, đối soát và hoàn trả trước khi mở bán. Chưa kiểm thử giao dịch thật, không chốt phương thức khi người dùng chưa xác nhận.
 
-### Q018 — Chính sách dung lượng và chi phí lưu trữ (CHƯA TRẢ LỜI)
+### Q018 — Chính sách dung lượng và chi phí lưu trữ (ĐÃ TRẢ LỜI B, KÈM LÀM RÕ — 03/12/2026)
 
-Q017 đã chọn mô hình lưu trữ kết hợp, nhưng chưa xác định ai chịu chi phí và cách xử lý khi dung lượng/băng thông miễn phí không đủ. Q012 nêu định hướng Free không bị cố tình giới hạn chức năng, Plus có ưu đãi nhẹ và Pro có ưu đãi cao hơn; chưa có quyết định về quota tài nguyên lưu trữ. Cần phân biệt quyền sử dụng tính năng upload/download với lượng tài nguyên hạ tầng tiêu thụ.
+Q017 đã chọn mô hình lưu trữ kết hợp, nhưng cần xác định ai chịu chi phí và cách xử lý khi dung lượng/băng thông miễn phí không đủ. Q012 xác định Free phải giữ các chức năng cốt lõi; Plus và Pro bổ sung quyền lợi. Cần phân biệt quyền sử dụng tính năng upload/download với lượng tài nguyên hạ tầng tiêu thụ.
 - A. Chỉ dùng hạn mức miễn phí của nhà cung cấp; khi kho FG gần/hết hạn mức thì dừng nhận build mới vào kho FG và yêu cầu Creator dùng kho ngoài. Không tự nâng cấp hoặc tính phí. Phải có kế hoạch duy trì hoặc chuyển các bản build đã bán để không âm thầm làm mất quyền tải của người mua.
-- B. Có mức sử dụng cơ bản do FG chi trả và công bố rõ; khi vượt mức, Creator có thể chuyển sang kho riêng hoặc tự nguyện mua thêm dung lượng/băng thông sau khi thấy giá và xác nhận rõ. Không tự động nâng cấp hay trừ tiền; không khóa tính năng chỉ vì tài khoản Free, và không mặc định Plus/Pro đã bao gồm quota nào. **Đề xuất cân bằng nhất, chưa được duyệt.**
+- B. Có mức sử dụng cơ bản do FG chi trả và công bố rõ; khi vượt mức, Creator có thể chuyển sang kho riêng hoặc tự nguyện mua thêm dung lượng/băng thông sau khi thấy giá và xác nhận rõ. Không tự động nâng cấp hoặc trừ tiền. Dung lượng upload được phân bổ khác nhau theo gói Free, Plus và Pro; mức cụ thể cần được công bố trước khi đăng ký/nâng cấp. Free vẫn có chức năng upload trong hạn mức của gói, không bị loại khỏi tính năng cốt lõi. **Người dùng đã chọn B và làm rõ phân tầng dung lượng theo gói.**
 - C. FG chi trả toàn bộ dung lượng và băng thông không giới hạn cho mọi Creator, không đặt quota tài nguyên. Trải nghiệm đơn giản nhưng FG phải chấp nhận chi phí biến động và rủi ro vận hành lớn; không thể cam kết phương án này miễn phí nếu chưa có ngân sách và nhà cung cấp phù hợp.
 - D. Khác/chưa quyết định; mô tả tự do.
 
-Q018 chỉ hỏi chính sách tài nguyên và chi phí; chưa định giá gói Free/Plus/Pro, chưa chọn nhà cung cấp, chưa chốt dung lượng hoặc lưu lượng cụ thể. Không tự đặt con số quota hay bật dịch vụ trả phí trước khi có dữ liệu giá, ngân sách và xác nhận.
+**Kết quả Q018:** chọn B, kèm làm rõ rằng các gói thành viên có dung lượng upload khác nhau. Ghi nhận hướng phân tầng tài nguyên theo Free, Plus và Pro; theo cấu trúc quyền lợi đã nêu ở Q012, dung lượng dự kiến tăng theo cấp Free → Plus → Pro, nhưng chưa có số GB hoặc giới hạn cụ thể được duyệt. Dung lượng upload là quota tài nguyên, không phải khóa quyền sử dụng chức năng: thành viên Free vẫn có thể gửi game/upload build trong hạn mức Free. Khi hết hạn mức, Creator có thể dùng kho ngoài hoặc chủ động mua thêm nếu FG có cung cấp lựa chọn đó và đã công bố giá; không tự động nâng cấp, gia hạn hoặc trừ tiền. Mọi mức sử dụng do FG chi trả phải được công bố rõ. Không hứa lưu trữ/băng thông vô hạn hoặc miễn phí vô hạn.
+
+Q018 chưa chốt số GB theo từng gói, quota tính trên toàn tài khoản hay từng game, kích thước tối đa của một file, băng thông tải xuống, thời gian giữ build, cách xử lý khi Creator hạ cấp gói hoặc khi kho FG gần/hết hạn mức, nhà cung cấp và ngân sách. Không tự đặt con số quota, bật dịch vụ trả phí hoặc làm mất quyền tải của người đã sở hữu game. Cần đặc tả chính sách chuyển kho/duy trì bản build đã bán trước khi áp dụng giới hạn tài nguyên.
+
+### Q019 — Cách tính dung lượng upload theo gói (CHƯA TRẢ LỜI)
+
+Q018 đã xác nhận mỗi gói Free/Plus/Pro có dung lượng upload khác nhau, nhưng chưa xác định quota được tính ở cấp tài khoản hay cấp từng game. Cách tính này ảnh hưởng trực tiếp đến Creator có nhiều game, bản cập nhật và bản build cho nhiều nền tảng.
+- A. Tổng dung lượng theo tài khoản: cộng toàn bộ file build đang lưu của Creator vào một quota chung; Creator tự phân bổ quota cho các game của mình.
+- B. Dung lượng riêng cho từng game: mỗi trang game có quota riêng; tổng dung lượng Creator có thể dùng là tổng các quota của các game.
+- C. Kết hợp (đề xuất): mỗi Creator có quota tổng theo gói và mỗi game/bản phát hành có giới hạn kích thước file riêng để tránh một file quá lớn chiếm toàn bộ tài nguyên. Hệ thống hiển thị dung lượng đã dùng, còn lại và mức chiếm dụng theo game.
+- D. Khác/chưa quyết định; mô tả cách tính mong muốn.
+
+Q019 chỉ quyết định cấu trúc quota. Chưa chốt số GB, giới hạn file, băng thông tải xuống theo tháng, giá mua thêm hoặc chính sách khi đổi/hết hạn gói. Đề xuất C chưa được duyệt; không tự áp dụng con số hoặc giới hạn.
 
 ### Các quyết định tiếp theo (chưa hỏi, chưa duyệt)
 
@@ -334,4 +346,5 @@ Q018 chỉ hỏi chính sách tài nguyên và chi phí; chưa định giá gói
 - 03/12/2026: Q016 chọn D vì chưa rõ cách giao game; ghi nhận chưa chốt, bổ sung giải thích và tham chiếu chính thức, giữ Q016 mở. Chỉ cập nhật đặc tả, chưa sửa code hoặc bật giao dịch thật.
 - 03/12/2026: Q016 làm rõ yêu cầu tải game trực tiếp từ Thư viện FG sau khi mua/nhận; giữ Q016 ở trạng thái đã làm rõ trải nghiệm nhưng chưa chốt kỹ thuật. Ghi nhận Q014 cần xem xét lại vì lựa chọn liên kết ngoài ban đầu không tự đáp ứng tải trong FG. Mở Q017 về nơi lưu trữ build; chưa chọn nhà cung cấp hoặc chi phí, chưa sửa code/deploy.
 - 03/12/2026: Q017 chọn C, mô hình lưu trữ kết hợp theo từng game: kho FG riêng tư cho build đủ điều kiện, nguồn ngoài cho game không đủ điều kiện; Thư viện FG quản lý quyền và hành trình tải. Điều chỉnh Q014 A ban đầu, giữ liên kết ngoài làm dự phòng. Mở Q018 về quota tài nguyên và chi phí; chưa chọn nhà cung cấp, ngân sách hoặc giới hạn, chưa sửa code/deploy.
-- Điểm tiếp nhận tiếp theo: đọc Rules nguồn, kiểm HEAD/diff mới và tiếp tục Q018. Không tự triển khai khi đang ở phạm vi thiết kế.
+- 03/12/2026: Q018 chọn B và làm rõ dung lượng upload khác nhau theo Free/Plus/Pro; quota là quyền lợi tài nguyên công bố trước, không khóa chức năng upload của Free. Không chốt số GB, quota theo tài khoản/game, kích thước file hoặc băng thông; mở Q019 về cách tính quota. Chỉ cập nhật tài liệu thiết kế, chưa sửa code/hạ tầng, chưa chọn nhà cung cấp hoặc bật dịch vụ trả phí.
+- Điểm tiếp nhận tiếp theo: đọc Rules nguồn, kiểm HEAD/diff mới và tiếp tục Q019. Không tự triển khai khi đang ở phạm vi thiết kế.
