@@ -220,7 +220,7 @@ Q012 chỉ chốt hướng phân bổ giá trị gói. Không áp đặt giá, s
 
 Bảng minh họa chỉ để thể hiện cách tạo giá trị bổ sung; không coi tính năng nào trong bảng đã được duyệt riêng. Không hứa số lượng, dung lượng, giá hoặc gói asset cụ thể. Không khóa chức năng bảo mật cơ bản, không pay-to-win, không gắn tiền hoặc điểm có giá trị đổi hàng với kết quả may rủi. Tạm hoãn chốt giá, quyền lợi định lượng và chu kỳ gói đến sau khi xác định các chức năng từng website và tính khả thi.
 
-### Q013 — Cách phân phối game trên Game Store (CHƯA TRẢ LỜI)
+### Q013 — Cách phân phối game trên Game Store (ĐÃ TRẢ LỜI D, CHƯA CHỐT CHI TIẾT — 03/12/2026)
 
 Mọi thành viên đã được quyền gửi game (Q009), nhưng cần chốt game được đưa tới người chơi theo hình thức nào. Lựa chọn dưới đây là phạm vi sản phẩm mục tiêu, không phải phê duyệt hạ tầng lưu trữ, upload hoặc chi phí.
 - A. Tải game: trang sản phẩm có mô tả, trailer, ảnh, yêu cầu hệ thống, phiên bản, nút tải game đã được duyệt; hỗ trợ file build hợp lệ cho các nền tảng phù hợp. Không cần launcher riêng.
@@ -229,6 +229,20 @@ Mọi thành viên đã được quyền gửi game (Q009), nhưng cần chốt 
 - D. Khác/chưa quyết định, mô tả tự do.
 
 Chưa quyết định game miễn phí/trả phí, nơi lưu file, giới hạn upload, scanner, sandbox web, nền tảng được hỗ trợ, quy trình xác minh hoặc launcher. Với C, phải đánh giá lưu trữ, băng thông, quyền phân phối, khả năng cô lập game chạy web và hạn mức Free trước khi cam kết hỗ trợ. Có thể phải triển khai từng hình thức theo thứ tự khả thi; không hiển thị chức năng chưa hoạt động. Không tự bật upload thực tế, chạy nội dung chưa kiểm tra, thu phí hoặc đổi domain.
+
+**Kết quả Q013:** chọn D, người dùng có thể có nhiều nền tảng phát hành khác nhau; người dùng chưa biết cách tổ chức phù hợp. Yêu cầu đa nền tảng được ghi nhận, không suy ra đã duyệt toàn bộ nền tảng hoặc hình thức phân phối cụ thể.
+
+**Đề xuất thiết kế chưa duyệt:** một game, một trang sản phẩm, nhiều bản phát hành; tham khảo [Steamworks — Platforms](https://partner.steamgames.com/doc/store/application/platforms) và [itch.io — Your first page](https://itch.io/docs/creators/getting-started), [HTML5 games](https://itch.io/docs/creators/html5), [quality guidelines](https://itch.io/docs/creators/quality-guidelines), tra cứu ngày 03/12/2026. Tách nền tảng chạy (Windows, macOS, Linux, Android, iOS, web), kênh phân phối (FG, cửa hàng ngoài) và phương thức truy cập (tải build, chơi web, mở liên kết chính thức). Không bắt buộc game hỗ trợ mọi nền tảng. Mỗi game có ID và hồ sơ sản phẩm ổn định, nhiều bản phát hành/bản build có phiên bản, kiến trúc nếu cần, yêu cầu tương thích, dung lượng nếu xác định, thời điểm cập nhật, changelog, nguồn phân phối và trạng thái duyệt riêng. Không tạo trang game trùng theo hệ điều hành, không gắn nhãn hỗ trợ nền tảng nếu thiếu bản phát hành thực. Windows/macOS/Linux có thể tải build hợp lệ; Android có thể có APK được kiểm tra hoặc Google Play; iOS ưu tiên liên kết App Store hoặc TestFlight hợp lệ, không hứa cài IPA trực tiếp; web có thể chơi trong môi trường cô lập nếu được duyệt và có hạ tầng phù hợp; Steam/itch.io là kênh phân phối, không phải hệ điều hành. Chỉ hiển thị nút thật sự hoạt động, không tạo file giả hoặc giả lập quyền tải. Quyền sở hữu FG không tự cấp quyền tải từ cửa hàng khác, và ngược lại. Từng bản phát hành phải kiểm duyệt quyền phân phối và an toàn; chưa có scanner production, chưa hỗ trợ WebGL upload an toàn, chưa xác minh dung lượng/băng thông cho game lớn. Không cam kết hosting vô hạn, không tự bật dịch vụ trả phí.
+
+### Q014 — Nơi lưu trữ và phân phối bản phát hành (CHƯA TRẢ LỜI)
+
+Game Store đa nền tảng có thể triển khai theo ba hướng:
+- A. Liên kết chính thức: Creator đăng trang sản phẩm tại FG, người chơi mở bản phát hành trên Steam, itch.io, GitHub Releases, Google Play/App Store hoặc nguồn đã được xác minh; FG không lưu trữ bản build. Tiết kiệm lưu trữ nhưng không phải cửa hàng phân phối file trực tiếp.
+- B. FG lưu trữ bản build và game web: FG trực tiếp phục vụ file, kiểm tra mã độc, cô lập web, quản lý tải và quyền truy cập. Cần hạ tầng, dung lượng và băng thông đủ, chưa chứng minh có thể vận hành theo ngân sách 0 VND/tháng. Không cam kết triển khai ngay.
+- C. Kết hợp theo giai đoạn (đề xuất): một trang sản phẩm đa nền tảng hỗ trợ liên kết phát hành chính thức trước; bổ sung tải trực tiếp trên FG và chơi web khi có kiểm duyệt, bảo mật, hạn mức và hạ tầng khả thi. Cho Creator chọn từng bản phát hành. Không mở tính năng chưa nghiệm thu. Giữ thiết kế hỗ trợ bản phát hành nội bộ nhưng không tự kích hoạt, mua thêm lưu trữ hoặc bật vượt hạn mức.
+- D. Khác/chưa quyết định; mô tả tự do.
+
+Q014 chỉ chốt định hướng phân phối và ưu tiên lưu trữ, không chốt nhà cung cấp, dung lượng, phí, giá game, phương thức thanh toán hoặc triển khai. Thiết kế đa nền tảng chi tiết của Q013 vẫn là đề xuất chờ duyệt; lựa chọn Q014 có thể kèm sửa đổi đề xuất Q013.
 
 ### Các quyết định tiếp theo (chưa hỏi, chưa duyệt)
 
@@ -260,4 +274,5 @@ Chưa quyết định game miễn phí/trả phí, nơi lưu file, giới hạn 
 - 03/12/2026: Q010 chọn A, cấp thành viên dùng chung toàn hệ sinh thái, một nơi quản lý gói; không chia thuê bao theo website. Mở Q011 về số cấp thành viên. Chỉ cập nhật đặc tả; chưa sửa code, DNS, thanh toán hoặc deploy.
 - 03/12/2026: Q011 chọn B, xác nhận một cấp miễn phí và hai cấp trả phí; Free/Plus/Pro là tên minh họa tạm. Mở Q012 về nguyên tắc phân bổ quyền lợi. Chỉ cập nhật đặc tả; chưa sửa code, DNS, thanh toán hoặc deploy.
 - 03/12/2026: Q012 chọn B kèm bổ sung: Free không bị cố tình giới hạn chức năng, Plus ưu đãi/nâng cấp nhẹ, Pro ưu đãi cao hơn và hệ thống mạnh/chi tiết hơn. Ghi nhận chưa chắc về quyền lợi cụ thể; bảng minh họa chưa duyệt; phân biệt giới hạn kỹ thuật bắt buộc với giới hạn thương mại. Mở Q013 về cách phân phối game. Chỉ cập nhật đặc tả; chưa thay code, DNS, thanh toán hoặc deploy.
-- Điểm tiếp nhận tiếp theo: đọc tài liệu này, đọc lại Rules nguồn, kiểm HEAD và diff mới, tiếp tục Q013 hoặc câu hỏi đang mở. Không tự triển khai khi đang ở phạm vi thiết kế.
+- 03/12/2026: Q013 chọn D, yêu cầu nhiều nền tảng phát hành, chưa chắc cách tổ chức; ghi đề xuất một game/một trang/nhiều bản phát hành và tham chiếu Steamworks, itch.io. Mở Q014 về lưu trữ và phân phối. Chỉ cập nhật đặc tả; chưa sửa code, DNS, hạ tầng, upload, thanh toán hoặc deploy.
+- Điểm tiếp nhận tiếp theo: đọc tài liệu này, đọc lại Rules nguồn, kiểm HEAD và diff mới, tiếp tục Q014 hoặc câu hỏi đang mở. Không tự triển khai khi đang ở phạm vi thiết kế.
