@@ -1,0 +1,72 @@
+# FG Platform — Đặc tả sản phẩm và trạng thái phát triển
+
+Cập nhật 03/12/2026 (UTC+7). Trạng thái: **bản thiết kế đang lấy yêu cầu, chưa duyệt**. Đây là tài liệu sản phẩm công khai, không phải nhật ký hội thoại, Rules nội bộ hoặc kho bí mật. Cập nhật khi có quyết định, tiến độ hoặc bằng chứng mới trong từng lượt làm việc liên quan. Không sao chép prompt, dữ liệu riêng tư, khóa, mã MFA hoặc lịch sử chat vào repository công khai.
+
+## 1. Phạm vi và yêu cầu đã được ghi nhận
+
+- Repository Dev-GiaPhu/FUGA; mã Platform tại apps/platform; nhánh làm việc feature/fg-platform. Không merge main, sửa ứng dụng cũ hoặc tạo tên miền khi chưa có phê duyệt.
+- Trang chính duy nhất https://fgassets.id.vn/; IdeaForge https://ideaforge.fgassets.id.vn/. Giữ các tên miền đang vận hành. https://platform-preview.fgassets.id.vn/ chỉ là môi trường thử nghiệm đang tồn tại. Tên sản phẩm và tên miền phát hành chính thức CHƯA CHỐT.
+- Nền tảng phục vụ cộng đồng phát triển game; người dùng từng yêu cầu điểm danh, tích/tiêu điểm, minigame, kho Asset từ Sheet, đăng game miễn phí hoặc có giá, video giới thiệu và nội dung Creator; quyền quản trị và quyền lợi Premium. Mục tiêu ưu tiên và cách tổ chức cụ thể CHƯA CHỐT.
+- Tự động đồng bộ dữ liệu Asset mới từ Google Sheets; chỉ công khai liên kết nguồn và nội dung có quyền công khai; không phân phối trái phép.
+- Tinh gọn menu, không trùng tab/nút, không hiển thị chức năng chưa khả dụng như đang hoạt động. Chất lượng từng luồng quan trọng hơn số lượng trang.
+- Minigame có gameplay thực sự, đồ họa, âm thanh, phản hồi điều khiển, khả năng chơi lại. Card gọn, mở panel khi chọn. Đánh giá người dùng: 2/10; chưa được nghiệm thu. Overclock 21 phải có luật blackjack với dealer; triển khai hiện tại là luyện tập không cược điểm. Không dùng kết quả ngẫu nhiên để phân phối điểm có giá trị đổi hàng.
+- Admin có môi trường test không mất điểm/không giới hạn lượt, không gây biến động số dư thật; vẫn giữ bảo mật và giới hạn tài nguyên.
+- Chi phí mục tiêu 0 VND/tháng, không tự kích hoạt gói trả phí hoặc overage. Nạp tiền và chi trả chỉ là nhu cầu lịch sử; chưa được phép bật ở preview.
+- Tăng phiên bản sản phẩm khi phát hành thay đổi chức năng; tài liệu thay đổi không tự tạo release. Không coi test kỹ thuật là nghiệm thu UX.
+
+## 2. Mốc đã kiểm chứng
+
+HEAD mã sản phẩm trước commit tài liệu: 2b7426b4b9405391a931cb015e1dc6cbd337f9b9, 02/12/2026 09:20:24 UTC+7, test(arcade): exercise actual upgraded game panels in browser and capture screenshots. Diff HEAD chỉ thêm kiểm thử trình duyệt trong apps/platform/scripts/browser-smoke.mjs. Phiên bản package 1.0.0-preview.8.
+- CI 4/4: https://github.com/Dev-GiaPhu/FUGA/actions/runs/46794283280.
+- Release tag fg-platform-preview-20261202-023107: https://github.com/Dev-GiaPhu/FUGA/actions/runs/46795666586. Log 02/12/2026 09:32 UTC+7: 39 Asset, 0 game công khai, API công cộng đạt. Không suy ra số lượng hiện tại từ số liệu lịch sử.
+- Mã hiện có: đăng nhập/MFA, điểm/ledger, kho game và asset, Creator, cộng đồng, portfolio, đội nhóm, Game Jam, Premium, Admin, Arcade. Có kiểm thử mô phỏng và browser tự động; chưa có nghiệm thu toàn bộ bằng tài khoản thật.
+- Arcade preview.8: Firewall Defense, Snake Run, Compile Reels, Bug Hunter, Packet Builder, Overclock 21, Tile Shift, Light Grid. Cơ chế đã viết; chất lượng bị người dùng đánh giá 2/10. Không phát hành thêm game chỉ để tăng số lượng.
+- Hạ tầng preview: Cloudflare Workers Free + SQLite Durable Object; Supabase Free private storage, giới hạn ZIP 16 MiB và mỗi bucket 300 MiB trong app; Google Sheets service account read-only; Resend và Google OAuth đã cấu hình nhưng cần xác minh luồng thật. Alarm 15 phút cho sync và backup mỗi 24h nếu đến hạn. Không bật R2, Stream, thanh toán thật, payout hoặc scanner chưa cấu hình.
+- Chưa hỗ trợ chạy WebGL upload trực tiếp; chưa có nghiệm thu scanner, khôi phục backup thực tế, chịu tải, kiểm toán bảo mật, SSO hoàn chỉnh. Chưa xác minh chi phí hóa đơn.
+- Tài liệu kỹ thuật liên quan: README.md, OWNER_SETUP.md, WORKER_SETUP.md, RELEASE_CHECK.md. Một số phần lịch sử cũ còn nói R2/cron; không áp dụng lại hướng dẫn cũ thay cho cấu hình Free hiện hành.
+- Quy trình phát hành hiện có: CI đúng HEAD đạt bốn job, owner push tag fg-platform-preview-* để kích hoạt workflow. Không phát hành ở lượt thiết kế. Máy Mac Big Sur cũ không chạy Wrangler/esbuild hiện hành; không yêu cầu cài lại hay clone lồng.
+
+## 3. Tham chiếu sản phẩm (nghiên cứu ngày 03/12/2026, không phải quyết định đã duyệt)
+
+| Nguồn | Điều nên học | Điều không sao chép |
+|---|---|---|
+| [itch.io](https://itch.io/docs/creators/getting-started.amp) và [thiết kế trang dự án](https://itch.io/docs/creators/design) | Trang game tập trung nội dung thật, quyền tùy biến Creator, quản lý dự án và devlog | Không sao chép thương hiệu, không tự bật bán hàng |
+| [Steamworks — Tags](https://partner.steamgames.com/doc/store/tags) | Khám phá theo thể loại/tag, thông tin tương thích và ưu tiên nội dung | Không tạo bảng xếp hạng giả, không mô phỏng quy mô Steam |
+| [Fab — khám phá và tải asset](https://dev.epicgames.com/documentation/en-us/fab/purchasing-and-downloading-assets-in-fab) | Tìm kiếm, lọc và phân biệt từng listing; metadata, giấy phép rõ ràng | Không sao chép nội dung độc quyền, không tự suy diễn metadata còn thiếu |
+| [CrazyGames — tiêu chuẩn chất lượng](https://docs.crazygames.com/requirements/quality/) và [gameplay](https://docs.crazygames.com/requirements/gameplay/) | Vào game nhanh, điều khiển rõ, hình ảnh/âm thanh nhất quán, thích nghi thiết bị, QA trải nghiệm | Không coi game chạy được là game hay; không clone asset hoặc IP |
+
+Các nguồn trên là tài liệu chính thức đã tra cứu, không phải kết quả kiểm thử trực tiếp mọi trang hoặc tài khoản của các dịch vụ.
+
+## 4. Thiết kế cần chốt
+
+Không chốt công nghệ, theme, domain, sitemap hoặc quy mô kinh tế trước khi xác định mục tiêu sản phẩm. Đặc tả sẽ bao gồm: đối tượng, hành trình, phạm vi từng trang, sitemap và route, wireframe desktop/mobile, hệ thống thiết kế, trạng thái loading/empty/error, quyền và mô hình dữ liệu, các game với luật và tiêu chí trải nghiệm, kinh tế, điều kiện phát hành, migration/rollback.
+
+### Q001 — Mục tiêu chính của nền tảng (CHƯA TRẢ LỜI)
+
+Khi người dùng truy cập Platform, hành động quan trọng nhất nên là gì?
+- A. Khám phá, tải và đăng game/asset (marketplace + creator, tham chiếu itch.io/Fab).
+- B. Tích điểm, nhận quyền lợi và chơi game (trung tâm thành viên, marketplace là nơi sử dụng điểm).
+- C. Kết nối sinh viên/nhà phát triển, xây dựng dự án và hồ sơ (cộng đồng sáng tạo, kho tài nguyên và arcade là bổ trợ).
+- D. Kết hợp cả ba nhưng cần chỉ định một mục tiêu ưu tiên rõ ràng.
+- E. Khác/chưa quyết định, mô tả tự do.
+Không mặc định chọn A, B, C hay D. Chờ phản hồi để định hình điều hướng và chọn sản phẩm tham chiếu thích hợp.
+
+### Các quyết định tiếp theo (chưa hỏi, chưa duyệt)
+
+Đối tượng cốt lõi; chức năng cần giữ/gộp/ẩn; tên miền chính thức (không thay đổi trước phê duyệt); giao diện tham chiếu; quyền và nội dung marketplace; minigame và tiêu chí chơi; nguồn điểm, quyền lợi, giới hạn và cân bằng; liên kết hệ sinh thái; vai trò admin và dữ liệu test; ưu tiên triển khai và tiêu chuẩn nghiệm thu.
+
+## 5. Tiêu chuẩn nghiệm thu đề xuất — CHƯA DUYỆT
+
+- Mỗi trang có mục đích chính và hành trình đầu cuối; không thêm menu cho chức năng chưa hoàn thiện. Dữ liệu trống trình bày trung thực, không tạo nội dung giả.
+- Bản thiết kế có sitemap, wireframe, UI states, dữ liệu, quyền và tiêu chí test trước khi thay mã. So sánh với trang tham chiếu theo hành vi chứ không sao chép.
+- Kiểm thử người dùng thật trên desktop/mobile: tìm kiếm, điều hướng, thao tác, khôi phục lỗi; minh chứng screenshot/video và kết quả thực tế. Kiểm tra accessibility, bàn phím, tràn màn hình, loading, dữ liệu lưu.
+- Mỗi minigame có mục tiêu, luật, độ khó, hiệu ứng, điều khiển, kết quả và vòng lặp chơi lại; đánh giá bằng playtest, không bằng số lượng test pass. Hoàn thiện game mẫu trước khi nhân rộng; không coi Phaser hay công nghệ khác đã được chọn.
+- Bảo toàn ledger, quyền sở hữu, dữ liệu và phiên bản; kiểm thử hồi quy, migration/rollback, giới hạn Free. Không hạ bảo mật để test.
+- Chỉ báo đạt khi có bằng chứng đúng phạm vi. Không bảo đảm không bao giờ có lỗi; lỗi còn lại được ghi rõ.
+
+## 6. Lịch sử cập nhật sản phẩm
+
+- 01–02/12/2026: chuyển preview sang Supabase Free, thay cron bằng alarm, đồng bộ Sheet, cải tiến Arcade và giao diện. Release preview.8 thành công. Không coi release là duyệt thiết kế.
+- 03/12/2026: yêu cầu rà soát và xây lại thiết kế trước khi tiếp tục mở rộng; ghi nhận Arcade 2/10, điều hướng quá nhiều và chất lượng chung chưa đạt. Bắt đầu Q001. Chưa sửa mã, đổi domain hoặc deploy.
+- Vị trí tài liệu theo yêu cầu: apps/platform/PRODUCT_DESIGN.md trên feature/fg-platform. Đây chỉ là đặc tả và trạng thái sản phẩm có thể công khai. Không thay đổi Rules/Context/Config chính thức, quyền GitHub hoặc ghi nhật ký hội thoại riêng tư vào nhánh code. Quy tắc tham chiếu: https://github.com/Dev-GiaPhu/Project-Start-Template/blob/ai-context/AI_PROJECT_WORKING_RULES.md (blob 4ff5736e4ada65613db1329c03cdf4048d9284b0 tại thời điểm đọc); nếu cần thay đổi cơ chế ghi tài liệu nội bộ, phải tách khỏi đặc tả này và xử lý đúng quy trình quản trị.
+- Điểm tiếp nhận tiếp theo: đọc tài liệu này, đọc lại Rules nguồn, kiểm HEAD và diff mới, tiếp tục Q001 hoặc câu hỏi đang mở. Không tự triển khai khi đang ở phạm vi thiết kế.
