@@ -258,7 +258,7 @@ Q015 chỉ chốt mô hình giao dịch Game Store. Không mặc định cho ph�
 
 **Kết quả Q015:** chọn B. Game Store hỗ trợ giới thiệu game miễn phí và trả phí, hướng tới mua game bằng tiền hoặc điểm ngay tại FG đối với sản phẩm có cơ chế giao quyền hợp lệ được xác minh. Các game không đáp ứng điều kiện tiếp tục dẫn đến trang phát hành chính thức bên ngoài. Giữ quyết định Q014 không lưu bản build tại FG. Mỗi game có thể có các lựa chọn phát hành/mua khác nhau theo nền tảng, chỉ hiển thị phương thức thực sự khả dụng. Phải xác minh quyền bán và phân phối, bảo đảm giao đúng quyền đã mua, xử lý giao dịch lỗi và hoàn tiền/hoàn điểm, đối soát và chi trả Creator trước khi mở giao dịch thật. Không coi liên kết công khai, số dư điểm, một bản ghi trong thư viện FG hoặc việc Creator tự khai là bằng chứng đã giao quyền bên ngoài. Chưa chốt loại mã/quyền nhận game, cách thanh toán, tỷ lệ chuyển đổi, phí, cơ chế doanh thu, điều kiện người bán và tuân thủ; chưa tích hợp nhà cung cấp hoặc kiểm thử thực tế. Không tự bật mua game bằng tiền/điểm khi thiếu điều kiện.
 
-### Q016 — Cách giao game sau khi mua tại FG (CHƯA TRẢ LỜI)
+### Q016 — Cách giao game sau khi mua tại FG (ĐÃ TRẢ LỜI D, CHƯA CHỐT — 03/12/2026)
 
 Vì FG không lưu bản build, cần chọn cách giao quyền sử dụng thực tế cho người mua. Không phải mọi cửa hàng bên ngoài đều cho phép bán mã hoặc cấp quyền qua API; chỉ áp dụng với nguồn đã xác minh quyền phân phối và khả năng tích hợp.
 - A. Mã kích hoạt/nhận game: Creator cung cấp mã hợp lệ có quyền phân phối, được kiểm tra và quản lý tồn kho bảo mật. Sau giao dịch thành công, hệ thống cấp đúng một mã cho người mua kèm hướng dẫn nhận game tại nguồn phát hành. Hết mã hoặc không đủ điều kiện thì không bán. Không gửi cùng một mã cho nhiều đơn, không lưu mã thật vào repository công khai.
@@ -267,6 +267,10 @@ Vì FG không lưu bản build, cần chọn cách giao quyền sử dụng th�
 - D. Khác/chưa quyết định, mô tả tự do.
 
 Q016 chốt hướng giao quyền, không xác nhận nền tảng cụ thể có API hay cho phép bán mã; phải nghiên cứu điều khoản chính thức từng nhà cung cấp trước khi triển khai. Không bật thanh toán thật, lưu mã bí mật trong tài liệu, cung cấp key không rõ nguồn hoặc tự thay đổi hạ tầng. Mô hình phí/chi trả, cách định giá game và phạm vi dùng điểm sẽ được đặc tả riêng.
+
+**Phản hồi Q016:** chọn D vì chưa rõ cách hoạt động, chưa quyết định phương thức giao game. Giữ nguyên Q014 và Q015; không coi D là đồng ý A, B hay C. Tiếp tục giải thích và hỏi lại Q016, không mở mã câu hỏi mới.
+
+**Giải thích và đề xuất chưa duyệt:** nhà phát triển có thể cung cấp mã nhận game hoặc liên kết cấp quyền hợp lệ từ nguồn phát hành. Ví dụ minh họa, không phải giá hay tồn kho thật: 100 mã riêng, game 50.000 VND, một đơn được giao một mã và tồn kho còn 99. Người mua dùng mã tại nguồn phát hành; FG không lưu file game. Tài liệu chính thức tra cứu 03/12/2026: [Steam Keys](https://partner.steamgames.com/doc/features/keys) mô tả phân phối/bán ngoài Steam theo điều kiện của Steam; [itch.io Download Keys](https://itch.io/docs/creators/download-keys) và [Creator FAQ](https://itch.io/docs/creators/faq) mô tả liên kết cấp quyền tải riêng. Không suy ra mọi mã được phép bán, không bảo đảm nguồn mã hoặc quyền bán của một Creator cụ thể. Cấp quyền tự động chỉ khả thi nếu có tích hợp chính thức phù hợp; đăng nhập FG không tự động cấp game trên nền tảng khác. Đề xuất C với mã/liên kết hợp lệ trước, tích hợp tự động khi đủ điều kiện, và chuyển người chơi sang nguồn chính thức nếu không thể giao quyền tại FG. Phải xác minh điều khoản, tồn kho, quyền phân phối, giao nhận, bảo mật, đối soát và hoàn trả trước khi mở bán. Chưa kiểm thử giao dịch thật, không chốt phương thức khi người dùng chưa xác nhận.
 
 ### Các quyết định tiếp theo (chưa hỏi, chưa duyệt)
 
@@ -301,4 +305,5 @@ Q016 chốt hướng giao quyền, không xác nhận nền tảng cụ thể c�
 - 03/12/2026: Q013 chọn D, yêu cầu nhiều nền tảng phát hành, chưa chắc cách tổ chức; ghi đề xuất một game/một trang/nhiều bản phát hành và tham chiếu Steamworks, itch.io. Mở Q014 về lưu trữ và phân phối. Chỉ cập nhật đặc tả; chưa sửa code, DNS, hạ tầng, upload, thanh toán hoặc deploy.
 - 03/12/2026: Q014 chọn A, Game Store chỉ phân phối qua liên kết phát hành chính thức bên ngoài, không lưu bản build tại FG; điều chỉnh đề xuất đa nền tảng theo phạm vi mới. Mở Q015 về giao dịch game. Chỉ cập nhật đặc tả; không sửa code, DNS, upload, thanh toán hay deploy.
 - 03/12/2026: Q015 chọn B, hướng tới giao dịch game bằng tiền/điểm tại FG với cơ chế giao quyền hợp lệ đã xác minh; giữ phân phối bản build bên ngoài. Mở Q016 về cách giao quyền sau mua. Chỉ cập nhật đặc tả; không sửa code, DNS, thanh toán hoặc deploy.
-- Điểm tiếp nhận tiếp theo: đọc tài liệu này, đọc lại Rules nguồn, kiểm HEAD và diff mới, tiếp tục Q016 hoặc câu hỏi đang mở. Không tự triển khai khi đang ở phạm vi thiết kế.
+- 03/12/2026: Q016 chọn D vì chưa rõ cách giao game; ghi nhận chưa chốt, bổ sung giải thích và tham chiếu chính thức, giữ Q016 mở. Chỉ cập nhật đặc tả, chưa sửa code hoặc bật giao dịch thật.
+- Điểm tiếp nhận tiếp theo: đọc tài liệu này, đọc lại Rules nguồn, kiểm HEAD và diff mới, tiếp tục Q016 đang mở. Không tự triển khai khi đang ở phạm vi thiết kế.
