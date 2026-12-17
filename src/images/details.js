@@ -3,6 +3,7 @@ import { CONFIG } from "../config.js";
 import { attr, fetchStorePage, httpsURL, imageHostAllowed, json, metaImage, metaDescription, norm, normalizeOffer, normalizedSource, textOnly, tidy, timestamp, validStoreURL } from "../utils.js";
 import { findCover, steamCover } from "./covers.js";
 import { officialHTMLGallery } from "../facebook/gallery.js";
+import { facebookPageEvidence, facebookRecordEvidence } from "../facebook/moderation.js";
 
 export function readOldPrice(html) {
   const tags =
@@ -148,7 +149,7 @@ export function currencyPrice(
   }
 }
 
-export async function officialDetails(offer) {
+export async function officialDetails(offer, { facebookSafety = false } = {}) {
   const data = {
     image: "",
     images: [],
@@ -159,6 +160,15 @@ export async function officialDetails(offer) {
     source: offer.source,
     checkedAt: new Date().toISOString()
   };
+
+  // Chỉ lấy dữ liệu kiểm duyệt khi chuẩn bị bài Facebook; API website giữ nguyên schema.
+  async function epicPageSafety() {
+    if (!facebookSafety) return data;
+    const page = await fetchStorePage(offer);
+    data.facebookSafety = facebookPageEvidence(page.html, page.url, offer.source);
+    data.description = metaDescription(page.html);
+    return data;
+  }
 
   try {
     if (
@@ -189,6 +199,7 @@ export async function officialDetails(offer) {
       const game = payload?.[match[1]]?.data;
 
       if (!game) return data;
+      if (facebookSafety) data.facebookSafety = facebookRecordEvidence(game, offer.source);
       data.description=tidy(textOnly(game.short_description||game.detailed_description||""),440);
 
       data.image =
@@ -232,7 +243,7 @@ export async function officialDetails(offer) {
         signal: AbortSignal.timeout(7000)
       });
 
-      if (!response.ok) return data;
+      if (!response.ok) return await epicPageSafety();
 
       const payload = await response.json();
 
@@ -268,6 +279,20 @@ export async function officialDetails(offer) {
           norm(game.title) === norm(offer.title);
 
         if (!matching) continue;
+        if (facebookSafety) {
+          // Tín hiệu nội dung từ bản ghi chính thức, kết hợp phân loại trên trang sản phẩm
+          // khi API ưu đãi không cung cấp phân loại tuổi.
+          data.facebookSafety = facebookRecordEvidence(game, offer.source);
+          if (!data.facebookSafety.adult) {
+            const page = await fetchStorePage(offer);
+            const evidence = facebookPageEvidence(page.html, page.url, offer.source);
+            data.facebookSafety = {
+              verified: data.facebookSafety.verified || evidence.verified,
+              adult: evidence.adult,
+              text: [data.facebookSafety.text, evidence.text].filter(Boolean).join("\n").slice(0, 6000)
+            };
+          }
+        }
         data.description=tidy(textOnly(game.description||game.shortDescription||""),440);
 
         const promotions = (
@@ -331,7 +356,7 @@ export async function officialDetails(offer) {
         return data;
       }
 
-      return data;
+      return await epicPageSafety();
     }
 
     if (
@@ -362,6 +387,7 @@ export async function officialDetails(offer) {
         url: productURL
       });
 
+      if (facebookSafety) data.facebookSafety = facebookPageEvidence(page.html, page.url, offer.source);
       data.image = metaImage(
         page.html,
         page.url
@@ -397,12 +423,15 @@ export async function officialDetails(offer) {
       "Official details:",
       tidy(error.message)
     );
+    if (facebookSafety && offer.source === "EPIC" && !data.facebookSafety) {
+      try { return await epicPageSafety(); } catch {}
+    }
   }
 
   return data;
 }
 
-export async function cachedDetails(offer, ctx) {
+export async function cachedDetails(offer, ctx, { facebookSafety = false } = {}) {
   const key = new Request(
     CONFIG.SITE_URL +
       "api/_details?" +
@@ -410,7 +439,8 @@ export async function cachedDetails(offer, ctx) {
         source: offer.source,
         url: offer.url,
         title: offer.title,
-        socialGallery: "2"
+        socialGallery: "2",
+        ...(facebookSafety ? { facebookSafety: "1" } : {})
       })
   );
 
@@ -424,7 +454,7 @@ export async function cachedDetails(offer, ctx) {
     } catch {}
   }
 
-  const data = await officialDetails(offer);
+  const data = await officialDetails(offer, { facebookSafety });
 
   const response = new Response(
     JSON.stringify(data),

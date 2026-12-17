@@ -9,9 +9,11 @@ import { scanItchAssets } from "../sources/itch.js";
 import { scanSteamFree } from "../sources/steam.js";
 import { cachedSecondary, isFreeText, json, timestamp, uniqueOffers, validDiscountPair, validStoreURL } from "../utils.js";
 import { publishOffer, prepareFacebookOffer } from "./publisher.js";
+import { adultMetadata } from "./moderation.js";
 
 export function freeForHourlyPage(offer) {
   if (!offer || !["FREE", "ASSET"].includes(offer.category)) return false;
+  if (adultMetadata(offer)) return false;
   if (offer.freePermanent) return false;
   if (offer.category === "ASSET" && !["FREE","SALE100"].includes(offer.dealType)) return false;
   if (offer.confidence !== "HIGH" || !validStoreURL(offer.url, offer.source)) return false;
@@ -52,7 +54,7 @@ export async function allGASFreeOffers(env) {
   if (!responses.some(r => r.status === "fulfilled") && !fab.length && !itchAssets.length) {
     throw new Error("Chưa tải được danh sách game và asset miễn phí");
   }
-  return uniqueOffers(products).filter(freeForHourlyPage);
+  return uniqueOffers(products.filter(x=>!adultMetadata(x))).filter(freeForHourlyPage);
 }
 
 export async function recentPageOfferURLs(env) {
@@ -109,6 +111,7 @@ export function canonicalOfferURL(url){
 
 export function pageOfferPriority(offer){
   if(!offer||offer.confidence!=="HIGH"||!validStoreURL(offer.url,offer.source))return -1;
+  if(adultMetadata(offer))return -1;
   if(offer.endsAt&&timestamp(offer.endsAt)<=Date.now())return -1;
   if(!["SALE100","SALE","COUPON","FREE"].includes(offer.dealType))return -1;
   if(offer.dealType==="FREE"&&!isFreeText(offer.price))return -1;
@@ -125,7 +128,7 @@ export function pageOfferPriority(offer){
 
 export async function allPagePostCandidates(env){
   const snapshots=await Promise.all(CONFIG.SOURCES.map(x=>readSnapshot(env,x)));
-  return uniqueOffers(snapshots.flatMap(x=>x?.offers||[])).filter(x=>pageOfferPriority(x)>=0)
+  return uniqueOffers(snapshots.flatMap(x=>x?.offers||[]).filter(x=>!adultMetadata(x))).filter(x=>pageOfferPriority(x)>=0)
     .sort((a,b)=>pageOfferPriority(b)-pageOfferPriority(a) ||
       (timestamp(a.endsAt)||Infinity)-(timestamp(b.endsAt)||Infinity) ||
       (timestamp(a.firstSeen)||0)-(timestamp(b.firstSeen)||0));
@@ -163,9 +166,11 @@ export async function publishNextFreeHourly(env,ctx){
     }
     // Never reserve an hourly post or invent a summary for a product without
     // verified product-specific Vietnamese information.
-    const prepared=await prepareFacebookOffer(offer,env);
+    let skipReason="missing-verified-vietnamese-description";
+    const prepared=await prepareFacebookOffer(offer,env,{onSkip:reason=>{skipReason=reason;}});
     if(!prepared){
-      await postLog(env,"description-pending",{title:offer.title,source:offer.source});
+      await postLog(env,skipReason==="missing-verified-vietnamese-description"?"description-pending":"moderation-skipped",
+        {title:offer.title,source:offer.source,reason:skipReason});
       continue;
     }
     // Facebook status is uncertain on network failure. Do not retry blindly.

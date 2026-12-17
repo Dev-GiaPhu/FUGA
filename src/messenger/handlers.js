@@ -263,6 +263,12 @@ export async function messengerHandle(
           : "Chưa đăng được: " +
             (
               result.error ||
+              ({
+                "adult-content":"Sản phẩm có dấu hiệu nội dung 18+.",
+                "adult-image":"Ảnh sản phẩm có dấu hiệu nội dung 18+.",
+                "content-review-unavailable":"Chưa xác minh được nội dung phù hợp để đăng.",
+                "image-review-unavailable":"Chưa xác minh được ảnh phù hợp để đăng."
+              })[result.reason] ||
               "Không rõ nguyên nhân"
             ),
         env

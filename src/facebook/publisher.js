@@ -1,9 +1,18 @@
 /** FG&UA V18 — publisher.js */
 import { CONFIG } from "../config.js";
 import { cachedDetails, findCover } from "../images.js";
-import { dateVN, normalizeOffer, sourceName, tidy, timestamp, validStoreURL } from "../utils.js";
+import { dateVN, imageHostAllowed, normalizeOffer, sourceName, tidy, timestamp, validStoreURL } from "../utils.js";
 import { vietnameseProductDescription, vietnameseText } from "./descriptions.js";
 import { officialGalleryImages } from "./gallery.js";
+import { adultMetadata, adultText, moderateFacebookText, moderateFacebookImages } from "./moderation.js";
+
+// Chỉ đối tượng đã thực sự kiểm duyệt trong lần chạy hiện tại mới được dùng prepared=true.
+// Không tin cờ do API gửi lên hay dùng lại danh sách ảnh đã bị thay đổi.
+const screenedOffers = new WeakMap();
+export function approvedFacebookImages(offer) {
+  const record = screenedOffers.get(offer);
+  return record && record.signature===JSON.stringify(offer) ? [...record.images] : null;
+}
 
 export function facebookCaption(offer) {
   if(!vietnameseText(offer.description))throw new Error("Thiếu mô tả tiếng Việt thật của sản phẩm");
@@ -103,17 +112,29 @@ export async function graphPost(path, data, env) {
 }
 
 /** Prepare a social post with factual metadata before reserving any publishing slot. */
-export async function prepareFacebookOffer(raw, env) {
+export async function prepareFacebookOffer(raw, env, {onSkip}={}) {
+  const skip = reason => {
+    if (reason !== "missing-verified-vietnamese-description")
+      console.info("Facebook moderation:",reason,tidy(raw?.title,100),raw?.source);
+    onSkip?.(reason);
+    return null;
+  };
+  if (adultMetadata(raw)) return skip("adult-content");
   const offer=normalizeOffer(raw);
-  if(!offer)return null;
+  if(!offer)return skip("missing-verified-vietnamese-description");
   let details={};
-  try{details=await cachedDetails(offer)}catch(error){
+  try{details=await cachedDetails(offer,undefined,{facebookSafety:true})}catch(error){
     console.warn("Social product detail:",tidy(error.message,120));
   }
+  if(details.facebookSafety?.adult || adultText(details.description)) return skip("adult-content");
+  if(!details.facebookSafety?.verified || !details.facebookSafety.text?.trim())
+    return skip("content-review-unavailable");
   const translated=await vietnameseProductDescription(offer,env,{
     official:details.description||"",fetchDetails:!details.description
   });
-  if(!translated)return null;
+  if(!translated)return skip("missing-verified-vietnamese-description");
+  const textDecision=await moderateFacebookText(offer,details.facebookSafety,translated,env);
+  if(textDecision!=="safe") return skip(textDecision==="adult"?"adult-content":"content-review-unavailable");
   offer.description=translated;
   if(details.image)offer.image=details.image;
   if(details.oldPrice)offer.oldPrice=details.oldPrice;
@@ -122,6 +143,21 @@ export async function prepareFacebookOffer(raw, env) {
   // Preserve official media across the prepared=true normalization boundary.
   // Full-size gallery images are selected before the potentially low-res cover.
   offer.socialImages=officialGalleryImages(offer,{details,max:4});
+  // Chọn ảnh đúng như luồng cũ, nhưng kiểm tra cả fallback trước khi giữ lượt đăng.
+  if(!offer.socialImages.length){
+    const cover=await findCover(offer);
+    if(cover)offer.socialImages.push(cover);
+  }
+  // Ngay cả khi bốn screenshot đã lấp đầy bài, bìa gốc vẫn phải được kiểm duyệt.
+  // Kiểm tra tất cả ảnh chính thức do luồng hiện tại thu thập, không chỉ ảnh cuối cùng sẽ đăng.
+  const reviewImages=[...new Set([...offer.socialImages,
+    ...(Array.isArray(details.images)?details.images:[]),details.image,raw?.image]
+    .filter(url=>imageHostAllowed(url,offer.source)))];
+  const imageDecision=await moderateFacebookImages(reviewImages,offer.source,env);
+  if(imageDecision!=="safe") return skip(imageDecision==="adult"?"adult-image":"image-review-unavailable");
+  // Giữ chính xác bộ ảnh đã duyệt, không tải thêm ảnh sau bước này.
+  const approved=Object.freeze([...offer.socialImages]);
+  screenedOffers.set(offer,{images:approved,signature:JSON.stringify(offer)});
   return offer;
 }
 
@@ -198,23 +234,21 @@ export async function publishOffer(
     };
   }
 
-  const offer=prepared?normalizeOffer(raw):await prepareFacebookOffer(raw,env);
-  if(prepared&&offer){
-    offer.socialImages=Array.isArray(raw?.socialImages)?raw.socialImages:[];
-  }
+  let skipReason="missing-verified-vietnamese-description";
+  const screened=prepared&&approvedFacebookImages(raw);
+  const reviewed=screened?raw:await prepareFacebookOffer(raw,env,{onSkip:reason=>{skipReason=reason;}});
+  // Giữ lượt normalize thứ hai như luồng prepared cũ (giá, loại ưu đãi, thời hạn).
+  const offer=screened?normalizeOffer(reviewed):reviewed;
   if(!offer){
-    return {ok:true,posted:false,skipped:true,reason:"missing-verified-vietnamese-description"};
+    return {ok:true,posted:false,skipped:true,reason:skipReason};
   }
   if(!test&&offer.confidence!=="HIGH")
     return {ok:true,posted:false,skipped:true,reason:"unverified-offer"};
   if(offer.endsAt&&timestamp(offer.endsAt)<=Date.now())
     return {ok:true,posted:false,skipped:true,reason:"expired"};
 
-  const gallery=officialGalleryImages(offer,{max:4});
-  if(!gallery.length){
-    const cover=await findCover(offer);
-    if(cover)gallery.push(cover);
-  }
+  const gallery=approvedFacebookImages(reviewed);
+  if(!gallery)return {ok:true,posted:false,skipped:true,reason:"image-review-unavailable"};
   const caption=facebookCaption(offer);
 
   try{

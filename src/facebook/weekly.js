@@ -1,11 +1,10 @@
 /** FG&UA V18 — weekly.js */
 import { getCatalog } from "../catalog.js";
 import { CONFIG } from "../config.js";
-import { findCover } from "../images.js";
 import { dateVN, sourceName, tidy, uniqueOffers } from "../utils.js";
 import { allPagePostCandidates, postLog, weekKey } from "./hourly.js";
-import { publishFacebookMediaPost, prepareFacebookOffer } from "./publisher.js";
-import { officialGalleryImages } from "./gallery.js";
+import { publishFacebookMediaPost, prepareFacebookOffer, approvedFacebookImages } from "./publisher.js";
+import { adultMetadata } from "./moderation.js";
 import { vietnameseText } from "./descriptions.js";
 
 export function formatWeeklyOffer(offer){
@@ -23,13 +22,13 @@ async function weeklyGallery(items){
  const images=[],seen=new Set();
  for(const item of items.slice(0,8)){
   if(images.length===4)break;
-  const media=officialGalleryImages(item);
-  const cover=media[0]||await findCover(item);
+  const media=approvedFacebookImages(item)||[];
+  const cover=media[0];
   if(cover&&!seen.has(cover)){images.push(cover);seen.add(cover);}
  }
  // When only one product has an image, show its additional official captures.
  if(images.length<2&&items[0]){
-  for(const url of officialGalleryImages(items[0])){
+  for(const url of approvedFacebookImages(items[0])||[]){
    if(!seen.has(url)){images.push(url);seen.add(url);}
    if(images.length>=4)break;
   }
@@ -88,7 +87,7 @@ export async function weeklyDigest(body, env) {
   }
 
   const free = uniqueOffers(
-    body.offers || []
+    (body.offers || []).filter(item=>!adultMetadata(item))
   )
     .filter(
       offer =>

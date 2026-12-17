@@ -24,7 +24,10 @@ const productURL={
  FAB:(n)=>`https://www.fab.com/listings/8a8981c4-bb94-4184-84b7-${String(n).padStart(12,'0')}`
 };
 const env=()=>({FG_CATALOG:new FakeKV(),FG_POSTS:new FakeKV(),
-  PAGE_ACCESS_TOKEN:'TEST_TOKEN',ENABLE_PAGE_POSTS:'true'});
+  PAGE_ACCESS_TOKEN:'TEST_TOKEN',ENABLE_PAGE_POSTS:'true',
+  // Mô phỏng kiểm duyệt an toàn cho fixture cũ; không gọi dịch vụ AI thật.
+  AI:{run:async(model,args)=>args.messages?.[0]?.content?.includes('Classify for a public')
+    ? {response:'SAFE'} : model.includes('moondream') ? {answer:'SAFE'} : {response:''}}});
 function offer(shop,n,mode){
   const base={id:`${shop}-${n}`,title:`FG Demo ${shop} ${n}`,source:shop,
     url:productURL[shop](n),asset:shop==='FAB'||shop==='UNITY',
