@@ -779,7 +779,7 @@ async function startAdmin() {
     const submit = sourceForm.querySelector("button[type=submit]");
     const selectedImages = [...new Set([
       ...[...sourceImagesTarget.querySelectorAll("input:checked")].map(input => input.value),
-      ...sourceManualImages.value.split(/\\r?\\n/).map(value => value.trim()).filter(Boolean)
+      ...sourceManualImages.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean)
     ])].slice(0, 12);
     if (!sourceNameInput.value.trim() || !sourceTypeInput.value.trim() || !sourceTagsInput.value.trim() || !sourceUrlInput.value.trim()) {
       setMessage(sourceMessage, "Nhập tên, loại, nhãn và địa chỉ trang nguồn.", "error");
