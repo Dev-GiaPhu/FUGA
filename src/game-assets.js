@@ -226,28 +226,74 @@ function parseSourcePage(html, sourceUrl) {
   for (const match of html.matchAll(/"(?:image|contentUrl)"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"/gi)) {
     addImage(match[1].replace(/\\\//g, "/").replace(/\\u0026/gi, "&"));
   }
+  for (const match of html.matchAll(/https?:\\?\/\\?\/[^"'\\s<>]+/gi)) {
+    const candidate = match[0]
+      .replace(/\\\//g, "/")
+      .replace(/\\u0026/gi, "&")
+      .replace(/&amp;/gi, "&")
+      .replace(/[),.;]+$/, "");
+    const lower = candidate.toLowerCase();
+    const unityGallery = /assetstorev1-prd-cdn\.unity3d\.com\/package-screenshot\//i.test(lower);
+    const productImage = /\.(?:png|jpe?g|webp|gif)(?:[?#]|$)/i.test(candidate);
+    if (unityGallery || productImage) addImage(candidate);
+  }
   return { title, imageUrls: images };
 }
 
 async function fetchSourcePage(value) {
   let target = allowedSourceUrl(value);
   if (!target) throw new Error("Nguồn chưa được hỗ trợ. Hãy dùng Unity Asset Store, itch.io, Fab hoặc Synty.");
-  let response;
-  for (let hop = 0; hop < 4; hop += 1) {
-    response = await fetch(target.href, {
-      headers: { Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.2" },
-      redirect: "manual",
-      signal: AbortSignal.timeout(8000)
-    });
-    if (response.status < 300 || response.status >= 400) break;
-    const location = response.headers.get("Location");
-    if (!location) throw new Error("Không đọc được trang nguồn.");
-    target = allowedSourceUrl(new URL(location, target).href);
-    if (!target) throw new Error("Trang nguồn chuyển tới địa chỉ không được hỗ trợ.");
+  const fetchTargets = [target];
+  if (/^(?:www\.)?syntystore\.com$/i.test(target.hostname) && /\/products\/[^/]+\/?$/i.test(target.pathname)) {
+    const shopifyJson = new URL(target.href);
+    shopifyJson.pathname = shopifyJson.pathname.replace(/\/$/, "") + ".js";
+    fetchTargets.unshift(shopifyJson);
   }
-  if (!response?.ok) throw new Error("Trang nguồn hiện không trả lời. Hãy thử lại sau.");
+  let response;
+  let finalTarget = target;
+  let lastError;
+  for (const initialTarget of fetchTargets) {
+    let candidateTarget = initialTarget;
+    for (let hop = 0; hop < 4; hop += 1) {
+      try {
+        response = await fetch(candidateTarget.href, {
+          headers: {
+            Accept: "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.2",
+            "Accept-Language": "en-US,en;q=0.8",
+            Referer: "https://" + candidateTarget.hostname + "/",
+            "User-Agent": "FGAssets-Source-Preview/1.0 (+https://fgassets.id.vn/)"
+          },
+          redirect: "manual",
+          signal: AbortSignal.timeout(15000)
+        });
+      } catch (error) {
+        lastError = error;
+        break;
+      }
+      if (response.status < 300 || response.status >= 400) {
+        if (response.ok) {
+          finalTarget = candidateTarget;
+          break;
+        }
+        lastError = new Error("Trang nguồn trả về HTTP " + response.status);
+        break;
+      }
+      const location = response.headers.get("Location");
+      if (!location) {
+        lastError = new Error("Không đọc được trang nguồn.");
+        break;
+      }
+      candidateTarget = allowedSourceUrl(new URL(location, candidateTarget).href);
+      if (!candidateTarget) {
+        lastError = new Error("Trang nguồn chuyển tới địa chỉ không được hỗ trợ.");
+        break;
+      }
+    }
+    if (response?.ok) break;
+  }
+  if (!response?.ok) throw lastError || new Error("Trang nguồn hiện không trả lời. Hãy thử lại sau.");
   const length = Number(response.headers.get("Content-Length") || 0);
-  if (length > 2_000_000) throw new Error("Trang nguồn quá lớn để đọc.");
+  if (length > 4_000_000) throw new Error("Trang nguồn quá lớn để đọc.");
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Không đọc được trang nguồn.");
   const chunks = [];
@@ -256,7 +302,7 @@ async function fetchSourcePage(value) {
     const { done, value: chunk } = await reader.read();
     if (done) break;
     total += chunk.byteLength;
-    if (total > 2_000_000) {
+    if (total > 4_000_000) {
       await reader.cancel();
       throw new Error("Trang nguồn quá lớn để đọc.");
     }
@@ -265,9 +311,22 @@ async function fetchSourcePage(value) {
   const body = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
-  return parseSourcePage(new TextDecoder().decode(body), target.href);
+  const page = parseSourcePage(new TextDecoder().decode(body), finalTarget.href);
+  if (finalTarget.pathname.endsWith(".js")) {
+    try {
+      const shopify = JSON.parse(new TextDecoder().decode(body));
+      const shopifyImages = Array.isArray(shopify.images) ? shopify.images : [];
+      page.title = cleanText(shopify.title || page.title, 180);
+      page.imageUrls = [...new Set([
+        ...shopifyImages.map(image => typeof image === "string" ? image : image?.src || image?.url || ""),
+        ...page.imageUrls
+      ].map(image => sourceImageUrl(image, finalTarget.href)).filter(Boolean))].slice(0, 24);
+    } catch {
+      // Shopify's JSON can still provide image URLs through the shared page parser.
+    }
+  }
+  return page;
 }
-
 function normalizePublicAsset(value) {
   if (!value || typeof value !== "object") return null;
   const id = String(value.id || "");
