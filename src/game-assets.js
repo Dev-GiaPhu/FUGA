@@ -226,7 +226,7 @@ function parseSourcePage(html, sourceUrl) {
   for (const match of html.matchAll(/"(?:image|contentUrl)"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"/gi)) {
     addImage(match[1].replace(/\\\//g, "/").replace(/\\u0026/gi, "&"));
   }
-  for (const match of html.matchAll(/https?:\\?\/\\?\/[^"'\\s<>]+/gi)) {
+  for (const match of html.matchAll(/https?:\\?\/\\?\/[^"'\s<>]+/gi)) {
     const candidate = match[0]
       .replace(/\\\//g, "/")
       .replace(/\\u0026/gi, "&")
