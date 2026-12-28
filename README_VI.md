@@ -6,6 +6,12 @@
 
 ## 1. Có gì trong bản này
 
+- Trang `/game-assets/` hiển thị thư viện 52 package từ danh sách asset; tên, loại, ảnh và trang nguồn chính thức được tách thành dữ liệu công khai riêng. URL của bảng tính không được đưa vào giao diện hoặc mã nguồn.
+- Trang `/game-assets/admin` duyệt đơn, tạo mã tải ngẫu nhiên 24 giờ, thu hồi mã và cấu hình file tải. Mã tải chỉ lưu dạng hash; mã mới chỉ hiện một lần cho quản trị viên.
+- Đơn xin sử dụng được lưu trong `FG_CATALOG` với tiền tố riêng `game-assets:v1:`; email và lý do không được trả về API công khai. Dữ liệu đơn tự hết hạn sau 180 ngày và quản trị viên có thể xóa sớm.
+- Khóa quản trị nên đặt riêng bằng secret `GAME_ASSETS_ADMIN_KEY`. Nếu chưa có secret này, hệ thống dùng `ADMIN_REFRESH_KEY` làm khóa dự phòng. Quản trị viên gửi mã duyệt qua email thủ công; Worker chưa kết nối dịch vụ email.
+- Trước khi duyệt, quản trị viên cần gắn file Google Drive cho asset. Worker chỉ giữ ID ở KV phía máy chủ và proxy file qua lượt tải có kiểm tra quyền; file Drive phải cho phép Worker truy cập qua link chia sẻ.
+- Có thể gắn từng file trong admin hoặc nhập JSON mapping một lần. File mapping quản trị phải được giữ riêng, chỉ tải lên từ phiên quản trị đã đăng nhập.
 - Mỗi nguồn Steam, Epic, GOG, itch.io, Unity Asset Store, Fab có file quét riêng; giữ nguyên các chức năng được tách từ V16.2, bao gồm Publisher Giveaway và coupon Unity.
 - Danh mục được lưu bằng namespace KV `FG_CATALOG` **giữ tiền tố `catalog:v16:`** để đọc được các bản lưu đã có.
 - Trang `/api/catalog-page` tìm kiếm/lọc/sắp xếp trên **toàn bộ danh mục lưu**, chỉ trả **20 nhóm sản phẩm**/trang. Trang 2/3 không quét nguồn.
@@ -124,6 +130,7 @@ npx wrangler secret put BRIDGE_SECRET
 npx wrangler secret put ADMIN_PSID
 npx wrangler secret put ENABLE_PAGE_POSTS
 npx wrangler secret put ADMIN_REFRESH_KEY
+npx wrangler secret put GAME_ASSETS_ADMIN_KEY
 ```
 
 Lệnh sẽ yêu cầu nhập giá trị. Đặt `ENABLE_PAGE_POSTS` bằng chữ thường `true`. `ADMIN_REFRESH_KEY` là **mật khẩu mới, riêng biệt** để sử dụng nút Cập nhật nguồn (không dùng `BRIDGE_SECRET` hoặc token Facebook làm mã cập nhật).

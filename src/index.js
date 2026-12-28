@@ -6,6 +6,7 @@ import { catalogKV, readSnapshot, writeSnapshot, refreshStore, catalogStatus, ge
 import { messengerWebhook } from "./messenger.js";
 import { publishOffer, localCalendarParts, publishNextFreeHourly, publishWeeklyAutomatic, pagePostStatus, weeklyDigest, markExpired, sendNotifications, migrateLegacyPagePosts } from "./facebook.js";
 import { verifyMessenger, internalAuth } from "./security.js";
+import { gameAssetsRoute } from "./game-assets.js";
 import { siteHTML } from "./website/render.js";
 
 export default {
@@ -95,6 +96,45 @@ export default {
     const url = new URL(request.url);
 
     const path = url.pathname;
+
+    if (path === "/api/game-assets" || path.startsWith("/api/game-assets/")) {
+      return gameAssetsRoute(request, env);
+    }
+
+    if (path === "/game-assets" || path.startsWith("/game-assets/")) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("Method Not Allowed", { status: 405, headers: { "Allow": "GET, HEAD" } });
+      }
+      const assetPath = (path === "/game-assets" || path === "/game-assets/" ||
+        path === "/game-assets/admin" || path === "/game-assets/admin/")
+        ? "/game-assets/index.html"
+        : path;
+      if (!["/game-assets/index.html", "/game-assets/catalog.json", "/game-assets/app.css", "/game-assets/app.js"].includes(assetPath)) {
+        return new Response("Not found", { status: 404 });
+      }
+      const asset = await env.ASSETS.fetch(new Request(new URL(assetPath, url.origin), { method: request.method }));
+      if (!asset.ok) return asset;
+      const headers = new Headers(asset.headers);
+      headers.set("X-Content-Type-Options", "nosniff");
+      headers.set("Referrer-Policy", "no-referrer");
+      if (assetPath.endsWith(".html")) {
+        headers.set("Cache-Control", "no-store");
+        headers.set("Content-Security-Policy",
+          "default-src 'self'; " +
+          "style-src 'self' https://fonts.googleapis.com; " +
+          "font-src 'self' https://fonts.gstatic.com; " +
+          "script-src 'self'; " +
+          "connect-src 'self'; " +
+          "img-src 'self' https: data:; " +
+          "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests");
+        headers.set("X-Frame-Options", "DENY");
+        headers.set("Cross-Origin-Opener-Policy", "same-origin");
+        headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+      } else {
+        headers.set("Cache-Control", assetPath.endsWith(".json") ? "public, max-age=300" : "no-cache, max-age=0, must-revalidate");
+      }
+      return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
+    }
 
     if (request.method === "GET" && /^\/banner\/[123]$/.test(path)) {
       // Compatibility with old Messenger banner URLs.

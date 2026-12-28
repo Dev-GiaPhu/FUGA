@@ -50,6 +50,10 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
       <a href="#catalog" data-category="FREE"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-2-4-8-5-8-1 0 2 4 1 8 1zm0 0c2-4 8-5 8-1 0 2-4 1-8 1z"/></svg>Miễn phí</a>
       <a href="#catalog" data-category="SALE100"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><circle cx="8" cy="8" r="1.3"/><path d="m10 16 5-5"/></svg>Giảm 100%</a>
       <a href="#catalog" data-category="SALE"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><circle cx="8" cy="8" r="1.3"/><path d="m11 16 4-4"/></svg>Sale 1–99%</a>
+      <a class="fg-ecosystem-link" href="/game-assets/" aria-label="Mở thư viện asset" title="Thư viện tài nguyên game">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m12 2 8 4.5v9L12 20l-8-4.5v-9L12 2Z"/><path d="m4 6.5 8 4.7 8-4.7M12 11.2V20"/></svg>
+        <span>Thư viện asset</span>
+      </a>
     </nav>
 
     <div class="header-actions">
