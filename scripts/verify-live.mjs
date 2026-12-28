@@ -282,8 +282,8 @@ const assetCatalogResponse=await fetch(assetOrigin+"/api/game-assets/catalog",{s
 assert.equal(assetCatalogResponse.status,200,"Asset catalog API did not return HTTP 200");
 const assetCatalog=await assetCatalogResponse.json();
 assert.ok(Array.isArray(assetCatalog.assets)&&assetCatalog.assets.length>=52,"Asset catalog is missing listed packages");
-const requestFormMarkup=assetHTML.match(/<form id="request-form"[^>]*>([\\s\\S]*?)<\\/form>/)?.[1]||"";
-assert.doesNotMatch(requestFormMarkup,/\\brequired\\b|\\bminlength=/i,"Request form must use the page's Vietnamese validation without browser tooltips");
+const requestFormMarkup=assetHTML.match(/<form id="request-form"[^>]*>([\s\S]*?)<\/form>/)?.[1]||"";
+assert.doesNotMatch(requestFormMarkup,/\brequired\b|\bminlength=/i,"Request form must use the page's Vietnamese validation without browser tooltips");
 const sourceAsset=assetCatalog.assets.find(asset=>asset.id==="33")||assetCatalog.assets[0];
 const sourceImagesResponse=await fetch(assetOrigin+"/api/game-assets/source-images?assetId="+encodeURIComponent(sourceAsset.id),{signal:AbortSignal.timeout(15000),headers:{"Cache-Control":"no-cache"}});
 assert.equal(sourceImagesResponse.status,200,"Source image refresh must fall back to saved images when unavailable");
