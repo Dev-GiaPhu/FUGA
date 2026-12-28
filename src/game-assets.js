@@ -266,6 +266,16 @@ async function fetchSourcePage(value) {
           redirect: "manual",
           signal: AbortSignal.timeout(15000)
         });
+        if (!response.ok && response.status >= 400) {
+          response = await fetch(candidateTarget.href, {
+            headers: {
+              Accept: "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.2",
+              "Accept-Language": "en-US,en;q=0.8"
+            },
+            redirect: "manual",
+            signal: AbortSignal.timeout(15000)
+          });
+        }
       } catch (error) {
         lastError = error;
         break;
@@ -293,7 +303,7 @@ async function fetchSourcePage(value) {
   }
   if (!response?.ok) throw lastError || new Error("Trang nguồn hiện không trả lời. Hãy thử lại sau.");
   const length = Number(response.headers.get("Content-Length") || 0);
-  if (length > 4_000_000) throw new Error("Trang nguồn quá lớn để đọc.");
+  if (length > 8_000_000) throw new Error("Trang nguồn quá lớn để đọc.");
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Không đọc được trang nguồn.");
   const chunks = [];
@@ -302,7 +312,7 @@ async function fetchSourcePage(value) {
     const { done, value: chunk } = await reader.read();
     if (done) break;
     total += chunk.byteLength;
-    if (total > 4_000_000) {
+    if (total > 8_000_000) {
       await reader.cancel();
       throw new Error("Trang nguồn quá lớn để đọc.");
     }
@@ -462,7 +472,7 @@ export async function gameAssetsRoute(request, env) {
       try {
         const sourceIp = request.headers.get("CF-Connecting-IP") || "unknown";
         const sourceIpKey = await sha256Hex("source-images:" + sourceIp);
-        allowed = await rateLimit(store, sourceIpKey, 30, 60 * 60);
+        allowed = await rateLimit(store, sourceIpKey, 120, 60 * 60);
       } catch {
         return responseJson(fallback);
       }
