@@ -453,6 +453,7 @@ async function startAdmin() {
   const sourceTagsInput = document.querySelector("#source-tags");
   const sourcePackageInput = document.querySelector("#source-package");
   const sourceImagesTarget = document.querySelector("#source-image-options");
+  const sourceManualImages = document.querySelector("#source-manual-images");
   const sourceMessage = document.querySelector("#source-message");
   const oneTimeCodes = new Map();
   let adminCatalog = [];
@@ -553,6 +554,7 @@ async function startAdmin() {
     sourceTypeInput.value = asset?.type || "";
     sourceTagsInput.value = (asset?.tags || []).join(", ");
     sourcePackageInput.value = asset?.packageName || "";
+    sourceManualImages.value = (asset?.imageUrls || (asset?.imageUrl ? [asset.imageUrl] : [])).join("\n");
     sourceTitle = asset?.sourceTitle || "";
     renderSourceImages(asset?.imageUrls?.length ? asset.imageUrls : asset?.imageUrl ? [asset.imageUrl] : [], asset?.imageUrls || (asset?.imageUrl ? [asset.imageUrl] : []));
     setMessage(sourceMessage, "");
@@ -761,11 +763,12 @@ async function startAdmin() {
       sourceTitle = result.sourceTitle || "";
       if (!sourceNameInput.value || !sourceAssetSelect.value) sourceNameInput.value = result.title || "";
       renderSourceImages(result.imageUrls || []);
+      sourceManualImages.value = (result.imageUrls || []).join("\n");
       setMessage(sourceMessage, result.imageUrls?.length
         ? "Đã tìm thấy " + result.imageUrls.length + " ảnh. Bỏ chọn ảnh không cần dùng rồi lưu."
         : "Đã mở trang nguồn nhưng chưa tìm thấy ảnh để hiển thị.", result.imageUrls?.length ? "success" : "error");
     } catch (error) {
-      setMessage(sourceMessage, error.message, "error");
+      setMessage(sourceMessage, error.message + " Nếu trang nguồn chặn tự lấy ảnh, hãy dán liên kết ảnh bên dưới.", "error");
     } finally {
       button.disabled = false;
     }
@@ -774,13 +777,16 @@ async function startAdmin() {
   sourceForm.addEventListener("submit", async event => {
     event.preventDefault();
     const submit = sourceForm.querySelector("button[type=submit]");
-    const selectedImages = [...sourceImagesTarget.querySelectorAll("input:checked")].map(input => input.value);
+    const selectedImages = [...new Set([
+      ...[...sourceImagesTarget.querySelectorAll("input:checked")].map(input => input.value),
+      ...sourceManualImages.value.split(/\\r?\\n/).map(value => value.trim()).filter(Boolean)
+    ])].slice(0, 12);
     if (!sourceNameInput.value.trim() || !sourceTypeInput.value.trim() || !sourceTagsInput.value.trim() || !sourceUrlInput.value.trim()) {
       setMessage(sourceMessage, "Nhập tên, loại, nhãn và địa chỉ trang nguồn.", "error");
       return;
     }
     if (!selectedImages.length) {
-      setMessage(sourceMessage, "Chọn ít nhất một ảnh để lưu.", "error");
+      setMessage(sourceMessage, "Chọn ảnh hoặc dán ít nhất một liên kết ảnh hợp lệ.", "error");
       return;
     }
     submit.disabled = true;

@@ -343,7 +343,8 @@ html[data-theme="dark"] .asset-theme-toggle .icon-sun { display: block; }
 .detail-thumbnail img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .asset-source-form { margin-top: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 12px; }
 .asset-source-form > label { display: grid; gap: 6px; color: var(--asset-ink); font-size: 13px; font-weight: 750; }
-.asset-source-form > label input, .asset-source-form > label select { width: 100%; min-height: 43px; padding: 10px 11px; color: var(--asset-ink); background: var(--asset-card); border: 1px solid var(--asset-line); border-radius: 8px; font-size: 14px; font-weight: 450; }
+.asset-source-form > label input, .asset-source-form > label select, .asset-source-form > label textarea { width: 100%; min-height: 43px; padding: 10px 11px; color: var(--asset-ink); background: var(--asset-card); border: 1px solid var(--asset-line); border-radius: 8px; font-size: 14px; font-weight: 450; }
+.asset-source-form > label textarea { min-height: 110px; resize: vertical; }
 .source-form-actions, .source-images-wrap { grid-column: 1 / -1; }
 .source-form-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .source-form-actions .form-message { margin: 0; }
