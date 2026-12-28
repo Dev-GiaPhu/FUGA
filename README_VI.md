@@ -199,16 +199,14 @@ Cách này tách chức năng: quét cửa hàng **không chạy trước** bài
 
 ## 11. Các bước kiểm tra sau triển khai
 
-1. Mở `https://free-games-messenger.robloxphu113.workers.dev/health`.
-2. Kết quả cần có `catalogStorage: "KV"`, `facebookStorage: "KV"`. Đồng thời `facebookPostsEnabled: true` và `facebookTokenConfigured: true` nếu bạn muốn tự động đăng bài.
-3. Mở `https://free-games-messenger.robloxphu113.workers.dev/api/catalog-status`. Mỗi nguồn có `state`, `count`, `feedCounts` (nếu đã có bản ghi).
-4. Mở `https://free-games-messenger.robloxphu113.workers.dev/api/catalog-page?page=1`. Đối tượng JSON có `offers`, `page`, `total`, `pages` và `sourceCounts`.
-5. Mở trang web; kiểm tra nút **CẬP NHẬT NGUỒN** ở phía trên, bộ lọc bên trái không lặp Loại ưu đãi, phân trang tối đa 20 card.
-6. Bấm nút **CẬP NHẬT NGUỒN**, nhập **ADMIN_REFRESH_KEY** đã đặt. Lượt cập nhật chủ động hiển thị màn hình loading, tình trạng từng cửa hàng.
-7. Kiểm tra chuyển trang 2–3: chỉ tải từ endpoint `/api/catalog-page`, **không gọi API cửa hàng**; trong lúc tải chỉ hiện loading nhỏ trong danh mục.
-8. Kiểm tra `https://free-games-messenger.robloxphu113.workers.dev/banner/1.png`, `.../app.css`, `.../app.js` trả về 200.
-9. Kiểm tra Messenger bằng cách gửi `MENU`, `FREE`, `SALE100`, `COUPON`, `ASSET`; quản trị viên có thể gửi `CÀI MENU` để cài menu cố định.
-10. Kiểm tra Facebook trong Cloudflare → Worker → Logs: `Hourly Facebook` mỗi giờ và `Weekly Facebook` vào Chủ nhật. Nếu không có sản phẩm hợp lệ hoặc Facebook trả lỗi, Worker **không tự tạo bài giả**.
+1. Mở `https://fgassets.id.vn/` và kiểm tra danh sách có **Thư viện tài nguyên**. Bấm vào để tới website riêng.
+2. Mở `https://assets.fgassets.id.vn/`. Danh sách cần tải được; chọn một tài nguyên để mở chi tiết, ảnh và hai nút hành động.
+3. Thử gửi biểu mẫu khi để trống. Cảnh báo cần hiện bằng tiếng Việt. Sửa lý do lên ít nhất 20 ký tự, chọn mục đích và đánh dấu ô đồng ý; cảnh báo từng ô sẽ tự cập nhật.
+4. Mở `https://assets.fgassets.id.vn/quanli`, nhập `GAME_ASSETS_ADMIN_KEY` và kiểm tra danh sách đơn, thông tin tài nguyên cùng trạng thái tệp.
+5. Trong khu vực quản lý, nhập danh sách `fgua-asset-download-map.json` một lần. Cột trạng thái cần cho biết các tệp đã được gắn. Không gửi JSON này qua GitHub hoặc đặt trong thư mục website.
+6. Để kiểm tra cập nhật ảnh, mở một tài nguyên, xem ảnh qua lại; sau đó đổi trang nguồn trong khu vực quản lý, tìm ảnh và lưu. Tên và ảnh đã chọn được cập nhật ngay; ảnh lấy thêm từ trang nguồn được lưu tạm tối đa 6 giờ.
+7. Với một đơn đã gửi, duyệt để tạo mã rồi bấm **Mở Gmail để gửi**. Gmail mở thư nháp; bạn cần tự bấm **Gửi**. Không có bước cấp quyền Gmail API.
+8. Kiểm tra `https://freegames.fgassets.id.vn/health` trả về trạng thái Worker. Nếu có trục trặc riêng của Free Games, xem Cloudflare → Worker → Logs; các bước này không cần để vận hành thư viện tài nguyên.
 
 ### Kiểm tra riêng lịch Facebook (quản trị)
 

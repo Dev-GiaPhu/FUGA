@@ -40,7 +40,7 @@ async function fixture(){
  return env;
 }
 
-test("top offer navigation has exactly four tabs, while sidebar lists Game Demo Assets",()=>{
+test("offer filters appear once below the header, while sidebar lists Game Demo Assets",()=>{
  assert.deepEqual(CATEGORIES,tabs);
  assert.deepEqual(TYPES.map(item=>item[0]),["ALL","GAME","DEMO","ASSET"]);
  const html=siteHTML();

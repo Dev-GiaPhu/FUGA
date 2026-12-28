@@ -444,7 +444,7 @@ export async function gameAssetsRoute(request, env) {
       if (!applicantName || !project || !["personal", "student", "commercial", "other"].includes(usage) || reason.length < 20) {
         return responseJson({ ok: false, error: "Vui lòng điền đủ tên, dự án, mục đích và lý do từ 20 ký tự" }, 400);
       }
-      if (body.value.accepted !== true) return responseJson({ ok: false, error: "Bạn cần đồng ý với điều khoản sử dụng asset" }, 400);
+      if (body.value.accepted !== true) return responseJson({ ok: false, error: "Bạn cần đồng ý với điều khoản sử dụng tài nguyên" }, 400);
 
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const ipKey = await sha256Hex("ip:" + ip);
@@ -453,7 +453,7 @@ export async function gameAssetsRoute(request, env) {
         return responseJson({ ok: false, error: "Bạn đã gửi nhiều yêu cầu. Hãy thử lại sau một giờ" }, 429);
       }
       if (!await rateLimit(store, emailAssetKey, 1, 12 * 60 * 60)) {
-        return responseJson({ ok: false, error: "Email này đã gửi yêu cầu cho asset đó gần đây" }, 429);
+        return responseJson({ ok: false, error: "Email này đã gửi yêu cầu cho tài nguyên đó gần đây" }, 429);
       }
 
       const now = new Date().toISOString();
@@ -589,7 +589,7 @@ export async function gameAssetsRoute(request, env) {
         if (body.error) return responseJson({ ok: false, error: body.error }, body.status);
         const entries = body.value.entries;
         if (!Array.isArray(entries) || entries.length < 1 || entries.length > 200) {
-          return responseJson({ ok: false, error: "Danh sách nhập phải có từ 1 đến 200 file" }, 400);
+          return responseJson({ ok: false, error: "Danh sách nhập phải có từ 1 đến 200 tệp" }, 400);
         }
         const catalog = await loadCatalog(env, url);
         const knownIds = new Set(catalog.map(asset => asset.id));
@@ -599,7 +599,7 @@ export async function gameAssetsRoute(request, env) {
           const assetId = String(entry?.assetId || "");
           const fileId = parseDriveFileId(entry?.fileId || entry?.driveLink || "");
           if (!knownIds.has(assetId) || !fileId || seen.has(assetId)) {
-            return responseJson({ ok: false, error: "Danh sách nhập có asset trùng, không tồn tại hoặc file ID không hợp lệ" }, 400);
+            return responseJson({ ok: false, error: "Danh sách nhập có tài nguyên trùng, không tồn tại hoặc mã tệp không hợp lệ" }, 400);
           }
           seen.add(assetId);
           normalized.push({ assetId, fileId });
@@ -620,7 +620,7 @@ export async function gameAssetsRoute(request, env) {
         const catalog = await loadCatalog(env, url);
         const asset = catalog.find(item => item.id === fileMatch[1]);
         const fileId = parseDriveFileId(body.value.driveLink);
-        if (!asset || !fileId) return responseJson({ ok: false, error: "Asset hoặc liên kết Google Drive không hợp lệ" }, 400);
+        if (!asset || !fileId) return responseJson({ ok: false, error: "Tài nguyên hoặc liên kết Google Drive không hợp lệ" }, 400);
         await writeJson(store, PREFIX + "file:" + asset.id, { fileId, updatedAt: new Date().toISOString() });
         return responseJson({ ok: true, id: asset.id, configured: true });
       }
@@ -636,7 +636,7 @@ export async function gameAssetsRoute(request, env) {
 
         if (action === "approve") {
           const file = await readJson(store, PREFIX + "file:" + record.assetId);
-          if (!file) return responseJson({ ok: false, error: "Hãy cấu hình file tải cho asset trước khi duyệt" }, 409);
+          if (!file) return responseJson({ ok: false, error: "Hãy gắn tệp tải cho tài nguyên trước khi duyệt" }, 409);
           if (record.grantHash) await store.delete(PREFIX + "grant:" + record.grantHash);
           const password = randomToken(24);
           const grantHash = await sha256Hex(password);
@@ -695,7 +695,7 @@ export async function gameAssetsRoute(request, env) {
         return responseJson({ ok: false, error: "Mã không hợp lệ, đã hết hạn hoặc đã bị thu hồi" }, 403);
       }
       const file = await readJson(store, PREFIX + "file:" + assetId);
-      if (!file) return responseJson({ ok: false, error: "File tải xuống hiện chưa sẵn sàng" }, 404);
+      if (!file) return responseJson({ ok: false, error: "Tệp tải xuống hiện chưa sẵn sàng" }, 404);
       const ticket = randomToken(24);
       await writeJson(store, PREFIX + "ticket:" + await sha256Hex(ticket), {
         grantHash,
@@ -723,10 +723,10 @@ export async function gameAssetsRoute(request, env) {
         return responseJson({ ok: false, error: "Quyền tải xuống đã hết hạn hoặc bị thu hồi" }, 403);
       }
       const file = await readJson(store, PREFIX + "file:" + assetId);
-      if (!file) return responseJson({ ok: false, error: "File tải xuống hiện chưa sẵn sàng" }, 404);
+      if (!file) return responseJson({ ok: false, error: "Tệp tải xuống hiện chưa sẵn sàng" }, 404);
       const catalog = await loadCatalog(env, url);
       const asset = catalog.find(item => item.id === assetId);
-      if (!asset) return responseJson({ ok: false, error: "Không tìm thấy asset" }, 404);
+      if (!asset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
 
       const upstreamHeaders = new Headers();
       const range = request.headers.get("Range");
@@ -738,7 +738,7 @@ export async function gameAssetsRoute(request, env) {
       });
       const upstreamType = String(upstream.headers.get("Content-Type") || "").toLowerCase();
       if (!upstream.ok || upstreamType.includes("text/html") || !upstream.body) {
-        return responseJson({ ok: false, error: "Không thể truy xuất file. Hãy kiểm tra quyền chia sẻ Google Drive trong trang quản trị." }, 502);
+        return responseJson({ ok: false, error: "Không thể truy xuất tệp. Hãy kiểm tra quyền chia sẻ Google Drive trong trang quản lý." }, 502);
       }
       const headers = new Headers({
         "Content-Type": "application/octet-stream",
@@ -756,6 +756,6 @@ export async function gameAssetsRoute(request, env) {
 
     return responseJson({ ok: false, error: "Không tìm thấy API" }, 404);
   } catch {
-    return responseJson({ ok: false, error: "Dịch vụ thư viện asset đang tạm thời không khả dụng" }, 503);
+    return responseJson({ ok: false, error: "Thư viện tài nguyên đang tạm thời không khả dụng" }, 503);
   }
 }

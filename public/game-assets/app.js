@@ -173,7 +173,7 @@ function startCatalog() {
     downloadButton.setAttribute("aria-disabled", String(!ready));
     document.querySelector("#download-help").textContent = ready
       ? "Nhập email và mã tải được cấp sau khi đơn của bạn được duyệt. Mã hết hạn sau 24 giờ."
-      : "File tải đang được quản trị viên thiết lập. Bạn vẫn có thể gửi đơn xin sử dụng.";
+      : "Tệp tải đang được quản trị viên thiết lập. Bạn vẫn có thể gửi đơn xin sử dụng.";
     detailDialog.showModal();
     fetchJson("/source-images?assetId=" + encodeURIComponent(asset.id)).then(result => {
       if (selectedAsset?.id !== asset.id || !Array.isArray(result.imageUrls) || !result.imageUrls.length) return;
@@ -401,7 +401,7 @@ function startCatalog() {
           password
         })
       });
-      setMessage(downloadMessage, "Đang chuẩn bị file tải xuống.", "success");
+      setMessage(downloadMessage, "Đang chuẩn bị tệp tải xuống.", "success");
       const target = "/api/game-assets/download/" + encodeURIComponent(selectedAsset.id);
       window.location.assign(target);
     } catch (error) {
@@ -519,7 +519,7 @@ async function startAdmin() {
       name.textContent = file.name;
       const state = document.createElement("span");
       state.className = file.configured ? "file-status-ready" : "file-status-missing";
-      state.textContent = file.configured ? "Đã gắn file" : "Chưa gắn file";
+      state.textContent = file.configured ? "Đã gắn tệp" : "Chưa gắn tệp";
       row.append(name, state);
       fileStatusTarget.append(row);
     }

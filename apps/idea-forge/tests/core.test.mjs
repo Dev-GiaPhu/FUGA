@@ -242,9 +242,10 @@ test("offline GDD fallback creates eleven editable chapters",()=>{
  assert.match(draft.sections[0].content,/CHƯA PHẢI KẾT QUẢ PHÂN TÍCH AI/);
 });
 test("ecosystem site registry links only to grounded projects",()=>{
- assert.deepEqual(SITES.map(s=>s.id),["freegames","ideaforge"]);
+ assert.deepEqual(SITES.map(s=>s.id),["freegames","ideaforge","assets"]);
  assert.equal(SITES[0].url,"https://freegames.fgassets.id.vn/");
  assert.equal(SITES[1].url,"https://ideaforge.fgassets.id.vn/");
+  assert.equal(SITES[2].url,"https://assets.fgassets.id.vn/");
  const html=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
  assert.match(html,/FG Assets/);
  assert.match(html,/siteGrid/);
@@ -311,7 +312,7 @@ test("minimal hub includes only brand, theme toggle and website directory",()=>{
  assert.match(js,/SITES\.map\(createCard\)/);
  assert.match(js,/setTheme/);
  assert.doesNotMatch(js,/searchInput|data-filter|noResults|heroCount/);
- assert.equal(SITES.length,2);
+ assert.equal(SITES.length,3);
 });
 
 
@@ -486,7 +487,7 @@ test("same design language: Vietnamese typeface, 12px cards, square brand marks"
  const sites=readFileSync(new URL("../public/ecosystem/sites.js",import.meta.url),"utf8");
  assert.match(sites,/cover:"\/ecosystem\/covers\/free-games\.png"/);
  assert.match(sites,/cover:"\/ecosystem\/covers\/idea-forge\.png"/);
- assert.equal(SITES.length,2);
+ assert.equal(SITES.length,3);
  for(const p of ["/fg-design-system.css","/js/coffee-dock.js"]){
   assert.equal(resolveAssetPath(p),p);
  }
@@ -1030,7 +1031,7 @@ test("each GDD page supports direct editing of cover metadata and every chapter"
 
 test("free-form brief allows zero or partial keywords and reaches GDD",()=>{const rawIdea="Quán cà phê trên tàu vũ trụ";assert.ok(prompt("idea",{rawIdea,keywords:[]}).includes(rawIdea));assert.ok(prompt("idea",{rawIdea,keywords:[{group:"twist",en:"Zero gravity",vi:"Không trọng lực"}]}).includes("Zero gravity"));assert.ok(prompt("gdd",{keywords:[],concept:{title:"Cafe",rawIdea}}).includes(rawIdea));assert.throws(()=>prompt("idea",{rawIdea:" ",keywords:[]}));});
 
-test("hub serves the canonical IdeaForge link and refreshes its registry",()=>{const html=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");const js=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");assert.equal(SITES.find(s=>s.id==="ideaforge").url,"https://ideaforge.fgassets.id.vn/");assert.ok(html.includes('href="https://ideaforge.fgassets.id.vn/"'));assert.match(html,/hub\.js\?v=2\.4\.3/);assert.match(js,/sites\.js\?v=2\.4\.3/);});
+test("hub serves the canonical IdeaForge link and refreshes its registry",()=>{const html=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");const js=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");assert.equal(SITES.find(s=>s.id==="ideaforge").url,"https://ideaforge.fgassets.id.vn/");assert.ok(html.includes('href="https://ideaforge.fgassets.id.vn/"'));assert.match(html,/hub\.js\?v=2\.4\.4/);assert.match(js,/sites\.js\?v=2\.4\.4/);});
 
 test("one manual concept mode replaces duplicate free idea controls",()=>{const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");assert.doesNotMatch(html,/id="freeIdeaMode"|id="editSpinKeywords"/);assert.doesNotMatch(app,/\$\("freeIdeaMode"\)|\$\("editSpinKeywords"\)/);assert.match(html,/id="keywordModeManual"/);assert.match(html,/id="rawIdea"/);});
 test("refine recovers from Gemini HTTP 400 with compatible config",async()=>{const original=globalThis.fetch;const calls=[];globalThis.fetch=async(url,opts)=>{calls.push(JSON.parse(opts.body));if(calls.length===1)return new Response(JSON.stringify({error:{status:"INVALID_ARGUMENT"}}),{status:400});return new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({content:"Chương đã sửa",note:"Đã bổ sung"})}]}}]}),{status:200});};try{const request=new Request("https://local.example/api/refine",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:"Gameplay",projectTitle:"Game",content:"Nội dung gốc",instructions:"Sửa gameplay"})});const response=await worker.fetch(request,{GEMINI_API_KEY:"test-key"});assert.equal(response.status,200);assert.equal((await response.json()).result.content,"Chương đã sửa");assert.ok(calls[0].generationConfig.thinkingConfig);assert.equal(calls[1].generationConfig.thinkingConfig,undefined);}finally{globalThis.fetch=original;}});
