@@ -131,9 +131,167 @@ async function writeJson(store, key, value, expirationTtl) {
 async function loadCatalog(env, requestUrl) {
   const response = await env.ASSETS.fetch(new Request(new URL("/game-assets/catalog.json", requestUrl.origin)));
   if (!response.ok) throw new Error("catalog unavailable");
-  const catalog = await response.json();
-  if (!Array.isArray(catalog)) throw new Error("catalog unavailable");
-  return catalog;
+  const seed = await response.json();
+  if (!Array.isArray(seed)) throw new Error("catalog unavailable");
+  const stored = await readJson(getStore(env), PREFIX + "catalog");
+  if (!Array.isArray(stored)) return seed.map(normalizePublicAsset).filter(Boolean);
+  const merged = new Map(seed.map(item => [String(item.id), normalizePublicAsset(item)]));
+  for (const item of stored) {
+    const normalized = normalizePublicAsset(item);
+    if (normalized) merged.set(normalized.id, normalized);
+  }
+  return [...merged.values()].filter(Boolean);
+}
+
+const SOURCE_HOSTS = new Set([
+  "assetstore.unity.com", "marketplace.unity.com", "itch.io", "syntystore.com",
+  "www.syntystore.com", "fab.com", "www.fab.com", "sketchfab.com", "www.sketchfab.com",
+  "kenney.nl", "www.kenney.nl", "opengameart.org", "www.opengameart.org"
+]);
+
+function allowedSourceUrl(value) {
+  try {
+    const url = new URL(String(value || "").trim());
+    const host = url.hostname.toLowerCase();
+    const allowed = SOURCE_HOSTS.has(host) || host.endsWith(".itch.io");
+    if (url.protocol !== "https:" || !allowed || url.username || url.password || url.port) return null;
+    url.hash = "";
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+function decodeHtml(value) {
+  return String(value || "")
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);?/g, (_, code) => {
+      const number = Number(code);
+      return number > 0 && number <= 0x10ffff ? String.fromCodePoint(number) : "";
+    })
+    .replace(/&#x([\da-f]+);?/gi, (_, code) => {
+      const number = Number.parseInt(code, 16);
+      return number > 0 && number <= 0x10ffff ? String.fromCodePoint(number) : "";
+    });
+}
+
+function sourceImageUrl(value, baseUrl) {
+  const candidate = decodeHtml(String(value || "").trim().replace(/\\\//g, "/"));
+  if (!candidate || candidate.startsWith("data:")) return "";
+  try {
+    const url = new URL(candidate, baseUrl);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password || url.port ||
+        host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+        /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host === "::1" || host.startsWith("[")) return "";
+    if (/\.(svg)(?:$|\?)/i.test(url.pathname + url.search) || /(?:logo|avatar|profile|icon)/i.test(url.pathname)) return "";
+    return url.href.slice(0, 2048);
+  } catch {
+    return "";
+  }
+}
+
+function htmlAttributes(tag) {
+  const result = {};
+  const pattern = /([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
+  for (const match of tag.matchAll(pattern)) result[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? "";
+  return result;
+}
+
+function parseSourcePage(html, sourceUrl) {
+  const images = [];
+  let title = "";
+  const addImage = value => {
+    const safe = sourceImageUrl(value, sourceUrl);
+    if (safe && !images.includes(safe) && images.length < 24) images.push(safe);
+  };
+  for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const attrs = htmlAttributes(tag[0]);
+    const key = String(attrs.property || attrs.name || "").toLowerCase();
+    if (!title && ["og:title", "twitter:title"].includes(key)) title = cleanText(decodeHtml(attrs.content), 180);
+    if (["og:image", "og:image:url", "twitter:image", "twitter:image:src"].includes(key)) addImage(attrs.content);
+  }
+  if (!title) {
+    const match = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+    if (match) title = cleanText(decodeHtml(match[1].replace(/<[^>]+>/g, " ")), 180);
+  }
+  for (const tag of html.matchAll(/<img\b[^>]*>/gi)) {
+    const attrs = htmlAttributes(tag[0]);
+    addImage(attrs.src || attrs["data-src"] || attrs["data-original"] || "");
+    const srcset = attrs.srcset || attrs["data-srcset"] || "";
+    if (srcset) addImage(srcset.split(",").map(item => item.trim().split(/\s+/)[0]).filter(Boolean).at(-1));
+  }
+  for (const match of html.matchAll(/"(?:image|contentUrl)"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"/gi)) {
+    addImage(match[1].replace(/\\\//g, "/").replace(/\\u0026/gi, "&"));
+  }
+  return { title, imageUrls: images };
+}
+
+async function fetchSourcePage(value) {
+  let target = allowedSourceUrl(value);
+  if (!target) throw new Error("Nguồn chưa được hỗ trợ. Hãy dùng Unity Asset Store, itch.io, Fab hoặc Synty.");
+  let response;
+  for (let hop = 0; hop < 4; hop += 1) {
+    response = await fetch(target.href, {
+      headers: { Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.2" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(8000)
+    });
+    if (response.status < 300 || response.status >= 400) break;
+    const location = response.headers.get("Location");
+    if (!location) throw new Error("Không đọc được trang nguồn.");
+    target = allowedSourceUrl(new URL(location, target).href);
+    if (!target) throw new Error("Trang nguồn chuyển tới địa chỉ không được hỗ trợ.");
+  }
+  if (!response?.ok) throw new Error("Trang nguồn hiện không trả lời. Hãy thử lại sau.");
+  const length = Number(response.headers.get("Content-Length") || 0);
+  if (length > 2_000_000) throw new Error("Trang nguồn quá lớn để đọc.");
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Không đọc được trang nguồn.");
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value: chunk } = await reader.read();
+    if (done) break;
+    total += chunk.byteLength;
+    if (total > 2_000_000) {
+      await reader.cancel();
+      throw new Error("Trang nguồn quá lớn để đọc.");
+    }
+    chunks.push(chunk);
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+  return parseSourcePage(new TextDecoder().decode(body), target.href);
+}
+
+function normalizePublicAsset(value) {
+  if (!value || typeof value !== "object") return null;
+  const id = String(value.id || "");
+  if (!/^(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(id)) return null;
+  const sourceUrl = allowedSourceUrl(value.sourceUrl)?.href;
+  if (!sourceUrl) return null;
+  const imageUrls = [...new Set((Array.isArray(value.imageUrls) ? value.imageUrls : [])
+    .map(image => sourceImageUrl(image, sourceUrl)).filter(Boolean))].slice(0, 12);
+  const imageUrl = sourceImageUrl(value.imageUrl, sourceUrl) || imageUrls[0] || "";
+  if (imageUrl && !imageUrls.includes(imageUrl)) imageUrls.unshift(imageUrl);
+  if (!imageUrl) return null;
+  const tags = [...new Set((Array.isArray(value.tags) ? value.tags : [])
+    .map(tag => cleanText(tag, 28)).filter(Boolean))].slice(0, 12);
+  return {
+    id,
+    name: cleanText(value.name, 180) || "Tài nguyên game",
+    type: cleanText(value.type, 60) || tags[0] || "Khác",
+    tags,
+    sourceTitle: cleanText(value.sourceTitle, 100) || new URL(sourceUrl).hostname,
+    sourceUrl,
+    imageUrl,
+    imageUrls,
+    packageName: cleanText(value.packageName, 180) || cleanText(value.name, 180) || "Tài nguyên game"
+  };
 }
 
 async function readBody(request, maxBytes = 12000) {
@@ -220,6 +378,42 @@ export async function gameAssetsRoute(request, env) {
   if (!store) return responseJson({ ok: false, error: "Kho lưu yêu cầu chưa được cấu hình" }, 503);
 
   try {
+    if (request.method === "GET" && path === "/catalog") {
+      const catalog = await loadCatalog(env, url);
+      return responseJson({ ok: true, assets: catalog });
+    }
+
+    if (request.method === "GET" && path === "/source-images") {
+      const assetId = String(url.searchParams.get("assetId") || "");
+      const catalog = await loadCatalog(env, url);
+      const asset = catalog.find(item => item.id === assetId);
+      if (!asset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
+      const cacheKey = PREFIX + "source-images:" + asset.id;
+      const cached = await readJson(store, cacheKey);
+      if (cached?.sourceUrl === asset.sourceUrl && Array.isArray(cached.imageUrls)) {
+        return responseJson({ ok: true, imageUrls: cached.imageUrls, sourceTitle: cached.sourceTitle || asset.sourceTitle });
+      }
+      const sourceIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      const sourceIpKey = await sha256Hex("source-images:" + sourceIp);
+      if (!await rateLimit(store, sourceIpKey, 30, 60 * 60)) {
+        return responseJson({ ok: true, imageUrls: asset.imageUrls, sourceTitle: asset.sourceTitle, updated: false });
+      }
+      let discovered = { title: "", imageUrls: [] };
+      try {
+        discovered = await fetchSourcePage(asset.sourceUrl);
+      } catch {
+        return responseJson({ ok: true, imageUrls: asset.imageUrls, sourceTitle: asset.sourceTitle, updated: false });
+      }
+      const imageUrls = [...new Set([...discovered.imageUrls, ...asset.imageUrls, asset.imageUrl].filter(Boolean))].slice(0, 12);
+      await writeJson(store, cacheKey, {
+        sourceUrl: asset.sourceUrl,
+        sourceTitle: asset.sourceTitle,
+        imageUrls,
+        updatedAt: new Date().toISOString()
+      }, 6 * 60 * 60);
+      return responseJson({ ok: true, imageUrls, sourceTitle: asset.sourceTitle, updated: true });
+    }
+
     if (request.method === "GET" && path === "/availability") {
       const catalog = await loadCatalog(env, url);
       const status = await Promise.all(catalog.map(async asset => ({
@@ -245,7 +439,7 @@ export async function gameAssetsRoute(request, env) {
       const usage = cleanText(body.value.usage, 30);
       const reason = cleanText(body.value.reason, 1500, true);
       if (!asset || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) {
-        return responseJson({ ok: false, error: "Hãy chọn asset và nhập email hợp lệ" }, 400);
+        return responseJson({ ok: false, error: "Hãy chọn tài nguyên và nhập email hợp lệ" }, 400);
       }
       if (!applicantName || !project || !["personal", "student", "commercial", "other"].includes(usage) || reason.length < 20) {
         return responseJson({ ok: false, error: "Vui lòng điền đủ tên, dự án, mục đích và lý do từ 20 ký tự" }, 400);
@@ -311,6 +505,66 @@ export async function gameAssetsRoute(request, env) {
     if (path.startsWith("/admin/")) {
       if (!await validAdminSession(request, env)) return responseJson({ ok: false, error: "Cần đăng nhập quản trị" }, 401);
 
+      if (request.method === "GET" && path === "/admin/catalog") {
+        return responseJson({ ok: true, assets: await loadCatalog(env, url) });
+      }
+
+      if (request.method === "POST" && path === "/admin/assets/preview") {
+        if (!sameOrigin(request, url)) return responseJson({ ok: false, error: "Yêu cầu không hợp lệ" }, 403);
+        const body = await readBody(request, 4096);
+        if (body.error) return responseJson({ ok: false, error: body.error }, body.status);
+        try {
+          const sourceUrl = allowedSourceUrl(body.value.sourceUrl);
+          if (!sourceUrl) return responseJson({ ok: false, error: "Nguồn này chưa được hỗ trợ" }, 400);
+          const preview = await fetchSourcePage(sourceUrl.href);
+          return responseJson({ ok: true, sourceUrl: sourceUrl.href, sourceTitle: sourceUrl.hostname, ...preview });
+        } catch (error) {
+          return responseJson({ ok: false, error: cleanText(error.message, 180) || "Không đọc được trang nguồn" }, 422);
+        }
+      }
+
+      if (request.method === "POST" && path === "/admin/catalog") {
+        if (!sameOrigin(request, url)) return responseJson({ ok: false, error: "Yêu cầu không hợp lệ" }, 403);
+        const body = await readBody(request, 24000);
+        if (body.error) return responseJson({ ok: false, error: body.error }, body.status);
+        const input = body.value.asset || {};
+        const sourceUrl = allowedSourceUrl(input.sourceUrl);
+        const name = cleanText(input.name, 180);
+        const tags = Array.isArray(input.tags) ? input.tags.map(tag => cleanText(tag, 28)).filter(Boolean).slice(0, 12) : [];
+        const imageUrls = Array.isArray(input.imageUrls)
+          ? [...new Set(input.imageUrls.map(image => sourceImageUrl(image, sourceUrl?.href || "https://assetstore.unity.com/")).filter(Boolean))].slice(0, 12)
+          : [];
+        if (!sourceUrl || !name || !tags.length || !imageUrls.length) {
+          return responseJson({ ok: false, error: "Hãy nhập tên, loại, trang nguồn và chọn ít nhất một ảnh" }, 400);
+        }
+        const catalog = await loadCatalog(env, url);
+        const requestedId = String(input.id || "");
+        if (requestedId && !/^(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(requestedId)) {
+          return responseJson({ ok: false, error: "Mã tài nguyên không hợp lệ" }, 400);
+        }
+        const existing = requestedId ? catalog.find(item => item.id === requestedId) : null;
+        if (requestedId && !existing) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên cần cập nhật" }, 404);
+        const id = existing?.id || "a_" + randomToken(9);
+        if (!existing && catalog.some(item => item.id === id)) return responseJson({ ok: false, error: "Mã tài nguyên bị trùng" }, 409);
+        const asset = normalizePublicAsset({
+          id,
+          name,
+          type: cleanText(input.type, 60) || tags[0],
+          tags,
+          sourceTitle: cleanText(input.sourceTitle, 100) || sourceUrl.hostname,
+          sourceUrl: sourceUrl.href,
+          imageUrl: imageUrls[0],
+          imageUrls,
+          packageName: cleanText(input.packageName, 180) || name
+        });
+        const updatedCatalog = existing
+          ? catalog.map(item => item.id === id ? asset : item)
+          : [...catalog, asset];
+        await writeJson(store, PREFIX + "catalog", updatedCatalog);
+        await store.delete(PREFIX + "source-images:" + id);
+        return responseJson({ ok: true, asset });
+      }
+
       if (request.method === "GET" && path === "/admin/requests") {
         const keys = await listByPrefix(store, PREFIX + "request:");
         const records = await Promise.all(keys.slice(0, 1000).map(key => readJson(store, key.name)));
@@ -358,7 +612,7 @@ export async function gameAssetsRoute(request, env) {
         return responseJson({ ok: true, configured: normalized.length });
       }
 
-      const fileMatch = path.match(/^\/admin\/files\/([0-9]{1,4})$/);
+      const fileMatch = path.match(/^\/admin\/files\/([0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/);
       if (request.method === "POST" && fileMatch) {
         if (!sameOrigin(request, url)) return responseJson({ ok: false, error: "Yêu cầu không hợp lệ" }, 403);
         const body = await readBody(request, 2048);
@@ -431,7 +685,7 @@ export async function gameAssetsRoute(request, env) {
       const assetId = String(body.value.assetId || "");
       const email = cleanText(body.value.email, 254).toLowerCase();
       const password = String(body.value.password || "");
-      if (!/^[0-9]{1,4}$/.test(assetId) || !email || password.length < 20 || password.length > 100) {
+      if (!/^(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(assetId) || !email || password.length < 20 || password.length > 100) {
         return responseJson({ ok: false, error: "Email hoặc mã tải xuống không hợp lệ" }, 400);
       }
       const grantHash = await sha256Hex(password);
@@ -453,7 +707,7 @@ export async function gameAssetsRoute(request, env) {
       });
     }
 
-    const downloadMatch = path.match(/^\/download\/([0-9]{1,4})$/);
+    const downloadMatch = path.match(/^\/download\/([0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/);
     if (request.method === "GET" && downloadMatch) {
       const assetId = downloadMatch[1];
       const ticket = cookieValue(request, DOWNLOAD_COOKIE);

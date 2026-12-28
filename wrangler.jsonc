@@ -2,6 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "free-games-messenger",
   "main": "src/index.js",
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "freegames.fgassets.id.vn", "custom_domain": true },
+    { "pattern": "assets.fgassets.id.vn", "custom_domain": true }
+  ],
   "keep_vars": true,
   "compatibility_date": "2026-11-15",
   "assets": {

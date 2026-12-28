@@ -9,6 +9,8 @@ import { verifyMessenger, internalAuth } from "./security.js";
 import { gameAssetsRoute } from "./game-assets.js";
 import { siteHTML } from "./website/render.js";
 
+const GAME_ASSET_ORIGIN = "https://assets.fgassets.id.vn";
+
 export default {
   async scheduled(controller, env, ctx) {
     const cron = controller.cron;
@@ -101,39 +103,53 @@ export default {
       return gameAssetsRoute(request, env);
     }
 
-    if (path === "/game-assets" || path.startsWith("/game-assets/")) {
+    if (url.hostname === "assets.fgassets.id.vn") {
+      if (path === "/game-assets" || path === "/game-assets/") return Response.redirect(GAME_ASSET_ORIGIN + "/", 308);
+      if (path === "/game-assets/admin" || path === "/game-assets/admin/") return Response.redirect(GAME_ASSET_ORIGIN + "/quanli", 308);
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", { status: 405, headers: { "Allow": "GET, HEAD" } });
       }
-      const assetPath = (path === "/game-assets" || path === "/game-assets/" ||
-        path === "/game-assets/admin" || path === "/game-assets/admin/")
-        ? "/game-assets/index.html"
-        : path;
-      if (!["/game-assets/index.html", "/game-assets/catalog.json", "/game-assets/app.css", "/game-assets/app.js"].includes(assetPath)) {
-        return new Response("Not found", { status: 404 });
+      const assetMap = {
+        "/": "/game-assets/index.html",
+        "/index.html": "/game-assets/index.html",
+        "/quanli": "/game-assets/index.html",
+        "/quanli/": "/game-assets/index.html",
+        "/app.css": "/game-assets/app.css",
+        "/app.js": "/game-assets/app.js",
+        "/catalog.json": "/game-assets/catalog.json"
+      };
+      const assetPath = assetMap[path];
+      if (assetPath) {
+        const asset = await env.ASSETS.fetch(new Request(new URL(assetPath, url.origin), { method: request.method }));
+        if (!asset.ok) return asset;
+        const headers = new Headers(asset.headers);
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("Referrer-Policy", "no-referrer");
+        if (assetPath.endsWith(".html")) {
+          headers.set("Cache-Control", "no-store");
+          headers.set("Content-Security-Policy",
+            "default-src 'self'; " +
+            "style-src 'self' https://fonts.googleapis.com; " +
+            "font-src 'self' https://fonts.gstatic.com; " +
+            "script-src 'self'; " +
+            "connect-src 'self'; " +
+            "img-src 'self' https: data:; " +
+            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests");
+          headers.set("X-Frame-Options", "DENY");
+          headers.set("Cross-Origin-Opener-Policy", "same-origin");
+          headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+        } else {
+          headers.set("Cache-Control", assetPath.endsWith(".json") ? "public, max-age=300" : "no-cache, max-age=0, must-revalidate");
+        }
+        return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
       }
-      const asset = await env.ASSETS.fetch(new Request(new URL(assetPath, url.origin), { method: request.method }));
-      if (!asset.ok) return asset;
-      const headers = new Headers(asset.headers);
-      headers.set("X-Content-Type-Options", "nosniff");
-      headers.set("Referrer-Policy", "no-referrer");
-      if (assetPath.endsWith(".html")) {
-        headers.set("Cache-Control", "no-store");
-        headers.set("Content-Security-Policy",
-          "default-src 'self'; " +
-          "style-src 'self' https://fonts.googleapis.com; " +
-          "font-src 'self' https://fonts.gstatic.com; " +
-          "script-src 'self'; " +
-          "connect-src 'self'; " +
-          "img-src 'self' https: data:; " +
-          "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests");
-        headers.set("X-Frame-Options", "DENY");
-        headers.set("Cross-Origin-Opener-Policy", "same-origin");
-        headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-      } else {
-        headers.set("Cache-Control", assetPath.endsWith(".json") ? "public, max-age=300" : "no-cache, max-age=0, must-revalidate");
-      }
-      return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
+      const sharedAsset = path === "/logo.png" || /^\/(?:css\/[a-z0-9_-]+\.css|js\/[a-z0-9_-]+\.js|donate\/(?:coffee(?:-widget)?\.css|config\.json|qr\.(?:png|jpe?g|webp)))$/i.test(path);
+      if (!sharedAsset) return new Response("Not found", { status: 404 });
+    }
+
+    if (path === "/game-assets" || path.startsWith("/game-assets/")) {
+      const target = /\/admin\/?$/.test(path) ? "/quanli" : "/";
+      return Response.redirect(GAME_ASSET_ORIGIN + target + url.search, 308);
     }
 
     if (request.method === "GET" && /^\/banner\/[123]$/.test(path)) {
@@ -145,7 +161,7 @@ export default {
         /^\/banner\/[123]\.png$/.test(path) ||
         /^\/brands\/(?:steam|epic|gog|itch|unity|fab|fab-official)\.svg$/.test(path) ||
         /^\/cursors\/(?:optimized\/)?(?:spring|summer|autumn|winter)(?:-pointer)?\.png$/.test(path) ||
-        /^\/donate\/(?:config\.json|qr\.(?:png|jpe?g|webp))$/i.test(path) ||
+        /^\/donate\/(?:config\.json|coffee(?:-widget)?\.css|qr\.(?:png|jpe?g|webp))$/i.test(path) ||
         /^\/(?:css\/[a-z0-9_-]+\.css|js\/[a-z0-9_-]+\.js)$/i.test(path))) {
       const asset=await env.ASSETS.fetch(request);
       // Module imports have stable paths. Revalidation avoids a new HTML

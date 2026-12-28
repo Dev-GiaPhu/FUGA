@@ -6,12 +6,15 @@
 
 ## 1. Có gì trong bản này
 
-- Trang `/game-assets/` hiển thị thư viện 52 package từ danh sách asset; tên, loại, ảnh và trang nguồn chính thức được tách thành dữ liệu công khai riêng. URL của bảng tính không được đưa vào giao diện hoặc mã nguồn.
-- Trang `/game-assets/admin` duyệt đơn, tạo mã tải ngẫu nhiên 24 giờ, thu hồi mã và cấu hình file tải. Mã tải chỉ lưu dạng hash; mã mới chỉ hiện một lần cho quản trị viên.
+- Thư viện tài nguyên là website riêng tại `https://assets.fgassets.id.vn/` và xuất hiện trong danh sách website ở `https://fgassets.id.vn/`.
+- Trang quản lý nằm ở `https://assets.fgassets.id.vn/quanli`; trang công khai không hiển thị lối vào này. Chủ thư viện có thể thêm hoặc sửa tài nguyên, lấy tên và ảnh từ trang nguồn, duyệt đơn, cấp mã 24 giờ, thu hồi mã và gắn tệp tải.
+- Ảnh trong trang chi tiết được làm mới từ trang nguồn khi người xem mở mục đó; kết quả được lưu tạm tối đa 6 giờ. Tên, nhãn và trang nguồn có thể chỉnh trực tiếp trong khu vực quản lý, không cần mở bảng tính cũ.
+- Các lỗi biểu mẫu và ô đồng ý hiển thị bằng tiếng Việt, cập nhật ngay khi người dùng sửa nội dung.
 - Đơn xin sử dụng được lưu trong `FG_CATALOG` với tiền tố riêng `game-assets:v1:`; email và lý do không được trả về API công khai. Dữ liệu đơn tự hết hạn sau 180 ngày và quản trị viên có thể xóa sớm.
-- Khóa quản trị nên đặt riêng bằng secret `GAME_ASSETS_ADMIN_KEY`. Nếu chưa có secret này, hệ thống dùng `ADMIN_REFRESH_KEY` làm khóa dự phòng. Quản trị viên gửi mã duyệt qua email thủ công; Worker chưa kết nối dịch vụ email.
-- Trước khi duyệt, quản trị viên cần gắn file Google Drive cho asset. Worker chỉ giữ ID ở KV phía máy chủ và proxy file qua lượt tải có kiểm tra quyền; file Drive phải cho phép Worker truy cập qua link chia sẻ.
-- Có thể gắn từng file trong admin hoặc nhập JSON mapping một lần. File mapping quản trị phải được giữ riêng, chỉ tải lên từ phiên quản trị đã đăng nhập.
+- Mã quản lý nằm trong secret `GAME_ASSETS_ADMIN_KEY`. Nếu chưa đặt secret riêng, hệ thống dùng `ADMIN_REFRESH_KEY` làm mã dự phòng.
+- Sau khi duyệt, nút Gmail mở thư nháp đã điền sẵn email, nội dung và mã tải. Quản trị viên cần đăng nhập Gmail và bấm Gửi; website không tự gửi thư.
+- Trước khi duyệt, cần gắn tệp tải cho tài nguyên. Hệ thống giữ mã tệp trong KV phía máy chủ và chỉ chuyển tệp qua Worker sau khi kiểm tra mã tải.
+- Có thể gắn từng tệp hoặc nhập danh sách riêng một lần. Không đưa danh sách riêng tư lên GitHub hoặc trang công khai.
 - Mỗi nguồn Steam, Epic, GOG, itch.io, Unity Asset Store, Fab có file quét riêng; giữ nguyên các chức năng được tách từ V16.2, bao gồm Publisher Giveaway và coupon Unity.
 - Danh mục được lưu bằng namespace KV `FG_CATALOG` **giữ tiền tố `catalog:v16:`** để đọc được các bản lưu đã có.
 - Trang `/api/catalog-page` tìm kiếm/lọc/sắp xếp trên **toàn bộ danh mục lưu**, chỉ trả **20 nhóm sản phẩm**/trang. Trang 2/3 không quét nguồn.
@@ -117,7 +120,38 @@ npx wrangler dev
 
 Địa chỉ thử trên máy thường là `http://127.0.0.1:8787/`. Lưu ý KV ở chế độ dev thường là dữ liệu **cục bộ**, chưa phải danh mục KV thật. Muốn kiểm tra bản lưu hiện tại, dùng bản Worker sau triển khai và endpoint `/health`.
 
-## 7. Cấu hình Secrets
+## 7. Thiết lập thư viện, Gmail và mã quản lý
+
+### Mã quản lý
+
+1. Trong Cloudflare, mở **Workers & Pages → free-games-messenger → Settings → Variables and Secrets**.
+2. Thêm một biến dạng **Secret** tên `GAME_ASSETS_ADMIN_KEY`; đặt một chuỗi riêng dài và khó đoán. Không đăng mã này trong GitHub hoặc gửi cho người xin tài nguyên.
+3. Mở `https://assets.fgassets.id.vn/quanli` và đăng nhập bằng chính mã vừa đặt. Nếu đã dùng `ADMIN_REFRESH_KEY` và chưa đặt mã riêng, mã cũ có thể dùng làm dự phòng.
+
+### Nhập tệp tải lần đầu
+
+1. Trong trang quản lý, tìm mục **Thiết lập nhiều tệp cùng lúc**.
+2. Chọn file `fgua-asset-download-map.json` đã lưu riêng trong ChatGPT Library rồi bấm **Nhập danh sách tệp**.
+3. Tệp này chỉ ánh xạ tài nguyên với file tải; sau khi nhập, các mã file được lưu ở phía máy chủ. Giữ bản JSON ở nơi riêng tư.
+4. Nếu cần tự gắn một tệp, chọn tài nguyên và dán liên kết Google Drive của tệp trong mục **Tệp tải xuống**.
+
+### Cập nhật tài nguyên và ảnh
+
+1. Trong mục **Thông tin tài nguyên**, chọn tài nguyên cần sửa hoặc **Thêm tài nguyên mới**.
+2. Dán trang nguồn chính thức từ Unity Asset Store, itch.io, Fab, Synty, Kenney hoặc OpenGameArt, rồi bấm **Tìm tên và ảnh**.
+3. Chọn ảnh muốn giữ, sửa tên/nhãn nếu cần và bấm **Lưu tài nguyên**. Khi người xem mở chi tiết, website sẽ làm mới ảnh từ nguồn và lưu tạm tối đa 6 giờ.
+
+### Gửi email và cấp mã
+
+1. Mở đơn trong trang quản lý và bấm **Duyệt và tạo mã**. Mã tải ngẫu nhiên hiện một lần và có hiệu lực 24 giờ.
+2. Bấm **Mở Gmail để gửi**. Gmail mở thư nháp có sẵn email và mã; đăng nhập Gmail nếu được hỏi, kiểm tra nội dung rồi bấm **Gửi**.
+3. Người nhận mở trang tài nguyên, chọn đúng mục, nhập email đã dùng trong đơn và mã tải. Có thể bấm **Thu hồi mã** bất cứ lúc nào. Nếu cần gửi lại, bấm **Cấp mã mới** để vô hiệu hóa mã trước đó.
+
+Hiện tại Gmail mở thư nháp để bạn tự gửi, không cần cấu hình Gmail API hoặc lưu mật khẩu Gmail trong Worker. Để Worker tự gửi thư nền, cần thêm một dịch vụ gửi thư và thông tin xác thực riêng.
+
+Tệp Google Drive phải cho phép Worker đọc được bằng liên kết chia sẻ. Worker không gửi mã tệp về trang công khai, nhưng quyền truy cập trực tiếp của Google Drive vẫn do cài đặt chia sẻ của tệp quyết định.
+
+## 8. Cấu hình Secrets
 
 Nếu triển khai **cùng Worker hiện tại**, Secrets có thể vẫn còn. Kiểm tra chúng trong Dashboard trước khi nhập lại. Khi thiếu hoặc cần thay, dùng:
 
@@ -137,7 +171,7 @@ Lệnh sẽ yêu cầu nhập giá trị. Đặt `ENABLE_PAGE_POSTS` bằng ch�
 
 Nếu dùng Dashboard: **Worker → Settings → Variables and Secrets → Add**, nhập đúng tên biến; giữ bí mật như **Secret**. Bạn không phải công khai các giá trị trong code.
 
-## 8. Triển khai vào Worker hiện tại
+## 9. Triển khai vào Worker hiện tại
 
 Từ thư mục dự án:
 
@@ -145,24 +179,25 @@ Từ thư mục dự án:
 npm run deploy
 ```
 
-Wrangler sẽ đóng gói các module JS, tải `app.js`, `app.css`, **ba banner PNG**, liên kết KV và cài đặt bốn lịch Cron trong `wrangler.jsonc`. Bạn không cần tự tạo thêm Worker.
+Wrangler sẽ đóng gói các module JS, tải `app.js`, `app.css`, **ba banner PNG**, liên kết KV, giữ Worker `free-games-messenger` và tạo tên miền `assets.fgassets.id.vn` theo `wrangler.jsonc`. Bạn không cần tự tạo thêm Worker.
 
-**Cảnh báo:** Triển khai cùng tên có thể cập nhật toàn bộ cấu hình Cron của Worker. Vì thế phải kiểm tra các Cron sau deploy; lịch cũ `*/10 * * * *` được thay bằng bốn lịch mới.
+**Cảnh báo:** Triển khai cùng tên có thể cập nhật toàn bộ cấu hình Cron của Worker. Vì thế hãy kiểm tra các Cron sau khi triển khai; lịch cũ `*/10 * * * *` được thay bằng năm lịch mới.
 
-## 9. Bốn lịch chạy tự động
+## 10. Lịch chạy tự động
 
 Cloudflare dùng **UTC**, hệ thống nội dung hiển thị giờ Việt Nam UTC+7.
 
 | Cron | Công dụng |
 |---|---|
-| `15 * * * *` | Mỗi giờ làm mới **một** cửa hàng; sáu cửa hàng quay vòng, **mỗi cửa hàng 6 giờ/lượt** |
+| `0 5,11,17,23 * * *` | Cập nhật danh mục theo lịch, 6 giờ một lần |
 | `0 * * * *` | Đăng Facebook mỗi giờ, chọn tối đa 1 sản phẩm đã lưu chưa từng đăng |
+| `7,22,37,52 * * * *` | Sửa dần các bài Facebook tiếng Việt cũ |
 | `5 11 * * 1` | Chủ nhật **18:05 VN**: bài tổng hợp Asset Sale |
 | `5 12 * * 1` | Chủ nhật **19:05 VN**: bài tổng hợp Game Sale |
 
 Cách này tách chức năng: quét cửa hàng **không chạy trước** bài đăng Facebook. Khi một nguồn lỗi/403, dữ liệu cũ đã xác minh vẫn được giữ trong KV.
 
-## 10. Các bước kiểm tra sau triển khai
+## 11. Các bước kiểm tra sau triển khai
 
 1. Mở `https://free-games-messenger.robloxphu113.workers.dev/health`.
 2. Kết quả cần có `catalogStorage: "KV"`, `facebookStorage: "KV"`. Đồng thời `facebookPostsEnabled: true` và `facebookTokenConfigured: true` nếu bạn muốn tự động đăng bài.

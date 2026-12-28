@@ -1,10 +1,11 @@
-import {SITES} from "./sites.js?v=2.4.3";
+import {SITES} from "./sites.js?v=2.4.4";
 
 /* FG Assets Hub — minimal, accessible directory. Add sites in sites.js. */
 const get=id=>document.getElementById(id);
 const GLYPHS={
  freegames: '<path d="M6 8.5h12a4 4 0 0 1 3.9 3.2l1.1 5.1a3 3 0 0 1-4.6 3.1l-3.2-2.3H8.8l-3.2 2.3A3 3 0 0 1 1 16.8l1.1-5.1A4 4 0 0 1 6 8.5Z"/><path d="M7 11v5m-2.5-2.5h5m7-.5h.01m2 2h.01"/>',
  ideaforge: '<path d="m12 2 2.3 6.7L21 11l-6.7 2.3L12 20l-2.3-6.7L3 11l6.7-2.3L12 2Z"/><path d="m20 18 .8 2.2L23 21l-2.2.8L20 24l-.8-2.2L17 21l2.2-.8L20 18Z"/><path d="M3 2 4 4l2 1-2 1-1 2-1-2-2-1 2-1 1-2Z"/>',
+ assets: '<path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z"/><path d="m3 7 9 5 9-5M12 12v10"/>',
  default: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'
 };
 const SVG_START='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -50,6 +51,14 @@ function createCard(site){
    for(let i=0;i<3;i++){
     const mini=node("span","showcase-reel reel-"+i);
     mini.append(node("small","showcase-reel-label",labels[i]),node("strong","showcase-reel-icon",i===0?"◆":i===1?"✳":"✦"));
+    showcase.append(mini);
+   }
+ }else if(site.id==="assets"){
+   const labels=["2D","3D","VFX"];
+   const symbols=["◇","⬡","✦"];
+   for(let i=0;i<labels.length;i++){
+    const mini=node("span","showcase-reel reel-"+i);
+    mini.append(node("small","showcase-reel-label",labels[i]),node("strong","showcase-reel-icon",symbols[i]));
     showcase.append(mini);
    }
  }else{

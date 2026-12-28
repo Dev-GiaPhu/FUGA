@@ -9,7 +9,8 @@ const usageLabels = {
 
 const catalogApp = document.querySelector("#catalog-app");
 const adminApp = document.querySelector("#admin-app");
-const isAdminPage = location.pathname.startsWith("/game-assets/admin");
+const isAdminPage = location.pathname === "/quanli" || location.pathname === "/quanli/";
+setupThemeToggle();
 if (isAdminPage) {
   catalogApp.hidden = true;
   adminApp.hidden = false;
@@ -40,6 +41,26 @@ function setMessage(element, text, kind = "") {
   element.classList.toggle("is-success", kind === "success");
 }
 
+function setupThemeToggle() {
+  const toggle = document.querySelector("#theme-toggle");
+  const label = document.querySelector("#theme-label");
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!toggle) return;
+  const apply = (theme, save = false) => {
+    const mode = theme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = mode;
+    toggle.setAttribute("aria-pressed", String(mode === "dark"));
+    const next = mode === "dark" ? "sáng" : "tối";
+    toggle.setAttribute("aria-label", "Chuyển sang giao diện " + next);
+    toggle.title = "Chuyển sang giao diện " + next;
+    if (label) label.textContent = mode === "dark" ? "Giao diện tối" : "Giao diện sáng";
+    meta?.setAttribute("content", mode === "dark" ? "#101114" : "#f5f2ef");
+    if (save) window.FGEcosystemTheme?.save(mode);
+  };
+  toggle.addEventListener("click", () => apply(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true));
+  apply(document.documentElement.dataset.theme, false);
+}
+
 function makeTag(text) {
   const tag = document.createElement("span");
   tag.className = "tag";
@@ -60,6 +81,7 @@ function startCatalog() {
   const downloadDialog = document.querySelector("#download-dialog");
   const detailTitle = document.querySelector("#detail-title");
   const detailImage = document.querySelector("#detail-image");
+  const detailThumbnails = document.querySelector("#detail-thumbnails");
   const detailTags = document.querySelector("#detail-tags");
   const detailPackage = document.querySelector("#detail-package");
   const detailSource = document.querySelector("#detail-source");
@@ -74,6 +96,8 @@ function startCatalog() {
   let catalog = [];
   let available = new Set();
   let selectedAsset = null;
+  let galleryImages = [];
+  let galleryIndex = 0;
   let selectedType = "Tất cả";
   let currentPage = 1;
 
@@ -107,16 +131,43 @@ function startCatalog() {
     }
   }
 
+  function showGalleryImage(index) {
+    if (!galleryImages.length) return;
+    galleryIndex = (index + galleryImages.length) % galleryImages.length;
+    detailImage.src = galleryImages[galleryIndex];
+    detailImage.alt = "Ảnh " + (galleryIndex + 1) + " trong " + galleryImages.length + ": " + (selectedAsset?.name || "tài nguyên game");
+    detailThumbnails.replaceChildren();
+    for (let position = 0; position < galleryImages.length; position += 1) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "detail-thumbnail" + (position === galleryIndex ? " is-current" : "");
+      button.setAttribute("aria-label", "Xem ảnh " + (position + 1));
+      button.setAttribute("aria-current", String(position === galleryIndex));
+      const image = document.createElement("img");
+      image.src = galleryImages[position];
+      image.alt = "";
+      image.loading = "lazy";
+      image.referrerPolicy = "no-referrer";
+      button.append(image);
+      button.addEventListener("click", () => showGalleryImage(position));
+      detailThumbnails.append(button);
+    }
+    document.querySelector("#gallery-prev").hidden = galleryImages.length < 2;
+    document.querySelector("#gallery-next").hidden = galleryImages.length < 2;
+    detailThumbnails.hidden = galleryImages.length < 2;
+  }
+
   function openDetails(asset) {
     selectedAsset = asset;
     detailTitle.textContent = asset.name;
-    detailImage.src = asset.imageUrl;
-    detailImage.alt = "Ảnh xem trước: " + asset.name;
+    galleryImages = [...new Set([...(asset.imageUrls || []), asset.imageUrl].filter(Boolean))].slice(0, 12);
+    galleryIndex = 0;
+    showGalleryImage(0);
     detailPackage.textContent = asset.packageName;
     detailTags.replaceChildren(...asset.tags.map(makeTag));
     detailSource.href = asset.sourceUrl;
     const ready = available.has(asset.id);
-    detailAvailability.textContent = ready ? "Có file tải · cần mã đã duyệt" : "File tải chưa được cấu hình";
+    detailAvailability.textContent = ready ? "Có tệp tải · cần mã đã duyệt" : "Chưa có tệp tải";
     detailAvailability.classList.toggle("is-ready", ready);
     downloadButton.disabled = !ready;
     downloadButton.setAttribute("aria-disabled", String(!ready));
@@ -124,6 +175,11 @@ function startCatalog() {
       ? "Nhập email và mã tải được cấp sau khi đơn của bạn được duyệt. Mã hết hạn sau 24 giờ."
       : "File tải đang được quản trị viên thiết lập. Bạn vẫn có thể gửi đơn xin sử dụng.";
     detailDialog.showModal();
+    fetchJson("/source-images?assetId=" + encodeURIComponent(asset.id)).then(result => {
+      if (selectedAsset?.id !== asset.id || !Array.isArray(result.imageUrls) || !result.imageUrls.length) return;
+      galleryImages = [...new Set([...result.imageUrls, ...galleryImages])].slice(0, 12);
+      showGalleryImage(Math.min(galleryIndex, galleryImages.length - 1));
+    }).catch(() => {});
   }
 
   function makeCard(asset) {
@@ -164,7 +220,7 @@ function startCatalog() {
     const ready = available.has(asset.id);
     const availability = document.createElement("span");
     availability.className = "availability-label" + (ready ? " is-ready" : "");
-    availability.textContent = ready ? "Có file tải" : "Theo yêu cầu";
+    availability.textContent = ready ? "Có tệp tải" : "Gửi yêu cầu";
     const details = document.createElement("span");
     details.className = "card-open-label";
     details.textContent = "Xem chi tiết";
@@ -215,6 +271,8 @@ function startCatalog() {
   detailDialog.addEventListener("click", event => {
     if (event.target === detailDialog) detailDialog.close();
   });
+  document.querySelector("#gallery-prev").addEventListener("click", () => showGalleryImage(galleryIndex - 1));
+  document.querySelector("#gallery-next").addEventListener("click", () => showGalleryImage(galleryIndex + 1));
   requestDialog.addEventListener("click", event => {
     if (event.target === requestDialog) requestDialog.close();
   });
@@ -225,10 +283,56 @@ function startCatalog() {
   document.querySelector("#detail-request").addEventListener("click", () => {
     if (!selectedAsset) return;
     requestDialog.querySelector("#request-asset-name").textContent = selectedAsset.name;
-    requestDialog.querySelector("#request-message").textContent = "";
     requestForm.reset();
+    clearRequestErrors();
+    setMessage(requestMessage, "");
     detailDialog.close();
     requestDialog.showModal();
+  });
+
+  let requestValidationStarted = false;
+  function validateRequestForm(focusFirst = false) {
+    const values = new FormData(requestForm);
+    const reasonLength = String(values.get("reason") || "").trim().length;
+    const email = String(values.get("email") || "").trim();
+    const errors = {
+      name: String(values.get("name") || "").trim() ? "" : "Nhập họ tên của bạn.",
+      email: !email ? "Nhập email liên hệ." : /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email) ? "" : "Email chưa đúng định dạng. Kiểm tra lại địa chỉ đã nhập.",
+      project: String(values.get("project") || "").trim() ? "" : "Nhập tên dự án hoặc nhóm.",
+      usage: values.get("usage") ? "" : "Chọn mục đích sử dụng.",
+      reason: reasonLength >= 20 ? "" : "Lý do cần ít nhất 20 ký tự. Hiện có " + reasonLength + ".",
+      accepted: values.get("accepted") === "on" ? "" : "Xác nhận bạn sẽ tuân thủ điều khoản sử dụng."
+    };
+    let firstInvalid = null;
+    for (const [name, message] of Object.entries(errors)) {
+      const field = requestForm.elements.namedItem(name);
+      const error = document.querySelector("#" + name + "-error");
+      if (error) error.textContent = message;
+      field?.setAttribute("aria-invalid", String(Boolean(message)));
+      if (message && !firstInvalid) firstInvalid = field;
+    }
+    const counter = document.querySelector("#reason-counter");
+    if (counter) counter.textContent = reasonLength + "/20 ký tự tối thiểu";
+    if (focusFirst && firstInvalid) firstInvalid.focus();
+    return !firstInvalid;
+  }
+  function clearRequestErrors() {
+    requestValidationStarted = false;
+    for (const name of ["name", "email", "project", "usage", "reason", "accepted"]) {
+      const field = requestForm.elements.namedItem(name);
+      const error = document.querySelector("#" + name + "-error");
+      if (error) error.textContent = "";
+      field?.setAttribute("aria-invalid", "false");
+    }
+    document.querySelector("#reason-counter").textContent = "Tối thiểu 20 ký tự";
+  }
+  requestForm.addEventListener("input", () => {
+    const length = String(new FormData(requestForm).get("reason") || "").trim().length;
+    document.querySelector("#reason-counter").textContent = length + "/20 ký tự tối thiểu";
+    if (requestValidationStarted) validateRequestForm();
+  });
+  requestForm.addEventListener("change", () => {
+    if (requestValidationStarted) validateRequestForm();
   });
   downloadButton.addEventListener("click", () => {
     if (!selectedAsset || !available.has(selectedAsset.id)) return;
@@ -240,6 +344,8 @@ function startCatalog() {
   requestForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (!selectedAsset) return;
+    requestValidationStarted = true;
+    if (!validateRequestForm(true)) return;
     const submit = requestForm.querySelector("button[type=submit]");
     submit.disabled = true;
     setMessage(requestMessage, "Đang gửi yêu cầu…");
@@ -258,6 +364,7 @@ function startCatalog() {
         })
       });
       requestForm.reset();
+      clearRequestErrors();
       setMessage(requestMessage, result.message + " Mã đơn: " + result.requestId, "success");
     } catch (error) {
       setMessage(requestMessage, error.message, "error");
@@ -271,6 +378,18 @@ function startCatalog() {
     if (!selectedAsset) return;
     const submit = downloadForm.querySelector("button[type=submit]");
     const form = new FormData(downloadForm);
+    const email = String(form.get("email") || "").trim();
+    const password = String(form.get("password") || "").trim();
+    if (!email || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) {
+      setMessage(downloadMessage, "Nhập email hợp lệ đã dùng trong đơn.", "error");
+      downloadForm.elements.email.focus();
+      return;
+    }
+    if (!password) {
+      setMessage(downloadMessage, "Nhập mã tải bạn đã nhận qua email.", "error");
+      downloadForm.elements.password.focus();
+      return;
+    }
     submit.disabled = true;
     setMessage(downloadMessage, "Đang xác thực mã tải…");
     try {
@@ -278,8 +397,8 @@ function startCatalog() {
         method: "POST",
         body: JSON.stringify({
           assetId: selectedAsset.id,
-          email: form.get("email"),
-          password: form.get("password")
+          email,
+          password
         })
       });
       setMessage(downloadMessage, "Đang chuẩn bị file tải xuống.", "success");
@@ -301,13 +420,10 @@ function startCatalog() {
   });
 
   Promise.all([
-    fetch("/game-assets/catalog.json", { credentials: "same-origin" }).then(response => {
-      if (!response.ok) throw new Error("catalog");
-      return response.json();
-    }),
+    fetchJson("/catalog"),
     fetchJson("/availability").catch(() => ({ assets: [] }))
-  ]).then(([assets, availability]) => {
-    catalog = Array.isArray(assets) ? assets : [];
+  ]).then(([data, availability]) => {
+    catalog = Array.isArray(data.assets) ? data.assets : [];
     available = new Set((availability.assets || []).filter(item => item.ready).map(item => item.id));
     document.querySelector("#asset-count").textContent = String(catalog.length);
     renderFilters();
@@ -329,11 +445,23 @@ async function startAdmin() {
   const fileStatusTarget = document.querySelector("#admin-file-status");
   const assetSelect = document.querySelector("#admin-asset-select");
   const fileForm = document.querySelector("#admin-file-form");
+  const sourceForm = document.querySelector("#admin-asset-form");
+  const sourceAssetSelect = document.querySelector("#source-asset-select");
+  const sourceUrlInput = document.querySelector("#source-url");
+  const sourceNameInput = document.querySelector("#source-name");
+  const sourceTypeInput = document.querySelector("#source-type");
+  const sourceTagsInput = document.querySelector("#source-tags");
+  const sourcePackageInput = document.querySelector("#source-package");
+  const sourceImagesTarget = document.querySelector("#source-image-options");
+  const sourceMessage = document.querySelector("#source-message");
   const oneTimeCodes = new Map();
+  let adminCatalog = [];
+  let sourceTitle = "";
 
   function setLoggedIn(loggedIn) {
     loginPanel.hidden = loggedIn;
     dashboard.hidden = !loggedIn;
+    document.querySelector("#admin-setup-notes").hidden = loggedIn;
   }
 
   function dateLabel(value) {
@@ -350,12 +478,14 @@ async function startAdmin() {
   }
 
   async function loadAdminData() {
-    const [requestData, fileData] = await Promise.all([
+    const [requestData, fileData, catalogData] = await Promise.all([
       fetchJson("/admin/requests"),
-      fetchJson("/admin/files")
+      fetchJson("/admin/files"),
+      fetchJson("/admin/catalog")
     ]);
     const requests = requestData.requests || [];
     const files = fileData.files || [];
+    adminCatalog = catalogData.assets || [];
     requestsTarget.replaceChildren();
     if (!requests.length) {
       const empty = document.createElement("p");
@@ -366,7 +496,18 @@ async function startAdmin() {
     for (const request of requests) requestsTarget.append(makeRequestRow(request));
 
     assetSelect.replaceChildren();
+    sourceAssetSelect.replaceChildren();
+    const createOption = document.createElement("option");
+    createOption.value = "";
+    createOption.textContent = "Thêm tài nguyên mới";
+    sourceAssetSelect.append(createOption);
     fileStatusTarget.replaceChildren();
+    for (const asset of adminCatalog) {
+      const option = document.createElement("option");
+      option.value = asset.id;
+      option.textContent = asset.name;
+      sourceAssetSelect.append(option);
+    }
     for (const file of files) {
       const option = document.createElement("option");
       option.value = file.id;
@@ -382,6 +523,39 @@ async function startAdmin() {
       row.append(name, state);
       fileStatusTarget.append(row);
     }
+    fillSourceForm(adminCatalog.find(asset => asset.id === sourceAssetSelect.value) || null);
+  }
+
+  function renderSourceImages(urls, selected = []) {
+    sourceImagesTarget.replaceChildren();
+    const unique = [...new Set(urls.filter(Boolean))].slice(0, 24);
+    for (const [index, imageUrl] of unique.entries()) {
+      const label = document.createElement("label");
+      label.className = "source-image-option";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = imageUrl;
+      checkbox.checked = selected.length ? selected.includes(imageUrl) : index < 8;
+      const image = document.createElement("img");
+      image.src = imageUrl;
+      image.alt = "";
+      image.loading = "lazy";
+      image.referrerPolicy = "no-referrer";
+      label.append(checkbox, image);
+      sourceImagesTarget.append(label);
+    }
+  }
+
+  function fillSourceForm(asset) {
+    sourceForm.elements.id.value = asset?.id || "";
+    sourceUrlInput.value = asset?.sourceUrl || "";
+    sourceNameInput.value = asset?.name || "";
+    sourceTypeInput.value = asset?.type || "";
+    sourceTagsInput.value = (asset?.tags || []).join(", ");
+    sourcePackageInput.value = asset?.packageName || "";
+    sourceTitle = asset?.sourceTitle || "";
+    renderSourceImages(asset?.imageUrls?.length ? asset.imageUrls : asset?.imageUrl ? [asset.imageUrl] : [], asset?.imageUrls || (asset?.imageUrl ? [asset.imageUrl] : []));
+    setMessage(sourceMessage, "");
   }
 
   function makeRequestRow(request) {
@@ -418,6 +592,8 @@ async function startAdmin() {
     } else if (request.status === "approved") {
       actions.append(actionButton("Cấp mã mới", "button-quiet", () => reviewRequest(request.id, "approve")));
       actions.append(actionButton("Thu hồi mã", "button-danger", () => reviewRequest(request.id, "revoke")));
+    } else if (request.status === "rejected") {
+      actions.append(gmailButton(request.email, "Kết quả yêu cầu sử dụng tài nguyên", "Chào " + request.applicantName + ",\n\nCảm ơn bạn đã gửi yêu cầu sử dụng tài nguyên “" + request.assetName + "”. Hiện tại yêu cầu này chưa được chấp thuận.\n\nTrân trọng,\nFG Assets", "Mở Gmail để phản hồi"));
     }
     actions.append(actionButton("Xóa đơn", "button-quiet", () => deleteRequest(request.id)));
     row.append(content, actions);
@@ -433,6 +609,23 @@ async function startAdmin() {
     return button;
   }
 
+  function gmailButton(to, subject, body, label) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button button-quiet";
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      const compose = new URL("https://mail.google.com/mail/u/0/");
+      compose.searchParams.set("view", "cm");
+      compose.searchParams.set("fs", "1");
+      compose.searchParams.set("to", to);
+      compose.searchParams.set("su", subject);
+      compose.searchParams.set("body", body);
+      window.open(compose.href, "_blank", "noopener,noreferrer");
+    });
+    return button;
+  }
+
   function makeOneTimeCode(request, details) {
     const box = document.createElement("div");
     box.className = "one-time-code";
@@ -444,17 +637,18 @@ async function startAdmin() {
     expires.textContent = "Hết hạn: " + dateLabel(details.expiresAt);
     const copyCode = document.createElement("button");
     copyCode.type = "button";
-    copyCode.textContent = "Sao chép email phản hồi";
+    copyCode.textContent = "Sao chép nội dung email";
+    const body = "Chào " + request.applicantName + ",\n\nYêu cầu sử dụng tài nguyên “" + request.assetName + "” đã được duyệt. Mã tải: " + details.password + "\nMã có hiệu lực đến " + dateLabel(details.expiresAt) + ". Hãy nhập đúng email đã dùng trong đơn tại https://assets.fgassets.id.vn/.\n\nKhông chia sẻ lại mã hoặc tệp tải.\n\nTrân trọng,\nFG Assets";
     copyCode.addEventListener("click", async () => {
-      const message = "Chào " + request.applicantName + ",\n\nYêu cầu sử dụng asset “" + request.assetName + "” đã được duyệt. Mã tải: " + details.password + "\nMã có hiệu lực đến " + dateLabel(details.expiresAt) + ". Vui lòng nhập đúng email đã dùng trong đơn tại trang thư viện FG&UA.\n\nKhông chia sẻ lại mã hoặc file tải.";
       try {
-        await navigator.clipboard.writeText(message);
+        await navigator.clipboard.writeText(body);
         setMessage(adminMessage, "Đã sao chép email có mã tải.", "success");
       } catch {
         setMessage(adminMessage, "Không thể sao chép tự động. Hãy chọn và sao chép mã trong khung này.", "error");
       }
     });
-    box.append(label, code, expires, document.createElement("br"), copyCode);
+    const openGmail = gmailButton(request.email, "Mã tải tài nguyên: " + request.assetName, body, "Mở Gmail để gửi");
+    box.append(label, code, expires, document.createElement("br"), copyCode, openGmail);
     return box;
   }
 
@@ -492,7 +686,13 @@ async function startAdmin() {
     const submit = loginForm.querySelector("button[type=submit]");
     submit.disabled = true;
     setMessage(loginMessage, "Đang đăng nhập…");
-    const key = new FormData(loginForm).get("key");
+    const key = String(new FormData(loginForm).get("key") || "").trim();
+    if (!key) {
+      setMessage(loginMessage, "Nhập mã quản lý để đăng nhập.", "error");
+      submit.disabled = false;
+      loginForm.elements.key.focus();
+      return;
+    }
     try {
       await fetchJson("/admin/session", { method: "POST", body: JSON.stringify({ key }) });
       loginForm.reset();
@@ -525,16 +725,86 @@ async function startAdmin() {
     const submit = fileForm.querySelector("button[type=submit]");
     submit.disabled = true;
     const form = new FormData(fileForm);
+    if (!form.get("assetId") || !String(form.get("driveLink") || "").trim()) {
+      setMessage(fileMessage, "Chọn tài nguyên và dán liên kết tệp.", "error");
+      submit.disabled = false;
+      return;
+    }
     try {
       await fetchJson("/admin/files/" + encodeURIComponent(form.get("assetId")), {
         method: "POST",
         body: JSON.stringify({ driveLink: form.get("driveLink") })
       });
       fileForm.querySelector("input[name=driveLink]").value = "";
-      setMessage(fileMessage, "Đã lưu nguồn tải kín cho asset.", "success");
+      setMessage(fileMessage, "Đã lưu nguồn tải kín cho tài nguyên.", "success");
       await loadAdminData();
     } catch (error) {
       setMessage(fileMessage, error.message, "error");
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  sourceAssetSelect.addEventListener("change", () => {
+    fillSourceForm(adminCatalog.find(asset => asset.id === sourceAssetSelect.value) || null);
+  });
+
+  document.querySelector("#source-preview").addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    setMessage(sourceMessage, "Đang tìm thông tin và ảnh…");
+    try {
+      const result = await fetchJson("/admin/assets/preview", {
+        method: "POST",
+        body: JSON.stringify({ sourceUrl: sourceUrlInput.value })
+      });
+      sourceTitle = result.sourceTitle || "";
+      if (!sourceNameInput.value || !sourceAssetSelect.value) sourceNameInput.value = result.title || "";
+      renderSourceImages(result.imageUrls || []);
+      setMessage(sourceMessage, result.imageUrls?.length
+        ? "Đã tìm thấy " + result.imageUrls.length + " ảnh. Bỏ chọn ảnh không cần dùng rồi lưu."
+        : "Đã mở trang nguồn nhưng chưa tìm thấy ảnh để hiển thị.", result.imageUrls?.length ? "success" : "error");
+    } catch (error) {
+      setMessage(sourceMessage, error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  sourceForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const submit = sourceForm.querySelector("button[type=submit]");
+    const selectedImages = [...sourceImagesTarget.querySelectorAll("input:checked")].map(input => input.value);
+    if (!sourceNameInput.value.trim() || !sourceTypeInput.value.trim() || !sourceTagsInput.value.trim() || !sourceUrlInput.value.trim()) {
+      setMessage(sourceMessage, "Nhập tên, loại, nhãn và địa chỉ trang nguồn.", "error");
+      return;
+    }
+    if (!selectedImages.length) {
+      setMessage(sourceMessage, "Chọn ít nhất một ảnh để lưu.", "error");
+      return;
+    }
+    submit.disabled = true;
+    setMessage(sourceMessage, "Đang lưu tài nguyên…");
+    try {
+      const result = await fetchJson("/admin/catalog", {
+        method: "POST",
+        body: JSON.stringify({ asset: {
+          id: sourceForm.elements.id.value,
+          name: sourceNameInput.value,
+          type: sourceTypeInput.value,
+          tags: sourceTagsInput.value.split(",").map(tag => tag.trim()).filter(Boolean),
+          packageName: sourcePackageInput.value || sourceNameInput.value,
+          sourceTitle,
+          sourceUrl: sourceUrlInput.value,
+          imageUrls: selectedImages
+        } })
+      });
+      await loadAdminData();
+      sourceAssetSelect.value = result.asset.id;
+      fillSourceForm(result.asset);
+      setMessage(sourceMessage, "Đã lưu. Ảnh sẽ được làm mới từ trang nguồn khi người xem mở chi tiết.", "success");
+    } catch (error) {
+      setMessage(sourceMessage, error.message, "error");
     } finally {
       submit.disabled = false;
     }
@@ -545,11 +815,11 @@ async function startAdmin() {
     const input = document.querySelector("#admin-import-file");
     const file = input.files?.[0];
     if (!file) {
-      setMessage(fileMessage, "Chọn file JSON quản trị trước.", "error");
+      setMessage(fileMessage, "Chọn danh sách tệp trước.", "error");
       return;
     }
     if (file.size > 18000) {
-      setMessage(fileMessage, "File nhập quá lớn.", "error");
+      setMessage(fileMessage, "Danh sách tệp quá lớn.", "error");
       return;
     }
     button.disabled = true;
@@ -560,10 +830,10 @@ async function startAdmin() {
         body: JSON.stringify(imported)
       });
       input.value = "";
-      setMessage(fileMessage, "Đã cấu hình " + result.configured + " file tải. File ID không được gửi ngược về trình duyệt.", "success");
+      setMessage(fileMessage, "Đã thêm " + result.configured + " tệp tải vào thư viện.", "success");
       await loadAdminData();
     } catch (error) {
-      setMessage(fileMessage, error instanceof SyntaxError ? "File JSON không hợp lệ." : error.message, "error");
+      setMessage(fileMessage, error instanceof SyntaxError ? "Danh sách JSON không hợp lệ." : error.message, "error");
     } finally {
       button.disabled = false;
     }
