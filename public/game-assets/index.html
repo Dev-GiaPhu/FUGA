@@ -152,12 +152,12 @@
     <button class="dialog-close" type="button" data-close-dialog aria-label="Đóng">×</button>
     <div class="form-dialog-inner"><p class="eyebrow">YÊU CẦU TRUY CẬP</p><h2 id="request-title">Gửi đơn xin sử dụng</h2><p id="request-asset-name" class="request-asset-name"></p>
       <form id="request-form" class="stack-form" novalidate>
-        <label>Họ tên<input name="name" autocomplete="name" required maxlength="100" aria-describedby="name-error"></label><span id="name-error" class="field-error" role="alert"></span>
-        <label>Gmail hoặc email liên hệ<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="ban@example.com" aria-describedby="email-error"></label><span id="email-error" class="field-error" role="alert"></span>
-        <label>Tên dự án hoặc nhóm<input name="project" required maxlength="140" placeholder="Ví dụ: game 2D đang làm" aria-describedby="project-error"></label><span id="project-error" class="field-error" role="alert"></span>
-        <label>Mục đích sử dụng<select name="usage" required aria-describedby="usage-error"><option value="" disabled selected>Chọn mục đích sử dụng</option><option value="student">Học tập / bài tập</option><option value="personal">Dự án cá nhân</option><option value="commercial">Dự án thương mại</option><option value="other">Khác</option></select></label><span id="usage-error" class="field-error" role="alert"></span>
-        <label>Lý do xin sử dụng<textarea name="reason" required minlength="20" maxlength="1500" rows="4" placeholder="Bạn định dùng tài nguyên này ở đâu và trong phần nào của dự án?" aria-describedby="reason-error reason-counter"></textarea></label><span id="reason-error" class="field-error" role="alert"></span><small id="reason-counter" class="reason-counter">Tối thiểu 20 ký tự</small>
-        <label class="check-row"><input name="accepted" type="checkbox" required aria-describedby="accepted-error"><span>Tôi sẽ sử dụng tài nguyên theo điều khoản của nhà phát hành và không chia sẻ lại tệp hoặc mã tải.</span></label><span id="accepted-error" class="field-error" role="alert"></span>
+        <label>Họ tên<input name="name" autocomplete="name" maxlength="100" aria-describedby="name-error"></label><span id="name-error" class="field-error" role="alert"></span>
+        <label>Gmail hoặc email liên hệ<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="ban@example.com" aria-describedby="email-error"></label><span id="email-error" class="field-error" role="alert"></span>
+        <label>Tên dự án hoặc nhóm<input name="project" maxlength="140" placeholder="Ví dụ: game 2D đang làm" aria-describedby="project-error"></label><span id="project-error" class="field-error" role="alert"></span>
+        <label>Mục đích sử dụng<select name="usage" aria-describedby="usage-error"><option value="" disabled selected>Chọn mục đích sử dụng</option><option value="student">Học tập / bài tập</option><option value="personal">Dự án cá nhân</option><option value="commercial">Dự án thương mại</option><option value="other">Khác</option></select></label><span id="usage-error" class="field-error" role="alert"></span>
+        <label>Lý do xin sử dụng<textarea name="reason" maxlength="1500" rows="4" placeholder="Bạn định dùng tài nguyên này ở đâu và trong phần nào của dự án?" aria-describedby="reason-error reason-counter"></textarea></label><span id="reason-error" class="field-error" role="alert"></span><small id="reason-counter" class="reason-counter">Tối thiểu 20 ký tự</small>
+        <label class="check-row"><input name="accepted" type="checkbox" aria-describedby="accepted-error"><span>Tôi sẽ sử dụng tài nguyên theo điều khoản của nhà phát hành và không chia sẻ lại tệp hoặc mã tải.</span></label><span id="accepted-error" class="field-error" role="alert"></span>
         <p class="privacy-note">Email và nội dung đơn chỉ được dùng để xét duyệt và phản hồi yêu cầu này.</p>
         <button class="button button-primary" type="submit">Gửi yêu cầu</button>
       </form>
@@ -169,8 +169,8 @@
     <button class="dialog-close" type="button" data-close-dialog aria-label="Đóng">×</button>
     <div class="form-dialog-inner"><p class="eyebrow">MÃ TẢI 24 GIỜ</p><h2 id="download-title">Mở lượt tải</h2><p class="privacy-note">Mã chỉ dùng cho tài nguyên đã được duyệt và gắn với email trong đơn.</p>
       <form id="download-form" class="stack-form" novalidate>
-        <label>Email trong đơn đã duyệt<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
-        <label>Mã tải<input name="password" type="password" autocomplete="one-time-code" required maxlength="100"></label>
+        <label>Email trong đơn đã duyệt<input name="email" type="email" autocomplete="email" maxlength="254"></label>
+        <label>Mã tải<input name="password" type="password" autocomplete="one-time-code" maxlength="100"></label>
         <button class="button button-primary" type="submit">Xác thực và tải</button>
       </form>
       <p id="download-message" class="form-message" role="status"></p>
