@@ -263,10 +263,30 @@ assert.deepEqual(tabCategories,["ALL","FREE","SALE100","SALE"],
   "Top bar must contain exactly the four offer filters");
 const navMarkup=html.match(/<nav class="navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1]||"";
 const headerCategories=[...navMarkup.matchAll(/data-category="([A-Z0-9]+)"/g)].map(x=>x[1]);
-assert.deepEqual(headerCategories,tabCategories,"Header navigation must match four offer tabs");
+assert.deepEqual(headerCategories,[],"Remove the duplicate offer filters from the header");
 const kindScript=await(await get("/js/state.js")).text();
 assert.match(kindScript,/\["DEMO",\s*"Demo"\]/,"Demo must be available in sidebar TYPES");
 console.log("FILTER_LAYOUT_OK",JSON.stringify(tabCategories));
+const assetOrigin="https://assets.fgassets.id.vn";
+const assetHomeResponse=await fetch(assetOrigin+"/",{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
+assert.equal(assetHomeResponse.status,200,"Standalone asset library did not return HTTP 200");
+const assetHTML=await assetHomeResponse.text();
+assert.match(assetHTML,/<html lang="vi"/,"Asset library must be in Vietnamese");
+assert.match(assetHTML,/id="theme-toggle"/,"Asset library is missing the ecosystem theme switch");
+assert.match(assetHTML,/id="coffee-open"/,"Asset library is missing the coffee support button");
+assert.match(assetHTML,/id="gallery-prev"/,"Asset detail is missing image navigation");
+assert.match(assetHTML,/id="gallery-next"/,"Asset detail is missing image navigation");
+assert.match(assetHTML,/id="request-form"[^>]*novalidate/,"Request form must use Vietnamese validation");
+assert.doesNotMatch(assetHTML,/href=["']\/quanli/,"Public page must not link to management");
+const assetCatalogResponse=await fetch(assetOrigin+"/api/game-assets/catalog",{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
+assert.equal(assetCatalogResponse.status,200,"Asset catalog API did not return HTTP 200");
+const assetCatalog=await assetCatalogResponse.json();
+assert.ok(Array.isArray(assetCatalog.assets)&&assetCatalog.assets.length>0,"Asset catalog is empty");
+const assetAdminResponse=await fetch(assetOrigin+"/quanli",{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
+assert.equal(assetAdminResponse.status,200,"Management page is unavailable");
+assert.match(await assetAdminResponse.text(),/id="admin-login-form"/,"Management login form is missing");
+console.log("ASSET_LIBRARY_OK",assetCatalog.assets.length,"items, separate domain, gallery and Vietnamese form");
+
 
 // Regression for the exact duplicate shown in the FG&UA screenshot.
 const knighticaAll=await catalog("category=ALL&q=Knightica&page=1");
