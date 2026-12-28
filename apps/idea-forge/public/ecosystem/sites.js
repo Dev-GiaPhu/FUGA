@@ -27,6 +27,7 @@ export const SITES=[
   url:"https://assets.fgassets.id.vn/",host:"assets.fgassets.id.vn",
   description:"Tìm hình ảnh, mô hình 2D và 3D, hiệu ứng cùng công cụ cho dự án game. Xem ảnh chi tiết và gửi yêu cầu sử dụng.",
   tags:["2D","3D","VFX","Công cụ"],
-  accent:"orange"
+  accent:"orange",
+  cover:"https://assets.fgassets.id.vn/game-assets-cover.webp"
  }
 ];

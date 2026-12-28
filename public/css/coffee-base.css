@@ -1,0 +1,88 @@
+/* FG Assets/IdeaForge coffee dialog — ported from Free Games premium.css.
+ * Original QR/config/js from Dev-GiaPhu/FUGA; theme variables mapped per site.
+ */
+:root {
+ --coffee-ink: var(--ink, var(--text, #252226));
+ --coffee-paper: var(--white, var(--surface, #fffdfa));
+ --coffee-surface: var(--fg-elevated, var(--surface, #fffdfa));
+ --coffee-muted: var(--muted, #797579);
+ --coffee-line: var(--line, #e5ded8);
+ --coffee-orange: var(--orange, var(--accent, #ee6331));
+ --coffee-soft: var(--fg-soft, var(--accent-soft, rgba(238,99,49,.08)));
+}
+.coffee-float{
+  position:fixed;z-index:190;right:max(20px,env(safe-area-inset-right,0px) + 12px);
+  bottom:max(20px,env(safe-area-inset-bottom,0px) + 12px);
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  min-height:48px;padding:12px 18px;border-radius:12px;
+  border:1px solid rgba(244,133,79,.72);
+  background:#222022;color:#fff4ee;
+  font-size:12px;font-weight:850;letter-spacing:.02em;
+  box-shadow:0 8px 30px rgba(0,0,0,.25);
+  cursor:pointer;
+}
+.coffee-float:hover,.coffee-float:focus-visible{
+  background:#35231d;border-color:#ff985d;color:#fff;
+}
+.coffee-float svg{width:19px;height:19px;color:#ff9559;flex:none}
+.coffee-dialog{
+  position:fixed;inset:0;margin:auto;padding:0;
+  width:min(440px,calc(100vw - 32px));max-width:440px;
+  max-height:min(92dvh,720px);overflow-y:auto;
+  color:var(--coffee-ink);background:var(--coffee-paper);
+  border:1px solid var(--coffee-line);border-radius:16px;
+  box-shadow:0 24px 90px rgba(0,0,0,.38);
+}
+.coffee-dialog:not([open]){display:none}
+.coffee-dialog::backdrop{background:rgba(10,10,12,.76);backdrop-filter:blur(4px)}
+.coffee-panel{padding:24px}
+.coffee-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.coffee-eyebrow{color:var(--coffee-orange);font-weight:900;font-size:10px;letter-spacing:.14em}
+.coffee-close{
+  width:36px;height:36px;flex:none;
+  border-radius:9px;background:var(--coffee-surface);
+  color:var(--coffee-ink);border:1px solid var(--coffee-line);
+  font-size:25px;line-height:1;cursor:pointer;
+}
+.coffee-dialog h2{margin:13px 0 8px;font-size:23px;letter-spacing:-.035em;line-height:1.2}
+.coffee-dialog p{color:var(--coffee-muted);font-size:12px;line-height:1.75;margin:0}
+.coffee-details{margin-top:18px}
+.coffee-loading,.coffee-empty{padding:20px 12px;text-align:center;border:1px dashed var(--coffee-line);border-radius:11px}
+.coffee-qr{
+  width:min(275px,100%);margin:0 auto 18px;padding:12px;
+  display:block;object-fit:contain;aspect-ratio:1;
+  background:#fff;border:1px solid #e4e2de;border-radius:12px;
+}
+.coffee-bank{margin:0;display:grid;gap:8px}
+.coffee-bank-row{
+  display:grid;grid-template-columns:105px minmax(0,1fr);align-items:start;
+  gap:12px;padding:10px 0;border-bottom:1px solid var(--coffee-line);
+}
+.coffee-bank-row dt{font-size:11px;color:var(--coffee-muted)}
+.coffee-bank-row dd{margin:0;min-width:0;font-size:13px;font-weight:800;overflow-wrap:anywhere}
+.coffee-bank-copy{
+  display:inline-flex;gap:7px;align-items:center;justify-content:center;
+  margin-top:13px;padding:10px 14px;border-radius:8px;
+  border:1px solid var(--coffee-orange);background:var(--coffee-soft);
+  color:var(--coffee-orange);font-weight:800;cursor:pointer;
+}
+.coffee-dialog .coffee-footnote{
+  margin-top:18px;font-size:10px;color:var(--coffee-muted);
+  border-top:1px solid var(--coffee-line);padding-top:12px;
+}
+@media(max-width:640px){
+ .coffee-float{padding:12px 14px;right:12px;bottom:12px;min-height:44px}
+ .coffee-panel{padding:20px}
+ .coffee-dialog{width:calc(100vw - 24px)}
+}
+
+
+/* Keep IdeaForge's AI progress chip (bottom right) and coffee button separated. */
+.coffee-float.coffee-idea {right:auto;left:max(20px,env(safe-area-inset-left,0px) + 12px)}
+.coffee-dialog{z-index:300;overscroll-behavior:contain}
+.coffee-dialog .coffee-qr{image-rendering:auto}
+.coffee-dialog .coffee-panel{color:var(--coffee-ink)}
+.coffee-float svg{stroke:currentColor}
+.coffee-float{font-family:inherit}
+@media(max-width:640px){.coffee-float.coffee-idea{left:12px;right:auto}}
+@media(prefers-reduced-motion:reduce){.coffee-float{transition:none!important}}

@@ -443,8 +443,6 @@ async function startAdmin() {
   const fileMessage = document.querySelector("#admin-file-message");
   const requestsTarget = document.querySelector("#admin-requests");
   const fileStatusTarget = document.querySelector("#admin-file-status");
-  const assetSelect = document.querySelector("#admin-asset-select");
-  const fileForm = document.querySelector("#admin-file-form");
   const sourceForm = document.querySelector("#admin-asset-form");
   const sourceAssetSelect = document.querySelector("#source-asset-select");
   const sourceUrlInput = document.querySelector("#source-url");
@@ -496,7 +494,6 @@ async function startAdmin() {
     }
     for (const request of requests) requestsTarget.append(makeRequestRow(request));
 
-    assetSelect.replaceChildren();
     sourceAssetSelect.replaceChildren();
     const createOption = document.createElement("option");
     createOption.value = "";
@@ -510,17 +507,13 @@ async function startAdmin() {
       sourceAssetSelect.append(option);
     }
     for (const file of files) {
-      const option = document.createElement("option");
-      option.value = file.id;
-      option.textContent = file.name + " — " + file.packageName;
-      assetSelect.append(option);
       const row = document.createElement("div");
       row.className = "file-status-row";
       const name = document.createElement("strong");
       name.textContent = file.name;
       const state = document.createElement("span");
       state.className = file.configured ? "file-status-ready" : "file-status-missing";
-      state.textContent = file.configured ? "Đã gắn tệp" : "Chưa gắn tệp";
+      state.textContent = file.configured ? "Sẵn sàng tải" : "Chưa có gói trên Drive";
       row.append(name, state);
       fileStatusTarget.append(row);
     }
@@ -664,7 +657,7 @@ async function startAdmin() {
       });
       if (action === "approve" && result.password) oneTimeCodes.set(id, { password: result.password, expiresAt: result.expiresAt });
       else oneTimeCodes.delete(id);
-      setMessage(adminMessage, action === "approve" ? "Đơn đã duyệt. Mã chỉ hiện ở đây; hãy gửi email cho người xin." : "Đã cập nhật trạng thái đơn.", "success");
+      setMessage(adminMessage, action === "approve" ? "Đơn đã duyệt. Quyền tải đã cấp cho Gmail trong đơn trong 24 giờ; hãy gửi mã qua Gmail." : "Đã cập nhật trạng thái đơn.", "success");
       await loadAdminData();
     } catch (error) {
       setMessage(adminMessage, error.message, "error");
@@ -722,31 +715,6 @@ async function startAdmin() {
       setLoggedIn(false);
     }
   });
-  fileForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    const submit = fileForm.querySelector("button[type=submit]");
-    submit.disabled = true;
-    const form = new FormData(fileForm);
-    if (!form.get("assetId") || !String(form.get("driveLink") || "").trim()) {
-      setMessage(fileMessage, "Chọn tài nguyên và dán liên kết tệp.", "error");
-      submit.disabled = false;
-      return;
-    }
-    try {
-      await fetchJson("/admin/files/" + encodeURIComponent(form.get("assetId")), {
-        method: "POST",
-        body: JSON.stringify({ driveLink: form.get("driveLink") })
-      });
-      fileForm.querySelector("input[name=driveLink]").value = "";
-      setMessage(fileMessage, "Đã lưu nguồn tải kín cho tài nguyên.", "success");
-      await loadAdminData();
-    } catch (error) {
-      setMessage(fileMessage, error.message, "error");
-    } finally {
-      submit.disabled = false;
-    }
-  });
-
   sourceAssetSelect.addEventListener("change", () => {
     fillSourceForm(adminCatalog.find(asset => asset.id === sourceAssetSelect.value) || null);
   });
@@ -816,30 +784,18 @@ async function startAdmin() {
     }
   });
 
-  document.querySelector("#admin-import-button").addEventListener("click", async event => {
+  document.querySelector("#admin-sync-drive").addEventListener("click", async event => {
     const button = event.currentTarget;
-    const input = document.querySelector("#admin-import-file");
-    const file = input.files?.[0];
-    if (!file) {
-      setMessage(fileMessage, "Chọn danh sách tệp trước.", "error");
-      return;
-    }
-    if (file.size > 18000) {
-      setMessage(fileMessage, "Danh sách tệp quá lớn.", "error");
-      return;
-    }
     button.disabled = true;
+    setMessage(fileMessage, "Đang đồng bộ danh sách gói từ Google Drive…");
     try {
-      const imported = JSON.parse(await file.text());
-      const result = await fetchJson("/admin/files/import", {
-        method: "POST",
-        body: JSON.stringify(imported)
-      });
-      input.value = "";
-      setMessage(fileMessage, "Đã thêm " + result.configured + " tệp tải vào thư viện.", "success");
+      const result = await fetchJson("/admin/files/sync", { method:"POST", body:JSON.stringify({}) });
       await loadAdminData();
+      const extra = result.unmatched?.length ? " Có " + result.unmatched.length + " dòng chưa khớp tài nguyên." : "";
+      const blocked = result.blocked ? " " + result.blocked + " tệp nằm trong thư mục dùng chung nên chưa thể khóa." : "";
+      setMessage(fileMessage,"Đã đồng bộ " + result.configured + " tệp; thêm " + result.created + " tài nguyên mới." + extra + blocked,result.blocked ? "error" : "success");
     } catch (error) {
-      setMessage(fileMessage, error instanceof SyntaxError ? "Danh sách JSON không hợp lệ." : error.message, "error");
+      setMessage(fileMessage,error.message,"error");
     } finally {
       button.disabled = false;
     }

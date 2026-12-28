@@ -14,9 +14,9 @@
   <script src="/js/theme-init.js"></script>
   <script src="/js/theme-sync.js"></script>
   <link rel="stylesheet" href="/css/fg-design-system.css">
-  <link rel="stylesheet" href="/donate/coffee.css">
-  <link rel="stylesheet" href="/donate/coffee-widget.css">
   <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/css/coffee-base.css">
+  <link rel="stylesheet" href="/css/coffee-widget.css">
   <script defer src="/js/donate.js"></script>
   <script type="module" src="/js/coffee-dock.js"></script>
   <script src="/app.js" defer></script>
@@ -46,9 +46,7 @@
         <p class="hero-description">Khám phá hình ảnh, mô hình, hiệu ứng và công cụ từ các nhà phát hành. Xem nhiều ảnh, kiểm tra trang nguồn và gửi yêu cầu sử dụng.</p>
         <div class="hero-meta"><span class="live-mark"></span><span><strong id="asset-count">52</strong> tài nguyên đang có</span><span class="meta-divider"></span><span>Yêu cầu tải được xét duyệt</span></div>
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="hero-art-frame"><span class="art-label">FG / ASSETS</span><div class="art-grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="art-base"><span>2D</span><span>3D</span><span>VFX</span></div></div>
-      </div>
+      <figure class="hero-art"><img src="/game-assets-cover.webp" alt="Không gian trưng bày tài nguyên phát triển game" width="1672" height="941" fetchpriority="high"></figure>
     </section>
 
     <section class="library-section" aria-labelledby="library-heading">
@@ -91,8 +89,8 @@
     <section id="admin-setup-notes" class="admin-card setup-notes">
       <h2>Thiết lập lần đầu</h2>
       <p>Trong Cloudflare, mở <strong>Workers &amp; Pages → free-games-messenger → Settings → Variables and Secrets</strong>. Thêm một secret tên <code>GAME_ASSETS_ADMIN_KEY</code> và đặt mã riêng của bạn. Dùng chính mã đó để đăng nhập ở phía trên.</p>
-      <p>Sau khi đăng nhập, nhập danh sách tệp riêng tư một lần. Để quản lý tài nguyên, dán trang nguồn chính thức, chọn <strong>Tìm tên và ảnh</strong>, kiểm tra ảnh rồi lưu.</p>
-      <p>Khi duyệt đơn, mã tải hiện một lần. Nút <strong>Mở Gmail để gửi</strong> tạo thư nháp; đăng nhập Gmail và bấm Gửi để người xin nhận mã. Nếu mất mã, chọn <strong>Cấp mã mới</strong>; mã cũ sẽ hết hiệu lực.</p>
+      <p>Apps Script đọc bảng AssetMap riêng và gửi danh sách gói về website. Trong Cloudflare, đặt secret <code>GAME_ASSETS_DRIVE_BRIDGE_URL</code> (URL Web app) và <code>GAME_ASSETS_DRIVE_BRIDGE_KEY</code>. Trong Apps Script → Script properties, đặt <code>FGAS_ASSET_SHEET_ID</code>, <code>FGAS_ASSET_BRIDGE_TOKEN</code> (cùng giá trị với secret Worker) và <code>FGAS_ASSET_WORKER_SYNC_URL</code>. Triển khai Web app chạy bằng tài khoản của bạn, rồi chạy <code>installAssetWebsiteSync()</code> một lần.</p>
+      <p>Khi duyệt, quyền Drive chỉ được cấp cho Gmail trong đơn trong 24 giờ. Nút <strong>Mở Gmail để gửi</strong> tạo thư nháp để bạn kiểm tra rồi bấm Gửi. Có thể thu hồi quyền bất cứ lúc nào.</p>
     </section>
     <section id="admin-dashboard" hidden>
       <div class="admin-dashboard-head"><div><p class="eyebrow">QUẢN LÝ THƯ VIỆN</p><h2>Yêu cầu sử dụng</h2></div><button id="admin-logout" class="button button-quiet" type="button">Đăng xuất</button></div>
@@ -117,18 +115,9 @@
         <div id="admin-requests" class="request-list"></div>
       </section>
       <section class="admin-card file-manager">
-        <div class="admin-section-heading"><div><h3>Tệp tải xuống</h3><p>Gắn tệp riêng tư cho từng tài nguyên. Đường dẫn tệp chỉ được lưu ở phía quản lý.</p></div></div>
-        <form id="admin-file-form" class="file-form" novalidate>
-          <label>Tài nguyên<select name="assetId" id="admin-asset-select" required></select></label>
-          <label>Liên kết tệp riêng tư<input name="driveLink" type="password" autocomplete="off" required maxlength="2048" placeholder="Dán liên kết chia sẻ"></label>
-          <button class="button button-primary" type="submit">Lưu tệp</button>
-        </form>
+        <div class="admin-section-heading"><div><h3>Tệp tải xuống</h3><p>Tệp chỉ mở bằng Gmail đã được duyệt. Danh sách được đồng bộ từ AssetMap riêng của bạn.</p></div><button id="admin-sync-drive" class="button button-quiet" type="button">Đồng bộ ngay</button></div>
         <p id="admin-file-message" class="form-message" role="status"></p>
-        <div class="bulk-import">
-          <label for="admin-import-file">Thiết lập nhiều tệp cùng lúc</label>
-          <div class="bulk-import-row"><input id="admin-import-file" type="file" accept=".json,application/json"><button id="admin-import-button" class="button button-quiet" type="button">Nhập danh sách tệp</button></div>
-          <p class="privacy-note">Sau khi nhập, địa chỉ tệp riêng tư không hiển thị trên trang công khai.</p>
-        </div>
+        <p class="privacy-note">Danh sách tự cập nhật từ Apps Script mỗi 5 phút. Khi duyệt, quyền Google Drive được cấp cho đúng Gmail và tự hết hạn sau 24 giờ.</p>
         <div id="admin-file-status" class="file-status-list"></div>
       </section>
       <p class="admin-retention">Thông tin đơn chỉ hiển thị trong khu vực quản lý. Mã tải và liên kết tệp không được đưa vào danh sách công khai.</p>
@@ -154,7 +143,7 @@
     <div class="form-dialog-inner"><p class="eyebrow">YÊU CẦU TRUY CẬP</p><h2 id="request-title">Gửi đơn xin sử dụng</h2><p id="request-asset-name" class="request-asset-name"></p>
       <form id="request-form" class="stack-form" novalidate>
         <label>Họ tên<input name="name" autocomplete="name" maxlength="100" aria-describedby="name-error"></label><span id="name-error" class="field-error" role="alert"></span>
-        <label>Gmail hoặc email liên hệ<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="ban@example.com" aria-describedby="email-error"></label><span id="email-error" class="field-error" role="alert"></span>
+        <label>Email tài khoản Google (Gmail)<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="ban@example.com" aria-describedby="email-error"></label><span id="email-error" class="field-error" role="alert"></span>
         <label>Tên dự án hoặc nhóm<input name="project" maxlength="140" placeholder="Ví dụ: game 2D đang làm" aria-describedby="project-error"></label><span id="project-error" class="field-error" role="alert"></span>
         <label>Mục đích sử dụng<select name="usage" aria-describedby="usage-error"><option value="" disabled selected>Chọn mục đích sử dụng</option><option value="student">Học tập / bài tập</option><option value="personal">Dự án cá nhân</option><option value="commercial">Dự án thương mại</option><option value="other">Khác</option></select></label><span id="usage-error" class="field-error" role="alert"></span>
         <label>Lý do xin sử dụng<textarea name="reason" maxlength="1500" rows="4" placeholder="Bạn định dùng tài nguyên này ở đâu và trong phần nào của dự án?" aria-describedby="reason-error reason-counter"></textarea></label><span id="reason-error" class="field-error" role="alert"></span><small id="reason-counter" class="reason-counter">Tối thiểu 20 ký tự</small>
@@ -168,9 +157,9 @@
 
   <dialog id="download-dialog" class="form-dialog" aria-labelledby="download-title">
     <button class="dialog-close" type="button" data-close-dialog aria-label="Đóng">×</button>
-    <div class="form-dialog-inner"><p class="eyebrow">MÃ TẢI 24 GIỜ</p><h2 id="download-title">Mở lượt tải</h2><p class="privacy-note">Mã chỉ dùng cho tài nguyên đã được duyệt và gắn với email trong đơn.</p>
+    <div class="form-dialog-inner"><p class="eyebrow">MÃ TẢI 24 GIỜ</p><h2 id="download-title">Mở lượt tải</h2><p class="privacy-note">Mã chỉ dùng cho tài nguyên đã duyệt. Tệp chỉ mở bằng tài khoản Google đã được cấp quyền; quyền hết hạn sau 24 giờ.</p>
       <form id="download-form" class="stack-form" novalidate>
-        <label>Email trong đơn đã duyệt<input name="email" type="email" autocomplete="email" maxlength="254"></label>
+        <label>Gmail đã dùng trong đơn<input name="email" type="email" autocomplete="email" maxlength="254"></label>
         <label>Mã tải<input name="password" type="password" autocomplete="one-time-code" maxlength="100"></label>
         <button class="button button-primary" type="submit">Xác thực và tải</button>
       </form>
@@ -178,13 +167,22 @@
     </div>
   </dialog>
 
-  <footer class="asset-footer"><a href="https://fgassets.id.vn/">FG Assets</a><span>Thư viện tài nguyên game</span><span class="footer-separator">·</span><span>Vui lòng kiểm tra điều khoản tại trang chính thức</span></footer>
+  <footer class="asset-footer"><a href="https://fgassets.id.vn/">FG Assets</a><span>Thư viện tài nguyên game</span><span class="footer-separator">·</span><span>Vui lòng kiểm tra điều khoản tại trang chính thức</span><span class="footer-version">FG&amp;UA <strong>V__FG_ASSET_VERSION__</strong></span></footer>
   <button id="coffee-open" class="coffee-float" type="button" aria-haspopup="dialog" aria-controls="coffee-dialog" aria-label="Mời cà phê" title="Mời cà phê">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h12v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/><path d="M16 9h2a3 3 0 0 1 0 6h-2M3 22h15M7 3v2M12 3v2"/></svg>
     <span>Mời cà phê</span>
   </button>
   <dialog id="coffee-dialog" class="coffee-dialog" aria-labelledby="coffee-title" aria-describedby="coffee-subtitle">
-    <div class="coffee-panel"><div class="coffee-head"><span class="coffee-eyebrow">ỦNG HỘ FG ASSETS</span><button id="coffee-close" type="button" class="coffee-close" aria-label="Đóng thông tin ủng hộ">×</button></div><h2 id="coffee-title">Mời FG Assets một ly cà phê</h2><p id="coffee-subtitle">Đóng góp tự nguyện giúp duy trì và phát triển hệ sinh thái.</p><div id="coffee-details" class="coffee-details" aria-live="polite"><p class="coffee-loading">Đang tải thông tin ủng hộ…</p></div><p class="coffee-footnote">Ủng hộ là tự nguyện.</p></div>
+    <div class="coffee-panel">
+      <div class="coffee-head">
+        <span class="coffee-eyebrow">ỦNG HỘ HỆ SINH THÁI</span>
+        <button id="coffee-close" type="button" class="coffee-close" aria-label="Đóng thông tin ủng hộ">×</button>
+      </div>
+      <h2 id="coffee-title">Mời FG Assets một ly cà phê</h2>
+      <p id="coffee-subtitle">Đóng góp hoàn toàn tự nguyện để hỗ trợ duy trì và phát triển các dự án.</p>
+      <div id="coffee-details" class="coffee-details" aria-live="polite"><p class="coffee-loading">Đang tải thông tin ủng hộ…</p></div>
+      <p class="coffee-footnote">Mọi chức năng của website vẫn có thể sử dụng mà không cần ủng hộ.</p>
+    </div>
   </dialog>
 </body>
 </html>

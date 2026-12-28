@@ -7,13 +7,13 @@
 ## 1. Có gì trong bản này
 
 - Thư viện tài nguyên là website riêng tại `https://assets.fgassets.id.vn/` và xuất hiện trong danh sách website ở `https://fgassets.id.vn/`.
-- Trang quản lý nằm ở `https://assets.fgassets.id.vn/quanli`; trang công khai không hiển thị lối vào này. Chủ thư viện có thể thêm hoặc sửa tài nguyên, lấy tên và ảnh từ trang nguồn, duyệt đơn, cấp mã 24 giờ, thu hồi mã và gắn tệp tải.
+- Trang quản lý nằm ở `https://assets.fgassets.id.vn/quanli`; trang công khai không hiển thị lối vào này. Chủ thư viện có thể thêm hoặc sửa tài nguyên, lấy tên và ảnh từ trang nguồn, đồng bộ gói Drive, duyệt đơn, cấp quyền 24 giờ và thu hồi quyền.
 - Ảnh trong trang chi tiết được làm mới từ trang nguồn khi người xem mở mục đó; kết quả được lưu tạm tối đa 6 giờ. Tên, nhãn và trang nguồn có thể chỉnh trực tiếp trong khu vực quản lý, không cần mở bảng tính cũ.
 - Các lỗi biểu mẫu và ô đồng ý hiển thị bằng tiếng Việt, cập nhật ngay khi người dùng sửa nội dung.
 - Đơn xin sử dụng được lưu trong `FG_CATALOG` với tiền tố riêng `game-assets:v1:`; email và lý do không được trả về API công khai. Dữ liệu đơn tự hết hạn sau 180 ngày và quản trị viên có thể xóa sớm.
 - Mã quản lý nằm trong secret `GAME_ASSETS_ADMIN_KEY`. Nếu chưa đặt secret riêng, hệ thống dùng `ADMIN_REFRESH_KEY` làm mã dự phòng.
 - Sau khi duyệt, nút Gmail mở thư nháp đã điền sẵn email, nội dung và mã tải. Quản trị viên cần đăng nhập Gmail và bấm Gửi; website không tự gửi thư.
-- Trước khi duyệt, cần gắn tệp tải cho tài nguyên. Hệ thống giữ mã tệp trong KV phía máy chủ và chỉ chuyển tệp qua Worker sau khi kiểm tra mã tải.
+- Trước khi duyệt, tài nguyên cần khớp với một gói trong AssetMap. Worker giữ mã tệp phía máy chủ; Google Drive xác nhận Gmail được cấp quyền khi mở liên kết tải.
 - Có thể gắn từng tệp hoặc nhập danh sách riêng một lần. Không đưa danh sách riêng tư lên GitHub hoặc trang công khai.
 - Mỗi nguồn Steam, Epic, GOG, itch.io, Unity Asset Store, Fab có file quét riêng; giữ nguyên các chức năng được tách từ V16.2, bao gồm Publisher Giveaway và coupon Unity.
 - Danh mục được lưu bằng namespace KV `FG_CATALOG` **giữ tiền tố `catalog:v16:`** để đọc được các bản lưu đã có.
@@ -128,28 +128,34 @@ npx wrangler dev
 2. Thêm một biến dạng **Secret** tên `GAME_ASSETS_ADMIN_KEY`; đặt một chuỗi riêng dài và khó đoán. Không đăng mã này trong GitHub hoặc gửi cho người xin tài nguyên.
 3. Mở `https://assets.fgassets.id.vn/quanli` và đăng nhập bằng chính mã vừa đặt. Nếu đã dùng `ADMIN_REFRESH_KEY` và chưa đặt mã riêng, mã cũ có thể dùng làm dự phòng.
 
-### Nhập tệp tải lần đầu
+### Kết nối danh sách AssetMap và quyền tải Google Drive
 
-1. Trong trang quản lý, tìm mục **Thiết lập nhiều tệp cùng lúc**.
-2. Chọn file `fgua-asset-download-map.json` đã lưu riêng trong ChatGPT Library rồi bấm **Nhập danh sách tệp**.
-3. Tệp này chỉ ánh xạ tài nguyên với file tải; sau khi nhập, các mã file được lưu ở phía máy chủ. Giữ bản JSON ở nơi riêng tư.
-4. Nếu cần tự gắn một tệp, chọn tài nguyên và dán liên kết Google Drive của tệp trong mục **Tệp tải xuống**.
+1. Tạo một dự án Apps Script riêng, thêm mã trong `apps/game-assets-drive-bridge/Code.gs` và manifest `appsscript.json` trong repo này. Dự án đọc tab `AssetMap` của bảng tính riêng tư; không đưa mã bảng tính hoặc mã tệp Drive vào GitHub.
+2. Trong **Project Settings → Script properties**, thêm:
+   - `FGAS_ASSET_SHEET_ID`: mã bảng tính riêng tư của bạn.
+   - `FGAS_ASSET_BRIDGE_TOKEN`: một chuỗi bí mật ngẫu nhiên dài ít nhất 32 ký tự.
+   - `FGAS_ASSET_WORKER_SYNC_URL`: `https://assets.fgassets.id.vn/api/game-assets/internal/sync`.
+3. Trong Cloudflare Worker hiện dùng cho website, thêm hai secrets:
+   - `GAME_ASSETS_DRIVE_BRIDGE_URL`: địa chỉ Web app kết thúc bằng `/exec`.
+   - `GAME_ASSETS_DRIVE_BRIDGE_KEY`: cùng giá trị với `FGAS_ASSET_BRIDGE_TOKEN`.
+4. Triển khai Apps Script dưới dạng **Web app**, chọn **Execute as: Me** và **Who has access: Anyone**. Worker xác thực mọi thao tác bằng token bí mật; không đưa token lên trang web.
+5. Chạy `installAssetWebsiteSync()` một lần và chấp nhận các quyền Google yêu cầu. Hàm này tạo lịch đọc AssetMap mỗi 5 phút và chạy đồng bộ đầu tiên. Lượt đầu sẽ gỡ các quyền chia sẻ trực tiếp cũ của gói, ngoại trừ chủ sở hữu/quản trị Shared Drive; mã tải cũ cần được gửi đơn lại. Sau đó, đăng nhập ở `https://assets.fgassets.id.vn/quanli` và bấm **Đồng bộ ngay** nếu muốn cập nhật tức thời.
+6. Khi duyệt một đơn, Apps Script dọn các quyền chia sẻ trực tiếp khác của tệp rồi cấp quyền đọc chỉ cho Gmail trong đơn, đặt hạn 24 giờ. Bấm **Thu hồi mã** sẽ thu hồi quyền Drive ngay. Google Drive vẫn giữ quyền của chủ sở hữu và quản trị viên của Shared Drive.
+7. Nếu tệp đang nhận quyền từ thư mục dùng chung, hệ thống sẽ từ chối cấp quyền riêng. Chuyển gói vào một thư mục riêng tư không chia sẻ rồi đồng bộ lại. Gmail được mở dưới dạng thư nháp; bạn kiểm tra và bấm **Gửi** để gửi mã cho người xin.
 
 ### Cập nhật tài nguyên và ảnh
 
-1. Trong mục **Thông tin tài nguyên**, chọn tài nguyên cần sửa hoặc **Thêm tài nguyên mới**.
-2. Dán trang nguồn chính thức từ Unity Asset Store, itch.io, Fab, Synty, Kenney hoặc OpenGameArt, rồi bấm **Tìm tên và ảnh**.
-3. Chọn ảnh muốn giữ, sửa tên/nhãn nếu cần và bấm **Lưu tài nguyên**. Khi người xem mở chi tiết, website sẽ làm mới ảnh từ nguồn và lưu tạm tối đa 6 giờ. Nếu trang nguồn chặn việc tự lấy ảnh, dán các liên kết ảnh HTTPS vào ô **Liên kết ảnh bổ sung** (mỗi dòng một ảnh), rồi lưu.
+Apps Script hiện có của bạn tiếp tục tự tìm thông tin và cập nhật AssetMap. Website đọc kết quả từ tab này, không hiển thị bảng tính hoặc mã file Drive cho khách truy cập. Khi thêm gói mới, AssetMap cần có tên gói, mã tệp Drive, trang nguồn chính thức và ảnh bìa; website tự nối gói với thư viện hoặc tạo thẻ tài nguyên mới từ các trường đó.
+
+Bạn vẫn có thể chọn một tài nguyên ở mục **Thông tin tài nguyên**, dán trang nguồn chính thức, bấm **Tìm tên và ảnh**, chọn ảnh rồi lưu. Khi mở chi tiết, website tiếp tục làm mới các ảnh có thể đọc từ trang nguồn.
 
 ### Gửi email và cấp mã
 
-1. Mở đơn trong trang quản lý và bấm **Duyệt và tạo mã**. Mã tải ngẫu nhiên hiện một lần và có hiệu lực 24 giờ.
-2. Bấm **Mở Gmail để gửi**. Gmail mở thư nháp có sẵn email và mã; đăng nhập Gmail nếu được hỏi, kiểm tra nội dung rồi bấm **Gửi**.
-3. Người nhận mở trang tài nguyên, chọn đúng mục, nhập email đã dùng trong đơn và mã tải. Có thể bấm **Thu hồi mã** bất cứ lúc nào. Nếu cần gửi lại, bấm **Cấp mã mới** để vô hiệu hóa mã trước đó.
+1. Mở đơn trong trang quản lý và bấm **Duyệt và tạo mã**. Mã ngẫu nhiên hiện một lần và có hiệu lực 24 giờ.
+2. Bấm **Mở Gmail để gửi**. Gmail mở thư nháp có sẵn địa chỉ Gmail và mã; kiểm tra nội dung rồi bấm **Gửi**.
+3. Người nhận đăng nhập đúng Gmail đã dùng trong đơn, mở tài nguyên và nhập địa chỉ cùng mã. Chuyển tiếp mã hoặc địa chỉ Drive cho người khác không cấp quyền tải cho tài khoản khác. Dùng **Thu hồi mã** để khóa quyền trước khi hết hạn; **Cấp mã mới** thu hồi quyền cũ trước khi cấp lại.
 
-Hiện tại Gmail mở thư nháp để bạn tự gửi, không cần cấu hình Gmail API hoặc lưu mật khẩu Gmail trong Worker. Để Worker tự gửi thư nền, cần thêm một dịch vụ gửi thư và thông tin xác thực riêng.
-
-Tệp Google Drive phải cho phép Worker đọc được bằng liên kết chia sẻ. Worker không gửi mã tệp về trang công khai, nhưng quyền truy cập trực tiếp của Google Drive vẫn do cài đặt chia sẻ của tệp quyết định.
+Tệp tải về sau khi đã lưu trên máy có thể được người nhận tự gửi tiếp như mọi tệp thông thường. Quyền 24 giờ bảo vệ tệp trên Google Drive và liên kết tải Drive; nó không thể thu hồi bản sao người nhận đã tải xuống.
 
 ## 8. Cấu hình Secrets
 
@@ -165,6 +171,8 @@ npx wrangler secret put ADMIN_PSID
 npx wrangler secret put ENABLE_PAGE_POSTS
 npx wrangler secret put ADMIN_REFRESH_KEY
 npx wrangler secret put GAME_ASSETS_ADMIN_KEY
+npx wrangler secret put GAME_ASSETS_DRIVE_BRIDGE_URL
+npx wrangler secret put GAME_ASSETS_DRIVE_BRIDGE_KEY
 ```
 
 Lệnh sẽ yêu cầu nhập giá trị. Đặt `ENABLE_PAGE_POSTS` bằng chữ thường `true`. `ADMIN_REFRESH_KEY` là **mật khẩu mới, riêng biệt** để sử dụng nút Cập nhật nguồn (không dùng `BRIDGE_SECRET` hoặc token Facebook làm mã cập nhật).

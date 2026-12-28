@@ -357,7 +357,7 @@ h1{font-size:clamp(44px,5.1vw,65px);letter-spacing:-.07em}
    No additional sections or changed text. Optional site.cover replaces illustration. */
 .website-list{
  display:grid;
- grid-template-columns:repeat(2,minmax(0,365px));
+ grid-template-columns:repeat(3,minmax(0,1fr));
  justify-content:start;
  align-items:stretch;
  gap:20px;
@@ -368,7 +368,7 @@ h1{font-size:clamp(44px,5.1vw,65px);letter-spacing:-.07em}
  position:relative;
  gap:0;
  width:100%;
- max-width:365px;
+ max-width:none;
  height:100%;
  min-height:0;
  padding:12px 12px 17px;
@@ -478,7 +478,7 @@ h1{font-size:clamp(44px,5.1vw,65px);letter-spacing:-.07em}
 }
 .showcase-game-tile{max-width:82px;height:102px}
 .showcase-reel{max-width:84px;height:108px}
-@media(max-width:810px){
+@media(max-width:1120px){
  .website-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
  .website-card{max-width:none}
  .site-showcase{display:flex!important;height:auto}

@@ -7,6 +7,7 @@ import { messengerWebhook } from "./messenger.js";
 import { publishOffer, localCalendarParts, publishNextFreeHourly, publishWeeklyAutomatic, pagePostStatus, weeklyDigest, markExpired, sendNotifications, migrateLegacyPagePosts } from "./facebook.js";
 import { verifyMessenger, internalAuth } from "./security.js";
 import { gameAssetsRoute } from "./game-assets.js";
+import { APP_VERSION } from "./version.js";
 import { siteHTML } from "./website/render.js";
 
 const GAME_ASSET_ORIGIN = "https://assets.fgassets.id.vn";
@@ -116,16 +117,20 @@ export default {
         "/quanli/": "/game-assets/index.html",
         "/app.css": "/game-assets/app.css",
         "/app.js": "/game-assets/app.js",
-        "/catalog.json": "/game-assets/catalog.json"
+        "/catalog.json": "/game-assets/catalog.json",
+        "/game-assets-cover.webp": "/game-assets/game-assets-cover.webp"
       };
       const assetPath = assetMap[path];
       if (assetPath) {
         const asset = await env.ASSETS.fetch(new Request(new URL(assetPath, url.origin), { method: request.method }));
         if (!asset.ok) return asset;
         const headers = new Headers(asset.headers);
+        headers.delete("Content-Length");
         headers.set("X-Content-Type-Options", "nosniff");
         headers.set("Referrer-Policy", "no-referrer");
+        let body = asset.body;
         if (assetPath.endsWith(".html")) {
+          body = (await asset.text()).replaceAll("__FG_ASSET_VERSION__", APP_VERSION);
           headers.set("Cache-Control", "no-store");
           headers.set("Content-Security-Policy",
             "default-src 'self'; " +
@@ -141,7 +146,7 @@ export default {
         } else {
           headers.set("Cache-Control", assetPath.endsWith(".json") ? "public, max-age=300" : "no-cache, max-age=0, must-revalidate");
         }
-        return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
+        return new Response(request.method === "HEAD" ? null : body, { status: asset.status, statusText: asset.statusText, headers });
       }
       const sharedAsset = path === "/logo.png" || /^\/(?:css\/[a-z0-9_-]+\.css|js\/[a-z0-9_-]+\.js|donate\/(?:coffee(?:-widget)?\.css|config\.json|qr\.(?:png|jpe?g|webp)))$/i.test(path);
       if (!sharedAsset) return new Response("Not found", { status: 404 });
