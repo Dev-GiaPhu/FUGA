@@ -139,7 +139,7 @@ npx wrangler dev
 
 1. Trong mục **Thông tin tài nguyên**, chọn tài nguyên cần sửa hoặc **Thêm tài nguyên mới**.
 2. Dán trang nguồn chính thức từ Unity Asset Store, itch.io, Fab, Synty, Kenney hoặc OpenGameArt, rồi bấm **Tìm tên và ảnh**.
-3. Chọn ảnh muốn giữ, sửa tên/nhãn nếu cần và bấm **Lưu tài nguyên**. Khi người xem mở chi tiết, website sẽ làm mới ảnh từ nguồn và lưu tạm tối đa 6 giờ.
+3. Chọn ảnh muốn giữ, sửa tên/nhãn nếu cần và bấm **Lưu tài nguyên**. Khi người xem mở chi tiết, website sẽ làm mới ảnh từ nguồn và lưu tạm tối đa 6 giờ. Nếu trang nguồn chặn việc tự lấy ảnh, dán các liên kết ảnh HTTPS vào ô **Liên kết ảnh bổ sung** (mỗi dòng một ảnh), rồi lưu.
 
 ### Gửi email và cấp mã
 
