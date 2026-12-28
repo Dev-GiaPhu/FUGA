@@ -44,14 +44,13 @@ test("offer filters appear once below the header, while sidebar lists Game Demo 
  assert.deepEqual(CATEGORIES,tabs);
  assert.deepEqual(TYPES.map(item=>item[0]),["ALL","GAME","DEMO","ASSET"]);
  const html=siteHTML();
- for(const selector of ['<div class="tabs" id="tabs">','<nav class="navigation"']){
-  const start=html.indexOf(selector);
-  assert.ok(start>=0);
-  const end=html.indexOf("</div>",start);
-  const block=selector.includes("tabs")?html.slice(start,end):html.slice(start,html.indexOf("</nav>",start));
-  const categories=[...block.matchAll(/data-category="([A-Z0-9]+)"/g)].map(x=>x[1]);
-  assert.deepEqual(categories,tabs);
- }
+ const start=html.indexOf('<div class="tabs" id="tabs">');
+ assert.ok(start>=0);
+ const end=html.indexOf("</div>",start);
+ const block=html.slice(start,end);
+ const categories=[...block.matchAll(/data-category="([A-Z0-9]+)"/g)].map(x=>x[1]);
+ assert.deepEqual(categories,tabs);
+ assert.doesNotMatch(html,/<nav class="navigation"/);
  assert.match(html,/id="kind-filters"/);
  assert.doesNotMatch(html,/data-category="DEMO"/);
  assert.doesNotMatch(html,/data-category="ASSET"/);

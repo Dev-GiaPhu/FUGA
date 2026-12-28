@@ -745,7 +745,7 @@ test("GDD generation no longer locks other UI actions and print persists the cov
 
 test("two ecosystem homepage cards have ready-to-upload 4:3 PNG image slots",async()=>{
  const [freegames,ideaforge]=SITES;
- assert.deepEqual(SITES.map(x=>x.id),["freegames","ideaforge"]);
+ assert.deepEqual(SITES.map(x=>x.id),["freegames","ideaforge","assets"]);
  assert.equal(freegames.cover,"/ecosystem/covers/free-games.png");
  assert.equal(ideaforge.cover,"/ecosystem/covers/idea-forge.png");
  const css=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
