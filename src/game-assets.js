@@ -186,7 +186,7 @@ function sourceImageUrl(value, baseUrl) {
         host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
         /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
         /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host === "::1" || host.startsWith("[")) return "";
-    if (/\.(svg)(?:$|\?)/i.test(url.pathname + url.search) || /(?:logo|avatar|profile|icon)/i.test(url.pathname)) return "";
+    if (/\.(svg)(?:$|\?)/i.test(url.pathname + url.search) || /(?:logo|avatar|profile)/i.test(url.pathname)) return "";
     return url.href.slice(0, 2048);
   } catch {
     return "";
@@ -389,28 +389,42 @@ export async function gameAssetsRoute(request, env) {
       const asset = catalog.find(item => item.id === assetId);
       if (!asset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
       const cacheKey = PREFIX + "source-images:" + asset.id;
-      const cached = await readJson(store, cacheKey);
+      const fallback = { ok: true, imageUrls: asset.imageUrls, sourceTitle: asset.sourceTitle, updated: false };
+      let cached = null;
+      try {
+        cached = await readJson(store, cacheKey);
+      } catch {
+        cached = null;
+      }
       if (cached?.sourceUrl === asset.sourceUrl && Array.isArray(cached.imageUrls)) {
         return responseJson({ ok: true, imageUrls: cached.imageUrls, sourceTitle: cached.sourceTitle || asset.sourceTitle });
       }
-      const sourceIp = request.headers.get("CF-Connecting-IP") || "unknown";
-      const sourceIpKey = await sha256Hex("source-images:" + sourceIp);
-      if (!await rateLimit(store, sourceIpKey, 30, 60 * 60)) {
-        return responseJson({ ok: true, imageUrls: asset.imageUrls, sourceTitle: asset.sourceTitle, updated: false });
+      let allowed;
+      try {
+        const sourceIp = request.headers.get("CF-Connecting-IP") || "unknown";
+        const sourceIpKey = await sha256Hex("source-images:" + sourceIp);
+        allowed = await rateLimit(store, sourceIpKey, 30, 60 * 60);
+      } catch {
+        return responseJson(fallback);
       }
+      if (!allowed) return responseJson(fallback);
       let discovered = { title: "", imageUrls: [] };
       try {
         discovered = await fetchSourcePage(asset.sourceUrl);
       } catch {
-        return responseJson({ ok: true, imageUrls: asset.imageUrls, sourceTitle: asset.sourceTitle, updated: false });
+        return responseJson(fallback);
       }
       const imageUrls = [...new Set([...discovered.imageUrls, ...asset.imageUrls, asset.imageUrl].filter(Boolean))].slice(0, 12);
-      await writeJson(store, cacheKey, {
-        sourceUrl: asset.sourceUrl,
-        sourceTitle: asset.sourceTitle,
-        imageUrls,
-        updatedAt: new Date().toISOString()
-      }, 6 * 60 * 60);
+      try {
+        await writeJson(store, cacheKey, {
+          sourceUrl: asset.sourceUrl,
+          sourceTitle: asset.sourceTitle,
+          imageUrls,
+          updatedAt: new Date().toISOString()
+        }, 6 * 60 * 60);
+      } catch {
+        // The freshly found images can still be shown if KV is temporarily unavailable.
+      }
       return responseJson({ ok: true, imageUrls, sourceTitle: asset.sourceTitle, updated: true });
     }
 
