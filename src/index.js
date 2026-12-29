@@ -11,6 +11,7 @@ import { APP_VERSION } from "./version.js";
 import { siteHTML } from "./website/render.js";
 
 const GAME_ASSET_ORIGIN = "https://assets.fgassets.id.vn";
+const GAME_ASSET_VERSION = `1.${String(APP_VERSION).split(".").at(-1) || "0"}`;
 
 export default {
   async scheduled(controller, env, ctx) {
@@ -126,7 +127,8 @@ export default {
         "/app.js": "/game-assets/app.js",
         "/catalog.json": "/game-assets/catalog.json",
         "/game-assets-cover.webp": "/game-assets/game-assets-cover.webp",
-        "/game-assets-cover-hero-v2.webp": "/game-assets-cover-hero-v2.webp"
+        "/game-assets-cover-hero-v2.webp": "/game-assets-cover-hero-v2.webp",
+        "/game-assets-hero.png": "/game-assets/game-assets-hero.png"
       };
       const assetPath = assetMap[path];
       if (assetPath) {
@@ -138,7 +140,7 @@ export default {
         headers.set("Referrer-Policy", "no-referrer");
         let body = asset.body;
         if (assetPath.endsWith(".html")) {
-          body = (await asset.text()).replaceAll("__FG_ASSET_VERSION__", APP_VERSION);
+          body = (await asset.text()).replaceAll("__FG_ASSET_VERSION__", GAME_ASSET_VERSION);
           headers.set("Cache-Control", "no-store");
           headers.set("Content-Security-Policy",
             "default-src 'self'; " +
