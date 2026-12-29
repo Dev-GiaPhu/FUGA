@@ -28,15 +28,39 @@ function doPost(e) {
 }
 
 function installAssetWebsiteSync() {
-  const props = PropertiesService.getScriptProperties();
-  required_(BRIDGE.sheetId);
+  const spreadsheetId = required_(BRIDGE.sheetId);
   required_(BRIDGE.token);
   required_(BRIDGE.worker);
+  const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+  const sheet = spreadsheet.getSheetByName(BRIDGE.sheetTab);
+  if (!sheet) throw new Error("Không tìm thấy tab AssetMap.");
   readAssetMap_();
-  ScriptApp.getProjectTriggers().filter(trigger => trigger.getHandlerFunction() === "syncAssetWebsite").forEach(trigger => ScriptApp.deleteTrigger(trigger));
-  ScriptApp.newTrigger("syncAssetWebsite").timeBased().everyMinutes(5).create();
-  syncAssetWebsite();
-  return "Đã cài lịch đồng bộ 5 phút và chạy lượt đầu tiên.";
+
+  ScriptApp.getProjectTriggers()
+    .filter(trigger => ["syncAssetWebsite", "syncAssetWebsiteOnEdit"].includes(trigger.getHandlerFunction()))
+    .forEach(trigger => ScriptApp.deleteTrigger(trigger));
+  ScriptApp.newTrigger("syncAssetWebsiteOnEdit").forSpreadsheet(spreadsheet).onEdit().create();
+
+  try {
+    syncAssetWebsite();
+    return "Đã bật đồng bộ khi bạn thêm hoặc sửa dòng trong AssetMap và đã chạy lượt đầu tiên.";
+  } catch (error) {
+    return "Đã bật đồng bộ khi bạn thêm hoặc sửa dòng trong AssetMap. Lượt đầu chưa xong: " + safeMessage_(error);
+  }
+}
+
+function syncAssetWebsiteOnEdit(event) {
+  const range = event && event.range;
+  const sheet = range && range.getSheet();
+  if (!sheet || sheet.getName() !== BRIDGE.sheetTab || range.getLastRow() < 2) return;
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    syncAssetWebsite();
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function syncAssetWebsite() {
