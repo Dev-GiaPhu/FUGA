@@ -206,6 +206,15 @@ function getStore(env) {
   return env.FG_CATALOG || null;
 }
 
+export async function cleanupExpiredGameAssetRecords(env, now = Date.now()) {
+  const database = env.FG_ASSET_DB;
+  if (!database?.prepare) return 0;
+  const result = await database.prepare(
+    "DELETE FROM game_asset_records WHERE expires_at IS NOT NULL AND expires_at <= ?"
+  ).bind(Number(now)).run();
+  return Number(result?.meta?.changes || result?.changes || 0);
+}
+
 async function readJson(store, key) {
   const value = await store.get(key);
   if (!value) return null;
@@ -226,14 +235,16 @@ async function loadCatalog(env, requestUrl) {
   if (!response.ok) throw new Error("catalog unavailable");
   const seed = await response.json();
   if (!Array.isArray(seed)) throw new Error("catalog unavailable");
-  const stored = await readJson(getStore(env), PREFIX + "catalog");
-  if (!Array.isArray(stored)) return seed.map(normalizePublicAsset).filter(Boolean);
+  const store = getStore(env);
+  const stored = await readJson(store, PREFIX + "catalog");
   const merged = new Map(seed.map(item => [String(item.id), normalizePublicAsset(item)]));
-  for (const item of stored) {
-    const normalized = normalizePublicAsset(item);
-    if (normalized) merged.set(normalized.id, normalized);
+  if (Array.isArray(stored)) {
+    for (const item of stored) {
+      const normalized = normalizePublicAsset(item);
+      if (normalized) merged.set(normalized.id, normalized);
+    }
   }
-  return [...merged.values()].filter(Boolean);
+  return dedupeCatalog([...merged.values()].filter(Boolean), store);
 }
 
 const SOURCE_HOSTS = new Set([
@@ -294,43 +305,37 @@ function htmlAttributes(tag) {
 }
 
 function parseSourcePage(html, sourceUrl) {
-  const images = [];
+  const coverImages = [];
+  const unityGalleryImages = [];
   let title = "";
-  const addImage = value => {
+  const addTo = (target, value, limit = 24) => {
     const safe = sourceImageUrl(value, sourceUrl);
-    if (safe && !images.includes(safe) && images.length < 24) images.push(safe);
+    if (safe && !target.includes(safe) && target.length < limit) target.push(safe);
   };
   for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
     const attrs = htmlAttributes(tag[0]);
     const key = String(attrs.property || attrs.name || "").toLowerCase();
     if (!title && ["og:title", "twitter:title"].includes(key)) title = cleanText(decodeHtml(attrs.content), 180);
-    if (["og:image", "og:image:url", "twitter:image", "twitter:image:src"].includes(key)) addImage(attrs.content);
+    if (["og:image", "og:image:url"].includes(key)) addTo(coverImages, attrs.content, 4);
   }
   if (!title) {
     const match = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
     if (match) title = cleanText(decodeHtml(match[1].replace(/<[^>]+>/g, " ")), 180);
   }
-  for (const tag of html.matchAll(/<img\b[^>]*>/gi)) {
-    const attrs = htmlAttributes(tag[0]);
-    addImage(attrs.src || attrs["data-src"] || attrs["data-original"] || "");
-    const srcset = attrs.srcset || attrs["data-srcset"] || "";
-    if (srcset) addImage(srcset.split(",").map(item => item.trim().split(/\s+/)[0]).filter(Boolean).at(-1));
+
+  // Unity product screenshots use a product-media-specific CDN path. Ignore page-wide
+  // image tags and generic JSON image fields, which also include payment and recommendation images.
+  if (/^(?:www\.)?(?:assetstore|marketplace)\.unity\.com$/i.test(new URL(sourceUrl).hostname)) {
+    for (const match of html.matchAll(/https?:\\?\/\\?\/assetstorev1-prd-cdn\.unity3d\.com\/package-screenshot\/[^"'\s<>\\]+/gi)) {
+      const candidate = match[0]
+        .replace(/\\\//g, "/")
+        .replace(/\\u0026/gi, "&")
+        .replace(/&amp;/gi, "&")
+        .replace(/[),.;]+$/, "");
+      addTo(unityGalleryImages, candidate, 24);
+    }
   }
-  for (const match of html.matchAll(/"(?:image|contentUrl)"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"/gi)) {
-    addImage(match[1].replace(/\\\//g, "/").replace(/\\u0026/gi, "&"));
-  }
-  for (const match of html.matchAll(/https?:\\?\/\\?\/[^"'\s<>]+/gi)) {
-    const candidate = match[0]
-      .replace(/\\\//g, "/")
-      .replace(/\\u0026/gi, "&")
-      .replace(/&amp;/gi, "&")
-      .replace(/[),.;]+$/, "");
-    const lower = candidate.toLowerCase();
-    const unityGallery = /assetstorev1-prd-cdn\.unity3d\.com\/package-screenshot\//i.test(lower);
-    const productImage = /\.(?:png|jpe?g|webp|gif)(?:[?#]|$)/i.test(candidate);
-    if (unityGallery || productImage) addImage(candidate);
-  }
-  return { title, imageUrls: images };
+  return { title, imageUrls: [...new Set([...coverImages, ...unityGalleryImages])].slice(0, 12) };
 }
 
 async function fetchSourcePage(value) {
@@ -610,6 +615,46 @@ async function driveBridgeRequest(env, action, payload = {}) {
 function packageLookupKey(value) {
   return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\.(?:unitypackage|zip|rar|7z)$/i,"").replace(/[^a-z0-9]+/g,"");
 }
+function canonicalSourceKey(value) {
+  const url = allowedSourceUrl(value);
+  if (!url) return "";
+  url.hostname = url.hostname.replace(/^www\./i, "").toLowerCase();
+  url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+  const query = [...url.searchParams.entries()]
+    .filter(([key]) => !/^utm_/i.test(key))
+    .sort(([leftKey, leftValue], [rightKey, rightValue]) => leftKey.localeCompare(rightKey) || leftValue.localeCompare(rightValue));
+  url.search = "";
+  for (const [key, value] of query) url.searchParams.append(key, value);
+  return url.hostname + url.pathname + url.search;
+}
+async function dedupeCatalog(assets, store) {
+  const groups = new Map();
+  for (const asset of assets) {
+    const sourceKey = canonicalSourceKey(asset.sourceUrl);
+    const packageKey = packageLookupKey(asset.packageName || asset.name);
+    const key = sourceKey ? "source:" + sourceKey : packageKey ? "package:" + packageKey : "id:" + asset.id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(asset);
+  }
+  const result = [];
+  for (const candidates of groups.values()) {
+    let winner = candidates[0];
+    if (candidates.length > 1) {
+      const mapped = new Map(await Promise.all(candidates.map(async asset => [
+        asset.id,
+        store ? Boolean(await readJson(store, PREFIX + "file:" + asset.id)) : false
+      ])));
+      const score = item => (mapped.get(item.id) ? 100 : 0) + (/^\d+$/.test(item.id) ? 10 : 0);
+      for (const candidate of candidates.slice(1)) {
+        if (score(candidate) > score(winner)) winner = candidate;
+      }
+      const tags = [...new Set(candidates.flatMap(item => item.tags || []))].slice(0, 12);
+      winner = normalizePublicAsset({ ...winner, tags }) || winner;
+    }
+    result.push(winner);
+  }
+  return result;
+}
 async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
   const store=getStore(env);
   if(!Array.isArray(entries)||entries.length>300) throw new Error("Danh sách Google Drive không hợp lệ hoặc vượt quá 300 dòng.");
@@ -624,8 +669,10 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
     const source=allowedSourceUrl(entry.sourceUrl||entry.officialUrl);
     const cover=sourceImageUrl(entry.coverUrl||entry.imageUrl,source?.href||"https://assetstore.unity.com/");
     if(!fileId||(!packageName&&!name)) continue;
+    const sourceKey=source?canonicalSourceKey(source.href):"";
     const keys=[packageLookupKey(packageName),packageLookupKey(name)].filter(x=>x.length>=8);
-    let index=next.findIndex(asset=>keys.some(key=>[packageLookupKey(asset.packageName),packageLookupKey(asset.name)].includes(key)));
+    let index=sourceKey?next.findIndex(asset=>canonicalSourceKey(asset.sourceUrl)===sourceKey):-1;
+    if(index<0) index=next.findIndex(asset=>keys.some(key=>[packageLookupKey(asset.packageName),packageLookupKey(asset.name)].includes(key)));
     if(index<0&&keys.length){
       const possible=next.map((asset,index)=>({index,match:[packageLookupKey(asset.packageName),packageLookupKey(asset.name)].some(known=>keys.some(key=>key.length>=16&&known.length>=16&&(known.includes(key)||key.includes(known))))})).filter(x=>x.match);
       if(possible.length===1) index=possible[0].index;
@@ -697,8 +744,8 @@ export async function gameAssetsRoute(request, env) {
       const catalog = await loadCatalog(env, url);
       const asset = catalog.find(item => item.id === assetId);
       if (!asset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
-      const cacheKey = PREFIX + "source-images:" + asset.id;
-      const fallback = { ok: true, imageUrls: asset.imageUrls, sourceTitle: asset.sourceTitle, updated: false };
+      const cacheKey = PREFIX + "source-images:v2:" + asset.id;
+      const fallback = { ok: true, imageUrls: [asset.imageUrl], sourceTitle: asset.sourceTitle, updated: false };
       let cached = null;
       try {
         cached = await readJson(store, cacheKey);
@@ -723,7 +770,7 @@ export async function gameAssetsRoute(request, env) {
       } catch {
         return responseJson(fallback);
       }
-      const imageUrls = [...new Set([...discovered.imageUrls, ...asset.imageUrls, asset.imageUrl].filter(Boolean))].slice(0, 12);
+      const imageUrls = [...new Set([...(discovered.imageUrls || []), asset.imageUrl].filter(Boolean))].slice(0, 12);
       try {
         await writeJson(store, cacheKey, {
           sourceUrl: asset.sourceUrl,
@@ -867,6 +914,10 @@ export async function gameAssetsRoute(request, env) {
         }
         const existing = requestedId ? catalog.find(item => item.id === requestedId) : null;
         if (requestedId && !existing) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên cần cập nhật" }, 404);
+        const duplicate = catalog.find(item => item.id !== requestedId &&
+          (canonicalSourceKey(item.sourceUrl) === canonicalSourceKey(sourceUrl.href) ||
+           packageLookupKey(item.packageName || item.name) === packageLookupKey(input.packageName || name)));
+        if (duplicate) return responseJson({ ok: false, error: "Tài nguyên này đã có trong thư viện. Hãy chọn tài nguyên đó trong danh sách để cập nhật." }, 409);
         const id = existing?.id || "a_" + randomToken(9);
         if (!existing && catalog.some(item => item.id === id)) return responseJson({ ok: false, error: "Mã tài nguyên bị trùng" }, 409);
         const asset = normalizePublicAsset({
@@ -884,6 +935,7 @@ export async function gameAssetsRoute(request, env) {
           ? catalog.map(item => item.id === id ? asset : item)
           : [...catalog, asset];
         await writeJson(store, PREFIX + "catalog", updatedCatalog);
+        await store.delete(PREFIX + "source-images:v2:" + id);
         await store.delete(PREFIX + "source-images:" + id);
         return responseJson({ ok: true, asset });
       }

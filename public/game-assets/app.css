@@ -78,7 +78,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .hero-meta strong { color: #fff; font-weight: 800; }
 .live-mark { width: 8px; height: 8px; background: #88ae75; border-radius: 50%; box-shadow: 0 0 0 4px rgba(136, 174, 117, .13); }
 .meta-divider { width: 1px; height: 14px; margin-inline: 4px; background: #59514b; }
-.hero-art { width:min(100%, 410px); margin:0; overflow:hidden; border:1px solid #514239; border-radius:12px; background:#27231f; box-shadow:14px 16px 0 rgba(11,10,9,.28); transform:rotate(1deg); }
+.hero-art { width:min(100%, 480px); margin:0; overflow:hidden; border:1px solid #514239; border-radius:12px; background:#27231f; box-shadow:0 22px 56px rgba(11,10,9,.34); transform:none; }
 .hero-art img { width:100%; aspect-ratio:16/9; display:block; object-fit:cover; }
 .library-section { padding: 52px 0 0; }
 .library-heading-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
@@ -419,4 +419,20 @@ html[data-theme="dark"] .asset-footer { color: #b5aba8; background: #111115; }
   .source-images-wrap, .source-form-actions { grid-column: auto; }
   .source-image-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .detail-media { min-width: 0; }
+}
+
+.legal-disclosure { margin: 0 0 18px; border: 1px solid var(--asset-line); border-radius: 10px; background: var(--asset-surface, #fff); color: var(--asset-ink); }
+.legal-disclosure > summary { padding: 15px 18px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 760; }
+.legal-disclosure > summary::-webkit-details-marker { display: none; }
+.legal-disclosure > summary::after { content: "+"; float: right; color: var(--asset-orange-dark); font-size: 18px; line-height: 1; }
+.legal-disclosure[open] > summary::after { content: "−"; }
+.legal-content { padding: 0 18px 18px; max-width: 940px; color: var(--asset-muted); font-size: 13px; line-height: 1.7; }
+.legal-content section + section { margin-top: 18px; }
+.legal-content h2 { margin: 0 0 6px; color: var(--asset-ink); font-size: 14px; line-height: 1.4; }
+.legal-content p { margin: 7px 0 0; }
+.legal-content a, .check-row a { color: var(--asset-orange-dark); text-decoration: underline; text-underline-offset: 2px; }
+.legal-updated { color: var(--asset-muted); font-size: 12px; }
+@media (max-width: 640px) {
+  .legal-disclosure > summary { padding: 13px 14px; }
+  .legal-content { padding: 0 14px 15px; }
 }

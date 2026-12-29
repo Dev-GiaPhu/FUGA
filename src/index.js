@@ -6,7 +6,7 @@ import { catalogKV, readSnapshot, writeSnapshot, refreshStore, catalogStatus, ge
 import { messengerWebhook } from "./messenger.js";
 import { publishOffer, localCalendarParts, publishNextFreeHourly, publishWeeklyAutomatic, pagePostStatus, weeklyDigest, markExpired, sendNotifications, migrateLegacyPagePosts } from "./facebook.js";
 import { verifyMessenger, internalAuth } from "./security.js";
-import { gameAssetsRoute } from "./game-assets.js";
+import { gameAssetsRoute, cleanupExpiredGameAssetRecords } from "./game-assets.js";
 import { APP_VERSION } from "./version.js";
 import { siteHTML } from "./website/render.js";
 
@@ -32,6 +32,13 @@ export default {
       return;
     }
     if (cron === '7,22,37,52 * * * *') {
+      // Purge D1 records whose request or temporary access lifetime has ended.
+      try {
+        const removed = await cleanupExpiredGameAssetRecords(env);
+        if (removed) console.log("Expired game asset records removed:", removed);
+      } catch(error) {
+        console.warn("Expired game asset cleanup:", tidy(error.message,130));
+      }
       // Repair only existing FreeGames Page posts, bounded per run.
       // This does not create Facebook posts and does not touch the hourly throttle.
       try {

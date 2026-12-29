@@ -160,7 +160,7 @@ function startCatalog() {
   function openDetails(asset) {
     selectedAsset = asset;
     detailTitle.textContent = asset.name;
-    galleryImages = [...new Set([...(asset.imageUrls || []), asset.imageUrl].filter(Boolean))].slice(0, 12);
+    galleryImages = asset.imageUrl ? [asset.imageUrl] : [];
     galleryIndex = 0;
     showGalleryImage(0);
     detailPackage.textContent = asset.packageName;
@@ -177,7 +177,7 @@ function startCatalog() {
     detailDialog.showModal();
     fetchJson("/source-images?assetId=" + encodeURIComponent(asset.id)).then(result => {
       if (selectedAsset?.id !== asset.id || !Array.isArray(result.imageUrls) || !result.imageUrls.length) return;
-      galleryImages = [...new Set([...result.imageUrls, ...galleryImages])].slice(0, 12);
+      galleryImages = [...new Set(result.imageUrls.filter(Boolean))].slice(0, 12);
       showGalleryImage(Math.min(galleryIndex, galleryImages.length - 1));
     }).catch(() => {});
   }
@@ -588,7 +588,20 @@ async function startAdmin() {
       actions.append(actionButton("Cấp mã mới", "button-quiet", () => reviewRequest(request.id, "approve")));
       actions.append(actionButton("Thu hồi mã", "button-danger", () => reviewRequest(request.id, "revoke")));
     } else if (request.status === "rejected") {
-      actions.append(gmailButton(request.email, "Kết quả yêu cầu sử dụng tài nguyên", "Chào " + request.applicantName + ",\n\nCảm ơn bạn đã gửi yêu cầu sử dụng tài nguyên “" + request.assetName + "”. Hiện tại yêu cầu này chưa được chấp thuận.\n\nTrân trọng,\nFG Assets", "Mở Gmail để phản hồi"));
+      actions.append(gmailButton(request.email, "Kết quả xét duyệt yêu cầu sử dụng tài nguyên", [
+        "FG ASSETS",
+        "KẾT QUẢ XÉT DUYỆT",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+        "",
+        "Kính gửi " + request.applicantName + ",",
+        "",
+        "Cảm ơn bạn đã gửi yêu cầu sử dụng tài nguyên “" + request.assetName + "”. Sau khi xem xét, FG Assets chưa thể chấp thuận yêu cầu này.",
+        "",
+        "Bạn có thể gửi lại đơn với thông tin dự án hoặc mục đích sử dụng đầy đủ hơn nếu phù hợp.",
+        "",
+        "Trân trọng,",
+        "FG Assets"
+      ].join("\n"), "Mở Gmail để phản hồi"));
     }
     actions.append(actionButton("Xóa đơn", "button-quiet", () => deleteRequest(request.id)));
     row.append(content, actions);
@@ -632,8 +645,36 @@ async function startAdmin() {
     expires.textContent = "Hết hạn: " + dateLabel(details.expiresAt);
     const copyCode = document.createElement("button");
     copyCode.type = "button";
-    copyCode.textContent = "Sao chép nội dung email";
-    const body = "Chào " + request.applicantName + ",\n\nYêu cầu sử dụng tài nguyên “" + request.assetName + "” đã được duyệt. Mã tải: " + details.password + "\nMã có hiệu lực đến " + dateLabel(details.expiresAt) + ". Hãy nhập đúng email đã dùng trong đơn tại https://assets.fgassets.id.vn/.\n\nKhông chia sẻ lại mã hoặc tệp tải.\n\nTrân trọng,\nFG Assets";
+    copyCode.textContent = "Sao chép thư duyệt";
+    const sourceUrl = adminCatalog.find(asset => asset.id === request.assetId)?.sourceUrl || "https://assets.fgassets.id.vn/";
+    const body = [
+      "FG ASSETS",
+      "THÔNG BÁO DUYỆT YÊU CẦU SỬ DỤNG",
+      "━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+      "",
+      "Kính gửi " + request.applicantName + ",",
+      "",
+      "FG Assets xác nhận yêu cầu sử dụng tài nguyên “" + request.assetName + "” của bạn đã được chấp thuận.",
+      "",
+      "MÃ TẢI",
+      details.password,
+      "Có hiệu lực đến: " + dateLabel(details.expiresAt),
+      "",
+      "CÁCH TẢI",
+      "1. Mở https://assets.fgassets.id.vn/ và chọn đúng tài nguyên.",
+      "2. Nhập Gmail đã dùng trong đơn cùng mã tải ở trên.",
+      "3. Tải trực tiếp khi quyền truy cập còn hiệu lực.",
+      "",
+      "LƯU Ý",
+      "• Mã chỉ dành cho Gmail đã ghi trong đơn, hết hạn sau 24 giờ và có thể bị thu hồi trước hạn.",
+      "• Không chuyển tiếp mã hoặc chia sẻ tệp đã tải.",
+      "• Việc duyệt đơn chỉ mở quyền truy cập theo cơ chế của FG Assets; không cấp quyền sở hữu hay thay thế giấy phép của nhà phát hành.",
+      "",
+      "Trang sản phẩm chính thức: " + sourceUrl,
+      "",
+      "Trân trọng,",
+      "FG Assets"
+    ].join("\n");
     copyCode.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(body);
@@ -642,7 +683,7 @@ async function startAdmin() {
         setMessage(adminMessage, "Không thể sao chép tự động. Hãy chọn và sao chép mã trong khung này.", "error");
       }
     });
-    const openGmail = gmailButton(request.email, "Mã tải tài nguyên: " + request.assetName, body, "Mở Gmail để gửi");
+    const openGmail = gmailButton(request.email, "Đã duyệt yêu cầu: " + request.assetName, body, "Mở Gmail để gửi");
     box.append(label, code, expires, document.createElement("br"), copyCode, openGmail);
     return box;
   }

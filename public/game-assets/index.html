@@ -148,7 +148,7 @@
         <label>Tên dự án hoặc nhóm<input name="project" maxlength="140" placeholder="Ví dụ: game 2D đang làm" aria-describedby="project-error"></label><span id="project-error" class="field-error" role="alert"></span>
         <label>Mục đích sử dụng<select name="usage" aria-describedby="usage-error"><option value="" disabled selected>Chọn mục đích sử dụng</option><option value="student">Học tập / bài tập</option><option value="personal">Dự án cá nhân</option><option value="commercial">Dự án thương mại</option><option value="other">Khác</option></select></label><span id="usage-error" class="field-error" role="alert"></span>
         <label>Lý do xin sử dụng<textarea name="reason" maxlength="1500" rows="4" placeholder="Bạn định dùng tài nguyên này ở đâu và trong phần nào của dự án?" aria-describedby="reason-error reason-counter"></textarea></label><span id="reason-error" class="field-error" role="alert"></span><small id="reason-counter" class="reason-counter">Tối thiểu 20 ký tự</small>
-        <label class="check-row"><input name="accepted" type="checkbox" aria-describedby="accepted-error"><span>Tôi sẽ sử dụng tài nguyên theo điều khoản của nhà phát hành và không chia sẻ lại tệp hoặc mã tải.</span></label><span id="accepted-error" class="field-error" role="alert"></span>
+        <label class="check-row"><input name="accepted" type="checkbox" aria-describedby="accepted-error"><span>Tôi đã đọc <a href="#legal-terms">điều khoản và thông báo quyền riêng tư</a>, hiểu rằng việc duyệt không thay thế giấy phép nhà phát hành, và cam kết không chia sẻ lại tệp hoặc mã tải.</span></label><span id="accepted-error" class="field-error" role="alert"></span>
         <p class="privacy-note">Email và nội dung đơn chỉ được dùng để xét duyệt và phản hồi yêu cầu này.</p>
         <button class="button button-primary" type="submit">Gửi yêu cầu</button>
       </form>
@@ -168,6 +168,40 @@
     </div>
   </dialog>
 
+  <details id="legal-terms" class="legal-disclosure">
+    <summary>Điều khoản sử dụng, quyền riêng tư và miễn trừ trách nhiệm</summary>
+    <div class="legal-content">
+      <p class="legal-updated">Cập nhật ngày 30/12/2026 · Áp dụng cho FG Assets Game Library</p>
+      <section>
+        <h2>1. Phạm vi dịch vụ</h2>
+        <p>FG Assets Game Library là thư viện giới thiệu tài nguyên phát triển game, hiển thị thông tin và hình ảnh xem trước, tiếp nhận yêu cầu sử dụng và cung cấp quyền tải có thời hạn sau khi quản trị viên xét duyệt. Việc gửi đơn không bảo đảm được chấp thuận; quản trị viên có thể từ chối hoặc thu hồi quyền khi cần thiết.</p>
+      </section>
+      <section>
+        <h2>2. Quyền đối với tài nguyên</h2>
+        <p>Tên sản phẩm, hình ảnh, nhãn hiệu và tệp của bên thứ ba thuộc về nhà phát hành hoặc chủ sở hữu tương ứng. FG Assets không đại diện hay được các nhà phát hành bảo chứng, trừ khi có thông báo rõ ràng. Người xin sử dụng phải đọc và tuân thủ giấy phép áp dụng cho từng sản phẩm.</p>
+        <p>Việc duyệt đơn, cấp mã hoặc cho phép tải qua FG Assets không chuyển nhượng quyền sở hữu, không tạo giấy phép mới và không mở rộng phạm vi giấy phép của nhà phát hành. Chỉ tải hoặc sử dụng tài nguyên khi bạn có quyền hợp lệ; không sao chép, bán, cho thuê, phân phối lại, chia sẻ tệp hoặc mã, hay cho phép trích xuất tài nguyên nếu giấy phép không cho phép. Các gói Asset Store có thể bị cấm phân phối riêng; trang này chỉ được cung cấp tệp khi chủ sở hữu/nhà phát hành cho phép việc đó.</p>
+      </section>
+      <section>
+        <h2>3. Mã tải và cách sử dụng</h2>
+        <p>Mã tải được tạo ngẫu nhiên sau khi đơn được duyệt, gắn với Gmail trong đơn, có hiệu lực tối đa 24 giờ và có thể bị quản trị viên thu hồi bất cứ lúc nào. Không chuyển mã cho người khác. Việc nhập đúng Gmail và mã chỉ xác thực quyền truy cập tạm thời của đơn đã duyệt; mã không phải giấy phép sử dụng tài nguyên.</p>
+      </section>
+      <section>
+        <h2>4. Thông báo quyền riêng tư</h2>
+        <p>Khi gửi đơn, bạn cung cấp họ tên, Gmail, tên dự án/nhóm, mục đích và lý do xin sử dụng. FG Assets xử lý các thông tin này để xem xét đơn, phản hồi, cấp hoặc thu hồi quyền tải, bảo vệ hệ thống và xử lý tranh chấp liên quan đến yêu cầu. Chỉ người quản trị được phân quyền mới có thể xem đơn.</p>
+        <p>Đơn được lưu tối đa 180 ngày kể từ ngày gửi, trừ khi bị xóa sớm hoặc cần lưu lâu hơn theo nghĩa vụ pháp luật. Mã tải và quyền truy cập hết hạn sau tối đa 24 giờ; nhật ký kỹ thuật có thể được lưu riêng trong thời gian cần thiết để bảo vệ dịch vụ. Hạ tầng lưu trữ và thư điện tử của các nhà cung cấp dịch vụ (bao gồm Cloudflare và Google khi được dùng cho lưu trữ/tải hoặc gửi thư) có thể xử lý dữ liệu trên máy chủ ngoài Việt Nam. FG Assets không dùng thông tin đơn để gửi quảng cáo.</p>
+        <p>Bạn có thể yêu cầu xem, sửa, rút lại sự đồng ý hoặc xóa thông tin, và yêu cầu thu hồi mã còn hiệu lực bằng cách trả lời email phản hồi của FG Assets về đơn đó. Việc rút lại không ảnh hưởng đến xử lý đã thực hiện hợp pháp trước thời điểm rút lại; một số dữ liệu có thể cần được giữ nếu pháp luật yêu cầu.</p>
+      </section>
+      <section>
+        <h2>5. Miễn trừ và giới hạn trách nhiệm</h2>
+        <p>Liên kết ngoài, thông tin sản phẩm, tình trạng tệp, khả năng tương thích và thời gian hoạt động phụ thuộc nhà phát hành, nhà cung cấp hạ tầng và cấu hình của người dùng; FG Assets không cam kết mọi tài nguyên luôn sẵn có hoặc phù hợp với mọi dự án. FG Assets sẽ xử lý yêu cầu hợp lý khi phát hiện sai thông tin, lỗi truy cập hoặc dấu hiệu sử dụng tài nguyên không đúng quyền.</p>
+        <p>Điều khoản này không loại trừ hoặc hạn chế trách nhiệm, quyền lợi hay biện pháp bảo vệ mà pháp luật Việt Nam không cho phép từ bỏ hoặc giới hạn. Nếu một nội dung không phù hợp với quy định bắt buộc, quy định pháp luật hiện hành được ưu tiên áp dụng.</p>
+      </section>
+      <section>
+        <h2>6. Cơ sở pháp lý tham khảo</h2>
+        <p>Điều khoản được xây dựng để áp dụng cùng quy định hiện hành của Việt Nam, bao gồm <a href="https://vanban.chinhphu.vn/default.aspx?classid=1&amp;docid=214590&amp;pageid=27160&amp;typegroupid=3" target="_blank" rel="noopener noreferrer">Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15</a>, <a href="https://vanban.chinhphu.vn/?classid=0&amp;docid=220779&amp;pageid=27160" target="_blank" rel="noopener noreferrer">Văn bản hợp nhất 184/2026/VBHN-LQ-VPQH về Luật Sở hữu trí tuệ</a> và <a href="https://vanban.chinhphu.vn/?docid=220710&amp;orggroupid=1&amp;pageid=27160" target="_blank" rel="noopener noreferrer">Văn bản hợp nhất 180/2026/VBHN-LQ-VPQH về Luật Bảo vệ quyền lợi người tiêu dùng</a>. Nếu website cung cấp hoạt động thuộc phạm vi thương mại điện tử, các quy định tương ứng của pháp luật cũng được áp dụng.</p>
+      </section>
+    </div>
+  </details>
   <footer class="asset-footer"><a href="https://fgassets.id.vn/">FG Assets</a><span>Thư viện tài nguyên game</span><span class="footer-separator">·</span><span>Vui lòng kiểm tra điều khoản tại trang chính thức</span><span class="footer-version">FG&amp;UA <strong>V__FG_ASSET_VERSION__</strong></span></footer>
   <button id="coffee-open" class="coffee-float" type="button" aria-haspopup="dialog" aria-controls="coffee-dialog" aria-label="Mời cà phê" title="Mời cà phê">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h12v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/><path d="M16 9h2a3 3 0 0 1 0 6h-2M3 22h15M7 3v2M12 3v2"/></svg>
