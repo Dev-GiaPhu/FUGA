@@ -308,6 +308,10 @@ function parseSourcePage(html, sourceUrl) {
   const coverImages = [];
   const unityGalleryImages = [];
   let title = "";
+  const sourceHost = new URL(sourceUrl).hostname.toLowerCase();
+  const unitySource = /^(?:www\.)?(?:assetstore|marketplace)\.unity\.com$/.test(sourceHost);
+  const itchSource = sourceHost === "itch.io" || sourceHost.endsWith(".itch.io");
+  const syntySource = /^(?:www\.)?syntystore\.com$/.test(sourceHost);
   const addTo = (target, value, limit = 24) => {
     const safe = sourceImageUrl(value, sourceUrl);
     if (safe && !target.includes(safe) && target.length < limit) target.push(safe);
@@ -316,7 +320,19 @@ function parseSourcePage(html, sourceUrl) {
     const attrs = htmlAttributes(tag[0]);
     const key = String(attrs.property || attrs.name || "").toLowerCase();
     if (!title && ["og:title", "twitter:title"].includes(key)) title = cleanText(decodeHtml(attrs.content), 180);
-    if (["og:image", "og:image:url"].includes(key)) addTo(coverImages, attrs.content, 4);
+    if (["og:image", "og:image:url"].includes(key)) {
+      const candidate = sourceImageUrl(attrs.content, sourceUrl);
+      if (!candidate) continue;
+      const image = new URL(candidate);
+      const matchesProductSource = unitySource
+        ? image.hostname.toLowerCase() === "assetstorev1-prd-cdn.unity3d.com" && /^\/(?:key-image|package-screenshot)\//i.test(image.pathname)
+        : itchSource
+          ? image.hostname.toLowerCase().endsWith(".itch.zone")
+          : syntySource
+            ? image.hostname.toLowerCase() === "cdn.shopify.com" && /^\/s\/files\//i.test(image.pathname)
+            : true;
+      if (matchesProductSource) addTo(coverImages, candidate, 4);
+    }
   }
   if (!title) {
     const match = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
@@ -459,10 +475,15 @@ async function fetchSourcePage(value) {
       const shopify = JSON.parse(new TextDecoder().decode(body));
       const shopifyImages = Array.isArray(shopify.images) ? shopify.images : [];
       page.title = cleanText(shopify.title || page.title, 180);
-      page.imageUrls = [...new Set([
-        ...shopifyImages.map(image => typeof image === "string" ? image : image?.src || image?.url || ""),
-        ...page.imageUrls
-      ].map(image => sourceImageUrl(image, finalTarget.href)).filter(Boolean))].slice(0, 24);
+      const productImages = [...new Set(shopifyImages
+        .map(image => typeof image === "string" ? image : image?.src || image?.url || "")
+        .map(image => sourceImageUrl(image, finalTarget.href))
+        .filter(image => {
+          if (!image) return false;
+          const parsed = new URL(image);
+          return parsed.hostname.toLowerCase() === "cdn.shopify.com" && /^\/s\/files\//i.test(parsed.pathname);
+        }))].slice(0, 24);
+      if (productImages.length) page.imageUrls = productImages;
     } catch {
       // Shopify's JSON can still provide image URLs through the shared page parser.
     }
@@ -778,7 +799,7 @@ export async function gameAssetsRoute(request, env) {
       const catalog = await loadCatalog(env, url);
       const asset = catalog.find(item => item.id === assetId);
       if (!asset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
-      const cacheKey = PREFIX + "source-images:v3:" + asset.id;
+      const cacheKey = PREFIX + "source-images:v4:" + asset.id;
       const fallback = { ok: true, imageUrls: [asset.imageUrl], sourceTitle: asset.sourceTitle, updated: false };
       let cached = null;
       try {

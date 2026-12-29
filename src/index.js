@@ -125,7 +125,8 @@ export default {
         "/app.css": "/game-assets/app.css",
         "/app.js": "/game-assets/app.js",
         "/catalog.json": "/game-assets/catalog.json",
-        "/game-assets-cover.webp": "/game-assets/game-assets-cover.webp"
+        "/game-assets-cover.webp": "/game-assets/game-assets-cover.webp",
+        "/game-assets-cover-hero-v2.webp": "/game-assets-cover-hero-v2.webp"
       };
       const assetPath = assetMap[path];
       if (assetPath) {

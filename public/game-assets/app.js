@@ -588,19 +588,26 @@ async function startAdmin() {
       actions.append(actionButton("Cấp mã mới", "button-quiet", () => reviewRequest(request.id, "approve")));
       actions.append(actionButton("Thu hồi mã", "button-danger", () => reviewRequest(request.id, "revoke")));
     } else if (request.status === "rejected") {
-      actions.append(gmailButton(request.email, "Kết quả xét duyệt yêu cầu sử dụng tài nguyên", [
+      actions.append(gmailButton(request.email, "FG Assets | Kết quả yêu cầu sử dụng tài nguyên", [
         "FG ASSETS",
-        "KẾT QUẢ XÉT DUYỆT",
-        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+        "THƯ VIỆN TÀI NGUYÊN GAME",
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+        "THÔNG BÁO KẾT QUẢ YÊU CẦU SỬ DỤNG",
         "",
         "Kính gửi " + request.applicantName + ",",
         "",
-        "Cảm ơn bạn đã gửi yêu cầu sử dụng tài nguyên “" + request.assetName + "”. Sau khi xem xét, FG Assets chưa thể chấp thuận yêu cầu này.",
+        "Cảm ơn bạn đã gửi yêu cầu. Sau khi xem xét, FG Assets hiện chưa thể chấp thuận việc sử dụng tài nguyên dưới đây.",
         "",
-        "Bạn có thể gửi lại đơn với thông tin dự án hoặc mục đích sử dụng đầy đủ hơn nếu phù hợp.",
+        "THÔNG TIN YÊU CẦU",
+        "Tài nguyên: " + request.assetName,
+        "Mã yêu cầu: " + request.id,
+        "",
+        "Bạn có thể gửi lại đơn nếu có thêm thông tin phù hợp về dự án, phạm vi sử dụng hoặc quyền sử dụng tài nguyên.",
+        "Nếu cần làm rõ kết quả, hãy trả lời email này.",
         "",
         "Trân trọng,",
-        "FG Assets"
+        "Bộ phận FG Assets",
+        "https://assets.fgassets.id.vn/"
       ].join("\n"), "Mở Gmail để phản hồi"));
     }
     actions.append(actionButton("Xóa đơn", "button-quiet", () => deleteRequest(request.id)));
@@ -649,31 +656,39 @@ async function startAdmin() {
     const sourceUrl = adminCatalog.find(asset => asset.id === request.assetId)?.sourceUrl || "https://assets.fgassets.id.vn/";
     const body = [
       "FG ASSETS",
-      "THÔNG BÁO DUYỆT YÊU CẦU SỬ DỤNG",
-      "━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+      "THƯ VIỆN TÀI NGUYÊN GAME",
+      "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+      "THÔNG BÁO KẾT QUẢ YÊU CẦU SỬ DỤNG",
       "",
       "Kính gửi " + request.applicantName + ",",
       "",
-      "FG Assets xác nhận yêu cầu sử dụng tài nguyên “" + request.assetName + "” của bạn đã được chấp thuận.",
+      "FG Assets xin thông báo yêu cầu sử dụng tài nguyên của bạn đã được chấp thuận.",
       "",
-      "MÃ TẢI",
+      "THÔNG TIN YÊU CẦU",
+      "Tài nguyên: " + request.assetName,
+      "Mã yêu cầu: " + request.id,
+      "",
+      "MÃ TẢI CÁ NHÂN",
       details.password,
       "Có hiệu lực đến: " + dateLabel(details.expiresAt),
       "",
-      "CÁCH TẢI",
-      "1. Mở https://assets.fgassets.id.vn/ và chọn đúng tài nguyên.",
-      "2. Nhập Gmail đã dùng trong đơn cùng mã tải ở trên.",
-      "3. Tải trực tiếp khi quyền truy cập còn hiệu lực.",
+      "HƯỚNG DẪN TẢI",
+      "1. Mở https://assets.fgassets.id.vn/ và tìm đúng tên tài nguyên ở trên.",
+      "2. Mở chi tiết, chọn “Nhập mã tải”, rồi nhập Gmail đã ghi trong đơn cùng mã này.",
+      "3. Bấm “Xác thực và tải” để nhận tệp trực tiếp trên website.",
       "",
-      "LƯU Ý",
-      "• Mã chỉ dành cho Gmail đã ghi trong đơn, hết hạn sau 24 giờ và có thể bị thu hồi trước hạn.",
-      "• Không chuyển tiếp mã hoặc chia sẻ tệp đã tải.",
-      "• Việc duyệt đơn chỉ mở quyền truy cập theo cơ chế của FG Assets; không cấp quyền sở hữu hay thay thế giấy phép của nhà phát hành.",
+      "LƯU Ý QUAN TRỌNG",
+      "• Mã chỉ dùng với Gmail trong đơn, có hiệu lực tối đa 24 giờ và có thể bị thu hồi trước hạn.",
+      "• Không chuyển tiếp mã hoặc chia sẻ tệp tải xuống với người khác.",
+      "• Việc duyệt chỉ cho phép truy cập theo cơ chế của FG Assets, không chuyển quyền sở hữu và không thay thế giấy phép của nhà phát hành.",
       "",
       "Trang sản phẩm chính thức: " + sourceUrl,
       "",
+      "Nếu mã hết hạn hoặc bạn gặp lỗi khi tải, hãy trả lời email này để được hỗ trợ.",
+      "",
       "Trân trọng,",
-      "FG Assets"
+      "Bộ phận FG Assets",
+      "https://assets.fgassets.id.vn/"
     ].join("\n");
     copyCode.addEventListener("click", async () => {
       try {
