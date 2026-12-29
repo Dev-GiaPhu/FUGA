@@ -14,10 +14,6 @@ function doPost(e) {
       const snapshot = syncSnapshot_();
       return json_({ok:true,entries:snapshot.entries,blockedFileIds:snapshot.blockedFileIds,blocked:snapshot.blocked});
     }
-    if (input.action === "grant") {
-      const permission = grantAccess_(input.fileId,input.email,input.expiresAt);
-      return json_({ok:true,permissionId:permission.id,expiresAt:permission.expirationTime || input.expiresAt});
-    }
     if (input.action === "revoke") {
       return json_({ok:true,revoked:revokeAccess_(input.fileId,input.email,input.permissionId)});
     }
@@ -137,44 +133,25 @@ function readAssetMap_() {
   return entries;
 }
 
-function grantAccess_(fileIdValue,emailValue,expiresValue) {
-  const fileId=validFileId_(fileIdValue), email=String(emailValue||"").trim().toLowerCase();
-  if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) throw new Error("Gmail trong đơn chưa hợp lệ.");
-  const expires=new Date(expiresValue), now=Date.now();
-  if(!Number.isFinite(expires.getTime())||expires.getTime()<=now||expires.getTime()>now+24*60*60*1000+2*60*1000) throw new Error("Thời hạn cấp quyền phải nằm trong 24 giờ.");
-  lockFile_(fileId);
-  const existing=listPermissions_(fileId).find(p=>String(p.emailAddress||"").trim().toLowerCase()===email);
-  if(existing) driveApi_("delete","files/"+encodeURIComponent(fileId)+"/permissions/"+encodeURIComponent(existing.id)+"?supportsAllDrives=true");
-  const permission=driveApi_("post","files/"+encodeURIComponent(fileId)+"/permissions?supportsAllDrives=true&sendNotificationEmail=false&fields=id,type,emailAddress,role,expirationTime",{
-    type:"user",role:"reader",emailAddress:email,expirationTime:expires.toISOString()
-  });
-  if(!permission||!permission.id) throw new Error("Google Drive không trả về quyền cho Gmail đã duyệt.");
-  const access=readAccess_(fileId);
-  access[email]={permissionId:permission.id,expiresAt:expires.toISOString()};
-  writeAccess_(fileId,access);
-  return permission;
-}
-
 function lockFile_(fileIdValue) {
   const fileId=validFileId_(fileIdValue), permissions=listPermissions_(fileId);
-  const unsafeInherited = permissions.some(p =>
-    (p.permissionDetails || []).some(detail => detail.inherited) &&
-    !["owner", "organizer", "fileOrganizer"].includes(p.role)
+  const readerEmail=String(PropertiesService.getScriptProperties().getProperty("FGAS_ASSET_DRIVE_READER_EMAIL")||"").trim().toLowerCase();
+  const allowedReader=permission=>permission.type==="user"&&
+    String(permission.emailAddress||"").trim().toLowerCase()===readerEmail&&
+    permission.role==="reader";
+  const unsafeInherited=permissions.some(permission=>
+    (permission.permissionDetails||[]).some(detail=>detail.inherited)&&
+    !["owner","organizer","fileOrganizer"].includes(permission.role)&&
+    !allowedReader(permission)
   );
-  if (unsafeInherited) {
-    throw new Error("Tệp vẫn kế thừa quyền của người khác hoặc nhóm từ thư mục cha. Hãy chuyển gói ra khỏi thư mục đó rồi đồng bộ lại.");
+  if(unsafeInherited) {
+    throw new Error("Tệp vẫn kế thừa quyền của người khác hoặc nhóm từ thư mục cha. Chỉ tài khoản đọc riêng của website được phép kế thừa quyền.");
   }
-  const prior=readAccess_(fileId), active={}, retained={}, now=Date.now();
-  Object.keys(prior).forEach(email=>{if(Date.parse(prior[email].expiresAt||"")>now) active[email]=prior[email];});
-  for(const p of permissions){
-    if(["owner","organizer","fileOrganizer"].includes(p.role)) continue;
-    const email=String(p.emailAddress||"").trim().toLowerCase(), approved=active[email];
-    if(p.type==="user"&&approved&&approved.permissionId===p.id){retained[email]=approved;continue;}
-    if(p.id) driveApi_("delete","files/"+encodeURIComponent(fileId)+"/permissions/"+encodeURIComponent(p.id)+"?supportsAllDrives=true");
+  for(const permission of permissions) {
+    if(["owner","organizer","fileOrganizer"].includes(permission.role)||allowedReader(permission)) continue;
+    if(permission.id) driveApi_("delete","files/"+encodeURIComponent(fileId)+"/permissions/"+encodeURIComponent(permission.id)+"?supportsAllDrives=true");
   }
-  writeAccess_(fileId,retained);
 }
-
 function revokeAccess_(fileIdValue,emailValue,permissionIdValue) {
   const fileId=validFileId_(fileIdValue), email=String(emailValue||"").trim().toLowerCase(), permissionId=String(permissionIdValue||"");
   let revoked=false;

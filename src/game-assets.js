@@ -534,6 +534,66 @@ function filenameHeader(value) {
 }
 
 
+
+function googleDriveProxyConfigured(env) {
+  const email=String(env.GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL||"").trim().toLowerCase();
+  const key=String(env.GOOGLE_DRIVE_SERVICE_ACCOUNT_PRIVATE_KEY||"").replace(/\\n/g,"\n").trim();
+  return /^[^\s@<>]+@[^\s@<>]+\.iam\.gserviceaccount\.com$/.test(email) &&
+    key.includes("-----BEGIN PRIVATE KEY-----") && key.includes("-----END PRIVATE KEY-----");
+}
+function base64UrlEncode(value) {
+  const bytes=typeof value==="string"?new TextEncoder().encode(value):value;
+  let binary="";
+  for(let i=0;i<bytes.length;i++) binary+=String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
+}
+async function googleDriveAccessToken(env) {
+  if(!googleDriveProxyConfigured(env)) throw new Error("Tài khoản tải của website chưa được cấu hình.");
+  const email=String(env.GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL).trim().toLowerCase();
+  const pem=String(env.GOOGLE_DRIVE_SERVICE_ACCOUNT_PRIVATE_KEY).replace(/\\n/g,"\n").trim();
+  const match=pem.match(/-----BEGIN PRIVATE KEY-----([\s\S]+?)-----END PRIVATE KEY-----/);
+  if(!match) throw new Error("Khóa tài khoản tải của website không hợp lệ.");
+  const der=Uint8Array.from(atob(match[1].replace(/\s/g,"")),char=>char.charCodeAt(0));
+  const key=await crypto.subtle.importKey("pkcs8",der,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
+  const now=Math.floor(Date.now()/1000);
+  const header=base64UrlEncode(JSON.stringify({alg:"RS256",typ:"JWT"}));
+  const claims=base64UrlEncode(JSON.stringify({
+    iss:email,
+    scope:"https://www.googleapis.com/auth/drive.readonly",
+    aud:"https://oauth2.googleapis.com/token",
+    iat:now,
+    exp:now+3600
+  }));
+  const unsigned=header+"."+claims;
+  const signature=new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,new TextEncoder().encode(unsigned)));
+  const assertion=unsigned+"."+base64UrlEncode(signature);
+  const response=await fetch("https://oauth2.googleapis.com/token",{
+    method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:new URLSearchParams({
+      grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion
+    }),
+    cache:"no-store"
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.access_token) throw new Error("Google chưa cấp phiên đọc tệp cho website.");
+  return result.access_token;
+}
+async function fetchGoogleDriveFile(env,fileId,request) {
+  const accessToken=await googleDriveAccessToken(env);
+  const headers=new Headers({Authorization:"Bearer "+accessToken});
+  const range=request.headers.get("Range");
+  if(range&&/^bytes=\d*-\d*$/.test(range)) headers.set("Range",range);
+  return fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?alt=media&supportsAllDrives=true",{
+    method:"GET",
+    headers,
+    redirect:"follow",
+    cache:"no-store",
+    signal:request.signal
+  });
+}
+
 async function driveBridgeRequest(env, action, payload = {}) {
   const endpoint = String(env.GAME_ASSETS_DRIVE_BRIDGE_URL || "").trim();
   const token = String(env.GAME_ASSETS_DRIVE_BRIDGE_KEY || "");
@@ -681,7 +741,7 @@ export async function gameAssetsRoute(request, env) {
       const catalog = await loadCatalog(env, url);
       const status = await Promise.all(catalog.map(async asset => ({
         id: asset.id,
-        ready: Boolean(await readJson(store, PREFIX + "file:" + asset.id))
+        ready: googleDriveProxyConfigured(env) && Boolean(await readJson(store, PREFIX + "file:" + asset.id))
       })));
       return responseJson({ ok: true, assets: status });
     }
@@ -865,36 +925,33 @@ export async function gameAssetsRoute(request, env) {
         if (!record) return responseJson({ ok: false, error: "Không tìm thấy đơn" }, 404);
 
         if(action==="approve"){
+          if(!googleDriveProxyConfigured(env)) return responseJson({ok:false,error:"Website chưa kết nối tài khoản đọc thư mục tài nguyên. Hãy hoàn tất cấu hình tải trực tiếp trước khi duyệt đơn."},503);
           const file=await readJson(store,PREFIX+"file:"+record.assetId);
-          if(!file) return responseJson({ok:false,error:"Chưa có tệp Drive cho tài nguyên này. Hãy đồng bộ AssetMap."},409);
+          if(!file) return responseJson({ok:false,error:"Chưa có tệp cho tài nguyên này. Hãy đồng bộ AssetMap."},409);
           if(record.grantHash){
             const oldGrant=await readJson(store,PREFIX+"grant:"+record.grantHash);
-            try{await driveBridgeRequest(env,"revoke",{fileId:file.fileId,email:record.email,permissionId:oldGrant?.permissionId||""});}
-            catch(error){return responseJson({ok:false,error:cleanText(error.message,220)||"Không thể thu hồi quyền Drive cũ."},502);}
+            if(oldGrant?.permissionId){
+              try{await driveBridgeRequest(env,"revoke",{fileId:file.fileId,email:record.email,permissionId:oldGrant.permissionId});}
+              catch(error){return responseJson({ok:false,error:cleanText(error.message,220)||"Không thể thu hồi quyền Drive cũ."},502);}
+            }
             await store.delete(PREFIX+"grant:"+record.grantHash);
           }
           const password=randomToken(24),grantHash=await sha256Hex(password);
           const expiresAt=new Date(Date.now()+DAY_SECONDS*1000).toISOString();
-          let access;
-          try{access=await driveBridgeRequest(env,"grant",{fileId:file.fileId,email:record.email,expiresAt});}
-          catch(error){
-            await writeJson(store,requestKey,{...record,status:"pending",grantHash:"",expiresAt:null,updatedAt:new Date().toISOString()},180*DAY_SECONDS);
-            return responseJson({ok:false,error:cleanText(error.message,220)||"Không thể cấp quyền Drive cho Gmail này."},502);
-          }
-          await writeJson(store,PREFIX+"grant:"+grantHash,{requestId,assetId:record.assetId,email:record.email,expiresAt,permissionId:cleanText(access.permissionId,200),revokedAt:null},DAY_SECONDS);
+          await writeJson(store,PREFIX+"grant:"+grantHash,{requestId,assetId:record.assetId,email:record.email,expiresAt,revokedAt:null},DAY_SECONDS);
           const updated={...record,status:"approved",grantHash,expiresAt,updatedAt:new Date().toISOString()};
           await writeJson(store,requestKey,updated,180*DAY_SECONDS);
           return responseJson({ok:true,request:publicRequest(updated),password,expiresAt});
         }
-        const currentFile=await readJson(store,PREFIX+"file:"+record.assetId);
-        if(action==="revoke"||(action==="reject"&&record.grantHash)){
-          const currentGrant=record.grantHash?await readJson(store,PREFIX+"grant:"+record.grantHash):null;
-          if(currentFile){
-            try{await driveBridgeRequest(env,"revoke",{fileId:currentFile.fileId,email:record.email,permissionId:currentGrant?.permissionId||""});}
-            catch(error){return responseJson({ok:false,error:cleanText(error.message,220)||"Không thể thu hồi quyền Drive."},502);}
+        if(record.grantHash){
+          const grant=await readJson(store,PREFIX+"grant:"+record.grantHash);
+          if(grant?.permissionId){
+            const file=await readJson(store,PREFIX+"file:"+record.assetId);
+            if(file) try{await driveBridgeRequest(env,"revoke",{fileId:file.fileId,email:record.email,permissionId:grant.permissionId});}
+            catch(error){return responseJson({ok:false,error:cleanText(error.message,220)||"Không thể thu hồi quyền Drive cũ."},502);}
           }
+          await store.delete(PREFIX+"grant:"+record.grantHash);
         }
-        if(record.grantHash) await store.delete(PREFIX+"grant:"+record.grantHash);
         const updated={...record,status:action==="revoke"?"revoked":"rejected",grantHash:"",expiresAt:null,updatedAt:new Date().toISOString()};
         await writeJson(store,requestKey,updated,180*DAY_SECONDS);
         return responseJson({ok:true,request:publicRequest(updated)});
@@ -906,15 +963,15 @@ export async function gameAssetsRoute(request, env) {
         const requestKey = PREFIX + "request:" + deleteMatch[1];
         const record = await readJson(store, requestKey);
         if (!record) return responseJson({ ok: false, error: "Không tìm thấy đơn" }, 404);
-        if(record.grantHash||record.status==="approved"){
-          const file=await readJson(store,PREFIX+"file:"+record.assetId);
-          const grant=record.grantHash?await readJson(store,PREFIX+"grant:"+record.grantHash):null;
-          if(file){
-            try{await driveBridgeRequest(env,"revoke",{fileId:file.fileId,email:record.email,permissionId:grant?.permissionId||""});}
-            catch(error){return responseJson({ok:false,error:cleanText(error.message,220)||"Không thể thu hồi quyền Drive."},502);}
+        if(record.grantHash){
+          const grant=await readJson(store,PREFIX+"grant:"+record.grantHash);
+          if(grant?.permissionId){
+            const file=await readJson(store,PREFIX+"file:"+record.assetId);
+            if(file) try{await driveBridgeRequest(env,"revoke",{fileId:file.fileId,email:record.email,permissionId:grant.permissionId});}
+            catch(error){return responseJson({ok:false,error:cleanText(error.message,220)||"Không thể thu hồi quyền Drive cũ."},502);}
           }
+          await store.delete(PREFIX+"grant:"+record.grantHash);
         }
-        if(record.grantHash) await store.delete(PREFIX+"grant:"+record.grantHash);
         await store.delete(requestKey);
         return responseJson({ok:true});
       }
@@ -923,6 +980,7 @@ export async function gameAssetsRoute(request, env) {
 
     if (request.method === "POST" && path === "/download-ticket") {
       if (!sameOrigin(request, url)) return responseJson({ ok: false, error: "Yêu cầu không hợp lệ" }, 403);
+      if(!googleDriveProxyConfigured(env)) return responseJson({ok:false,error:"Website chưa kết nối tài khoản đọc thư mục tài nguyên."},503);
       const body = await readBody(request, 2048);
       if (body.error) return responseJson({ ok: false, error: body.error }, body.status);
       const assetId = String(body.value.assetId || "");
@@ -971,11 +1029,32 @@ export async function gameAssetsRoute(request, env) {
       const asset = catalog.find(item => item.id === assetId);
       if (!asset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
 
-      const target="https://drive.google.com/uc?export=download&id="+encodeURIComponent(file.fileId);
-      return new Response(null,{status:303,headers:{
-        "Location":target,"Cache-Control":"private,no-store,max-age=0",
-        "Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"
-      }});
+      if(!googleDriveProxyConfigured(env)) return responseJson({ok:false,error:"Website chưa kết nối tài khoản đọc thư mục tài nguyên."},503);
+      let upstream;
+      try { upstream=await fetchGoogleDriveFile(env,file.fileId,request); }
+      catch { return responseJson({ok:false,error:"Website chưa lấy được tệp từ thư mục tài nguyên. Hãy kiểm tra cấu hình quyền đọc."},503); }
+      if(!upstream.ok){
+        if(upstream.status===404) return responseJson({ok:false,error:"Tệp này không còn trong Google Drive."},404);
+        if(upstream.status===403) return responseJson({ok:false,error:"Tài khoản tải của website chưa được cấp quyền đọc thư mục tài nguyên."},503);
+        if(upstream.status===416) return new Response(null,{status:416,headers:{
+          "Content-Range":upstream.headers.get("Content-Range")||"",
+          "Cache-Control":"private,no-store,max-age=0"
+        }});
+        return responseJson({ok:false,error:"Google Drive chưa thể gửi tệp về website. Vui lòng thử lại sau."},503);
+      }
+      const headers=new Headers({
+        "Content-Type":upstream.headers.get("Content-Type")||"application/octet-stream",
+        "Content-Disposition":filenameHeader(asset.packageName||asset.name||"game-asset.unitypackage"),
+        "Cache-Control":"private,no-store,max-age=0",
+        "Referrer-Policy":"no-referrer",
+        "X-Content-Type-Options":"nosniff",
+        "Accept-Ranges":upstream.headers.get("Accept-Ranges")||"bytes"
+      });
+      for(const name of ["Content-Length","Content-Range","Last-Modified"]) {
+        const value=upstream.headers.get(name);
+        if(value) headers.set(name,value);
+      }
+      return new Response(upstream.body,{status:upstream.status,headers});
     }
 
     return responseJson({ ok: false, error: "Không tìm thấy API" }, 404);
