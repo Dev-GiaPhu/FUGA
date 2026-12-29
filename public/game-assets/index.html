@@ -46,7 +46,7 @@
         <p class="hero-description">Khám phá hình ảnh, mô hình, hiệu ứng và công cụ từ các nhà phát hành. Xem nhiều ảnh, kiểm tra trang nguồn và gửi yêu cầu sử dụng.</p>
         <div class="hero-meta"><span class="live-mark"></span><span><strong id="asset-count">51</strong> tài nguyên đang có</span><span class="meta-divider"></span><span>Yêu cầu tải được xét duyệt</span></div>
       </div>
-      <figure class="hero-art"><img src="/game-assets-cover.webp" alt="Không gian trưng bày tài nguyên phát triển game" width="1672" height="941" fetchpriority="high"></figure>
+      <figure class="hero-art"><img src="/game-assets-cover.webp?v=cover-a2b8c315" alt="Không gian trưng bày tài nguyên phát triển game" width="1672" height="941" fetchpriority="high"></figure>
     </section>
 
     <section class="library-section" aria-labelledby="library-heading">
@@ -90,7 +90,7 @@
       <h2>Thiết lập lần đầu</h2>
       <p><strong>Mã quản lý:</strong> Trong Cloudflare, mở <strong>Workers &amp; Pages → free-games-messenger → Settings → Variables and Secrets</strong>, tạo secret <code>GAME_ASSETS_ADMIN_KEY</code> rồi đăng nhập bằng mã đó.</p>
       <p><strong>Danh sách gói riêng:</strong> Apps Script chỉ đọc AssetMap riêng. Trong Script properties, <code>FGAS_ASSET_SHEET_ID</code> phải là ID của bảng AssetMap mới, đang để riêng tư; không dùng ID bảng cũ đã lộ. Giữ <code>FGAS_ASSET_BRIDGE_TOKEN</code> và <code>FGAS_ASSET_WORKER_SYNC_URL</code>. Trong Cloudflare, đặt <code>GAME_ASSETS_DRIVE_BRIDGE_URL</code> (URL Web app) và secret <code>GAME_ASSETS_DRIVE_BRIDGE_KEY</code> cùng mã với <code>FGAS_ASSET_BRIDGE_TOKEN</code>.</p>
-      <p><strong>Tải trực tiếp:</strong> Bật Google Drive API trong Google Cloud Console, tạo Service Account riêng, rồi thêm <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL</code> và secret <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_PRIVATE_KEY</code> trong Cloudflare. Chia sẻ riêng thư mục gói cho email Service Account ở quyền <strong>Người xem</strong>. Trong Apps Script → Script properties, thêm <code>FGAS_ASSET_DRIVE_READER_EMAIL</code> với email đó. Sau đó mở trang này, đăng nhập và bấm <strong>Đồng bộ ngay</strong>.</p>
+      <p><strong>Tải trực tiếp:</strong> Bật Google Drive API trong Google Cloud Console, tạo Service Account riêng, rồi thêm <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL</code> và secret <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_PRIVATE_KEY</code> trong Cloudflare. Chia sẻ riêng thư mục gói cho email Service Account ở quyền <strong>Người xem</strong>. Apps Script đã nhận diện email tài khoản đọc riêng của website trong mã cầu nối; không cần tạo thêm thuộc tính email này. Sau đó mở trang này, đăng nhập và bấm <strong>Đồng bộ ngay</strong>.</p>
       <p>Người xin không được cấp quyền Drive. Khi bạn duyệt, website tạo mã tải ngẫu nhiên có hạn 24 giờ; người xin nhập đúng Gmail đã duyệt và mã để tải ngay tại đây. Thu hồi mã sẽ chặn các lượt tải tiếp theo. Mã và khóa Service Account không được đăng công khai.</p>
     </section>
     <section id="admin-dashboard" hidden>
@@ -118,7 +118,7 @@
       <section class="admin-card file-manager">
         <div class="admin-section-heading"><div><h3>Tệp tải xuống</h3><p>Tệp chỉ mở bằng Gmail đã được duyệt. Danh sách được đồng bộ từ AssetMap riêng của bạn.</p></div><button id="admin-sync-drive" class="button button-quiet" type="button">Đồng bộ ngay</button></div>
         <p id="admin-file-message" class="form-message" role="status"></p>
-        <p class="privacy-note">Danh sách tự cập nhật từ Apps Script mỗi 5 phút. Khi duyệt, quyền Google Drive được cấp cho đúng Gmail và tự hết hạn sau 24 giờ.</p>
+        <p class="privacy-note">Website không tự đồng bộ theo lịch. Sau khi bạn thêm hoặc sửa dòng trong AssetMap, Apps Script gửi danh sách về đây; bạn cũng có thể bấm “Đồng bộ ngay”. Người được duyệt nhập đúng Gmail và mã để tải trực tiếp trên website; mã hết hạn sau 24 giờ.</p>
         <div id="admin-file-status" class="file-status-list"></div>
       </section>
       <p class="admin-retention">Thông tin đơn chỉ hiển thị trong khu vực quản lý. Mã tải và liên kết tệp không được đưa vào danh sách công khai.</p>

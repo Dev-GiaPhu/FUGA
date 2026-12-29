@@ -2,7 +2,8 @@ const BRIDGE = Object.freeze({
   sheetId: "FGAS_ASSET_SHEET_ID",
   token: "FGAS_ASSET_BRIDGE_TOKEN",
   worker: "FGAS_ASSET_WORKER_SYNC_URL",
-  sheetTab: "AssetMap"
+  sheetTab: "AssetMap",
+  driveReaderEmail: "fg-assets-web-reader@peak-elevator-519221-u0.iam.gserviceaccount.com"
 });
 
 function doPost(e) {
@@ -135,7 +136,7 @@ function readAssetMap_() {
 
 function lockFile_(fileIdValue) {
   const fileId=validFileId_(fileIdValue), permissions=listPermissions_(fileId);
-  const readerEmail=String(PropertiesService.getScriptProperties().getProperty("FGAS_ASSET_DRIVE_READER_EMAIL")||"").trim().toLowerCase();
+  const readerEmail=String(BRIDGE.driveReaderEmail).trim().toLowerCase();
   const allowedReader=permission=>permission.type==="user"&&
     String(permission.emailAddress||"").trim().toLowerCase()===readerEmail&&
     permission.role==="reader";

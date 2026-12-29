@@ -392,19 +392,6 @@
     "packageName": "GUI Bundle - 10 Styles.unitypackage"
   },
   {
-    "id": "32",
-    "name": "GUI Pro - Fantasy RPG",
-    "type": "2D, GUI",
-    "tags": [
-      "2D",
-      "GUI"
-    ],
-    "sourceTitle": "GUI Pro - Fantasy RPG | 2D GUI | Unity Asset Store",
-    "sourceUrl": "https://assetstore.unity.com/packages/2d/gui/gui-pro-fantasy-rpg-170168",
-    "imageUrl": "https://assetstorev1-prd-cdn.unity3d.com/key-image/ae456859-399f-4d43-a50c-98ecc0ab9728.png?v=1",
-    "packageName": "GUI Pro - Fantasy RPG.unitypackage"
-  },
-  {
     "id": "33",
     "name": "2D Art Maker - Casual Characters",
     "type": "2D",
