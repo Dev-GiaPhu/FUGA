@@ -133,8 +133,12 @@ function grantAccess_(fileIdValue,emailValue,expiresValue) {
 
 function lockFile_(fileIdValue) {
   const fileId=validFileId_(fileIdValue), permissions=listPermissions_(fileId);
-  if(permissions.some(p=>(p.permissionDetails||[]).some(d=>d.inherited))) {
-    throw new Error("Tệp đang nhận quyền từ thư mục dùng chung. Chuyển gói vào thư mục riêng tư rồi đồng bộ lại.");
+  const unsafeInherited = permissions.some(p =>
+    (p.permissionDetails || []).some(detail => detail.inherited) &&
+    !["owner", "organizer", "fileOrganizer"].includes(p.role)
+  );
+  if (unsafeInherited) {
+    throw new Error("Tệp vẫn kế thừa quyền của người khác hoặc nhóm từ thư mục cha. Hãy chuyển gói ra khỏi thư mục đó rồi đồng bộ lại.");
   }
   const prior=readAccess_(fileId), active={}, retained={}, now=Date.now();
   Object.keys(prior).forEach(email=>{if(Date.parse(prior[email].expiresAt||"")>now) active[email]=prior[email];});
