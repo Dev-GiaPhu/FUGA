@@ -71,13 +71,14 @@ function createCard(site){
  // Upload PNG files at the listed paths: no additional code edits required.
  // Missing/unavailable files fall back to the existing illustrative tiles.
  const isLocalCover=typeof site.cover==="string"&&/^\/ecosystem\/covers\/[a-z0-9_-]+\.(png|jpe?g|webp|avif)$/i.test(site.cover);
- const isAssetLibraryCover=site.cover==="https://assets.fgassets.id.vn/game-assets-cover-hero-v2.webp";
+ const isAssetLibraryCover=site.cover==="https://assets.fgassets.id.vn/game-assets-hero.webp";
  if(isLocalCover||isAssetLibraryCover){
   const image=node("img","site-cover-image");
   image.src=site.cover;
   image.alt="";
   image.loading="lazy";
   image.decoding="async";
+  if(site.id==="assets")image.style.objectPosition="82% center";
   image.addEventListener("load",()=>showcase.classList.add("has-image"),{once:true});
   image.addEventListener("error",()=>image.remove(),{once:true});
   showcase.append(image);
