@@ -63,6 +63,9 @@ jobs:
           else
             echo "Catalog queue created."
           fi
+      - name: Apply asset database schema
+        if: steps.credentials.outputs.available == 'true'
+        run: npx wrangler d1 migrations apply fg-assets-data --remote
       - name: Deploy existing Worker
         if: steps.credentials.outputs.available == 'true'
         run: npx wrangler deploy

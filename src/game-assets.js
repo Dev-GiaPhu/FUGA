@@ -109,7 +109,100 @@ async function validAdminSession(request, env) {
   return Number.isFinite(expiresAt) && expiresAt > Date.now();
 }
 
+const D1_TOMBSTONE = "__FGAS_D1_DELETED_V1__";
+const D1_LIST_PAGE_SIZE = 500;
+
+function createD1AssetStore(database, legacyStore) {
+  return {
+    async get(key) {
+      const row = await database.prepare(
+        "SELECT value, expires_at FROM game_asset_records WHERE key = ?"
+      ).bind(String(key)).first();
+      if (row) {
+        if (row.value === D1_TOMBSTONE) return null;
+        if (row.expires_at != null && Number(row.expires_at) <= Date.now()) return null;
+        return String(row.value);
+      }
+      if (!legacyStore) return null;
+      try {
+        return await legacyStore.get(key);
+      } catch {
+        return null;
+      }
+    },
+
+    async put(key, value, options) {
+      const ttl = Number(options?.expirationTtl);
+      const expiresAt = Number.isFinite(ttl) && ttl > 0
+        ? Date.now() + Math.floor(ttl * 1000)
+        : null;
+      await database.prepare(
+        "INSERT INTO game_asset_records (key, value, expires_at) VALUES (?, ?, ?) " +
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at"
+      ).bind(String(key), String(value), expiresAt).run();
+    },
+
+    async delete(key) {
+      await database.prepare(
+        "INSERT INTO game_asset_records (key, value, expires_at) VALUES (?, ?, NULL) " +
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = NULL"
+      ).bind(String(key), D1_TOMBSTONE).run();
+    },
+
+    async list({ prefix = "" } = {}) {
+      const now = Date.now();
+      const keys = new Set();
+      const d1Keys = new Set();
+      let after = "";
+
+      while (true) {
+        const result = await database.prepare(
+          "SELECT key, value, expires_at FROM game_asset_records " +
+          "WHERE key >= ? AND key < ? AND (? = '' OR key > ?) " +
+          "ORDER BY key LIMIT ?"
+        ).bind(prefix, prefix + "\uffff", after, after, D1_LIST_PAGE_SIZE).all();
+        const rows = Array.isArray(result?.results) ? result.results : [];
+        for (const row of rows) {
+          const name = String(row.key);
+          d1Keys.add(name);
+          if (row.value !== D1_TOMBSTONE &&
+              (row.expires_at == null || Number(row.expires_at) > now)) {
+            keys.add(name);
+          }
+        }
+        if (rows.length < D1_LIST_PAGE_SIZE) break;
+        after = String(rows[rows.length - 1].key);
+      }
+
+      if (legacyStore?.list) {
+        let cursor;
+        try {
+          do {
+            const page = await legacyStore.list({ prefix, limit: 1000, cursor });
+            for (const item of page?.keys || []) {
+              const name = String(item.name || "");
+              if (name && !d1Keys.has(name)) keys.add(name);
+            }
+            cursor = page?.cursor || undefined;
+          } while (cursor);
+        } catch {
+          // New and migrated asset records remain available when legacy KV is unavailable.
+        }
+      }
+
+      return {
+        keys: [...keys].sort().map(name => ({ name })),
+        cursor: "",
+        list_complete: true
+      };
+    }
+  };
+}
+
 function getStore(env) {
+  if (env.FG_ASSET_DB?.prepare) {
+    return createD1AssetStore(env.FG_ASSET_DB, env.FG_CATALOG || null);
+  }
   return env.FG_CATALOG || null;
 }
 

@@ -27,6 +27,14 @@
       "id": "5b62085f9700420fa8b14f220bd65639"
     }
   ],
+  "d1_databases": [
+    {
+      "binding": "FG_ASSET_DB",
+      "database_name": "fg-assets-data",
+      "database_id": "6e95b92f-460d-40aa-8a3e-20b4a4da8abc",
+      "migrations_dir": "migrations"
+    }
+  ],
   "triggers": {
     "crons": [
       "0 5,11,17,23 * * *",
