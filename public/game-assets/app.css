@@ -756,3 +756,77 @@ html[data-theme="dark"] .asset-footer { color: #b5aba8; background: #111115; }
     object-position: 64% center;
   }
 }
+
+
+/* Thư viện tài nguyên: một ô tìm kiếm duy nhất trong thanh đầu trang. */
+.asset-header .asset-inline-search {
+  width: min(260px, 24vw);
+  min-width: 175px;
+  justify-content: flex-start;
+  cursor: text;
+}
+.asset-header .asset-inline-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  color: #eee9e6;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.asset-header .asset-inline-search input::placeholder { color: #aaa4a2; opacity: 1; }
+.asset-header .asset-inline-search:focus-within { border-color: #a85c3c; box-shadow: 0 0 0 3px rgba(240,108,56,.14); }
+.asset-header .asset-inline-search input:focus-visible { outline: 0; }
+
+.detail-layout {
+  align-items: start;
+  grid-template-rows: auto auto;
+}
+.detail-media { min-width: 0; grid-column: 1; grid-row: 1; }
+.detail-copy { min-width: 0; grid-column: 2; grid-row: 1; }
+.detail-cover-wrap { min-height: 0; aspect-ratio: 4 / 3; }
+.detail-cover { min-height: 0; aspect-ratio: 4 / 3; }
+.detail-layout > .download-box {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0 24px 24px;
+}
+.legal-content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 30px;
+  row-gap: 18px;
+  max-width: none;
+}
+.legal-content > .legal-updated { grid-column: 1 / -1; }
+.legal-content section + section { margin-top: 0; }
+
+@media (max-width: 960px) {
+  .asset-header .asset-inline-search { width: min(215px, 23vw); min-width: 145px; }
+}
+@media (max-width: 760px) {
+  .asset-header .asset-inline-search {
+    width: 106px;
+    min-width: 88px;
+    height: 40px;
+    min-height: 40px;
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .asset-header .asset-inline-search svg { width: 15px; height: 15px; }
+  .asset-header .asset-inline-search input { font-size: 11px; }
+  .asset-header .asset-inline-search kbd { display: none; }
+  .detail-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+  .detail-media { grid-column: 1; grid-row: 1; }
+  .detail-copy { grid-column: 1; grid-row: 2; }
+  .detail-layout > .download-box { grid-column: 1; grid-row: 3; margin: 0 19px 19px; }
+  .detail-cover-wrap, .detail-cover { aspect-ratio: 16 / 9; }
+  .legal-content { grid-template-columns: 1fr; row-gap: 12px; }
+  .legal-content > .legal-updated { grid-column: 1; }
+}
+@media (max-width: 390px) {
+  .asset-header .asset-inline-search { width: 88px; min-width: 82px; padding-inline: 6px; }
+}
