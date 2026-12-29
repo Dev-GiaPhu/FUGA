@@ -99,5 +99,7 @@ jobs:
           fi
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Stamp FG Assets hub version
+        run: sed -i "s/__FG_HUB_BUILD__/${GITHUB_RUN_NUMBER}/g" public/ecosystem/index.html
       - name: Deploy same Worker name and existing asset mapping
         run: npx wrangler deploy --config wrangler.ecosystem.jsonc
