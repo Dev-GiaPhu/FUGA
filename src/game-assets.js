@@ -323,16 +323,50 @@ function parseSourcePage(html, sourceUrl) {
     if (match) title = cleanText(decodeHtml(match[1].replace(/<[^>]+>/g, " ")), 180);
   }
 
-  // Unity product screenshots use a product-media-specific CDN path. Ignore page-wide
-  // image tags and generic JSON image fields, which also include payment and recommendation images.
   if (/^(?:www\.)?(?:assetstore|marketplace)\.unity\.com$/i.test(new URL(sourceUrl).hostname)) {
-    for (const match of html.matchAll(/https?:\\?\/\\?\/assetstorev1-prd-cdn\.unity3d\.com\/package-screenshot\/[^"'\s<>\\]+/gi)) {
-      const candidate = match[0]
-        .replace(/\\\//g, "/")
-        .replace(/\\u0026/gi, "&")
-        .replace(/&amp;/gi, "&")
-        .replace(/[),.;]+$/, "");
-      addTo(unityGalleryImages, candidate, 24);
+    const productId = new URL(sourceUrl).pathname.match(/(?:-|\/)(\d+)\/?$/)?.[1] || "";
+    const marker = ".ReactDOMrender(";
+    let callAt = html.indexOf(marker);
+    while (productId && callAt >= 0) {
+      let start = callAt + marker.length;
+      while (/\s/.test(html[start] || "")) start += 1;
+      if (html[start] === "{") {
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+        let end = -1;
+        for (let cursor = start; cursor < html.length; cursor += 1) {
+          const character = html[cursor];
+          if (escaped) { escaped = false; continue; }
+          if (character === "\\") { escaped = true; continue; }
+          if (character === '"') { inString = !inString; continue; }
+          if (inString) continue;
+          if (character === "{") depth += 1;
+          else if (character === "}" && --depth === 0) { end = cursor + 1; break; }
+        }
+        if (end > start) {
+          try {
+            const hydration = JSON.parse(html.slice(start, end));
+            const products = hydration?.data?.ENTITY?.Product;
+            const product = products?.[productId] ||
+              Object.values(products || {}).find(item => String(item?.id || "") === productId);
+            const productImages = Array.isArray(product?.images) ? product.images : [];
+            for (const item of productImages) {
+              if (!item || (item.type && String(item.type).toLowerCase() !== "screenshot")) continue;
+              const safe = sourceImageUrl(item.imageUrl, sourceUrl);
+              if (!safe) continue;
+              const media = new URL(safe);
+              if (media.hostname.toLowerCase() !== "assetstorev1-prd-cdn.unity3d.com" ||
+                  !/^\/package-screenshot\//i.test(media.pathname)) continue;
+              addTo(unityGalleryImages, safe, 24);
+            }
+            if (unityGalleryImages.length) break;
+          } catch {
+            // Keep searching for the product page's hydration payload.
+          }
+        }
+      }
+      callAt = html.indexOf(marker, callAt + marker.length);
     }
   }
   return { title, imageUrls: [...new Set([...coverImages, ...unityGalleryImages])].slice(0, 12) };
@@ -744,7 +778,7 @@ export async function gameAssetsRoute(request, env) {
       const catalog = await loadCatalog(env, url);
       const asset = catalog.find(item => item.id === assetId);
       if (!asset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
-      const cacheKey = PREFIX + "source-images:v2:" + asset.id;
+      const cacheKey = PREFIX + "source-images:v3:" + asset.id;
       const fallback = { ok: true, imageUrls: [asset.imageUrl], sourceTitle: asset.sourceTitle, updated: false };
       let cached = null;
       try {
@@ -935,6 +969,7 @@ export async function gameAssetsRoute(request, env) {
           ? catalog.map(item => item.id === id ? asset : item)
           : [...catalog, asset];
         await writeJson(store, PREFIX + "catalog", updatedCatalog);
+        await store.delete(PREFIX + "source-images:v3:" + id);
         await store.delete(PREFIX + "source-images:v2:" + id);
         await store.delete(PREFIX + "source-images:" + id);
         return responseJson({ ok: true, asset });

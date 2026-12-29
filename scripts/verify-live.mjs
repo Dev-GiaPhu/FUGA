@@ -297,7 +297,9 @@ const sourceAsset=assetCatalog.assets.find(asset=>asset.sourceUrl.includes("/gui
 const sourceImagesResponse=await fetch(assetOrigin+"/api/game-assets/source-images?assetId="+encodeURIComponent(sourceAsset.id),{signal:AbortSignal.timeout(15000),headers:{"Cache-Control":"no-cache"}});
 assert.equal(sourceImagesResponse.status,200,"Source image refresh must fall back to the product cover when unavailable");
 const sourceImages=await sourceImagesResponse.json();
-assert.ok(sourceImages.ok&&Array.isArray(sourceImages.imageUrls)&&sourceImages.imageUrls.length>0,"Asset detail must have at least one image");
+assert.ok(sourceImages.ok&&Array.isArray(sourceImages.imageUrls)&&sourceImages.imageUrls.length>1,"Unity product detail must load its own gallery screenshots, not only the cover");
+assert.ok(sourceImages.imageUrls.some(imageUrl=>new URL(imageUrl).pathname.includes("/package-screenshot/")),
+  "Unity product gallery is missing source screenshots");
 assert.ok(sourceImages.imageUrls.every(imageUrl=>{
   const media=new URL(imageUrl);
   return media.hostname==="assetstorev1-prd-cdn.unity3d.com"&&
