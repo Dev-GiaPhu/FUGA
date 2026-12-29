@@ -506,8 +506,15 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
     for(const [id,fileId] of assignments) if(blocked.has(fileId)) assignments.delete(id);
   }
   const updatedAt=new Date().toISOString();
-  await Promise.all([...assignments].map(([id,fileId])=>writeJson(store,PREFIX+"file:"+id,{fileId,updatedAt})));
-  return {ok:true,configured:assignments.size,created,blocked:blocked.size,unmatched:unmatched.slice(0,100)};
+  let updated=0;
+  await Promise.all([...assignments].map(async ([id,fileId])=>{
+    const key=PREFIX+"file:"+id;
+    const current=await readJson(store,key);
+    if(current?.fileId===fileId) return;
+    await writeJson(store,key,{fileId,updatedAt});
+    updated++;
+  }));
+  return {ok:true,configured:assignments.size,updated,created,blocked:blocked.size,unmatched:unmatched.slice(0,100)};
 }
 export async function gameAssetsRoute(request, env) {
   const url = new URL(request.url);
