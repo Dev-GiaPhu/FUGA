@@ -91,7 +91,6 @@ function startCatalog() {
   const detailTags = document.querySelector("#detail-tags");
   const detailPackage = document.querySelector("#detail-package");
   const detailSource = document.querySelector("#detail-source");
-  const detailAvailability = document.querySelector("#detail-availability");
   const requestAssetName = document.querySelector("#request-asset-name");
   const requestMessage = document.querySelector("#request-message");
   const downloadMessage = document.querySelector("#download-message");
@@ -173,8 +172,6 @@ function startCatalog() {
     detailTags.replaceChildren(...asset.tags.map(makeTag));
     detailSource.href = asset.sourceUrl;
     const ready = available.has(asset.id);
-    detailAvailability.textContent = ready ? "Có tệp tải · cần mã đã duyệt" : "Chưa có tệp tải";
-    detailAvailability.classList.toggle("is-ready", ready);
     downloadButton.disabled = !ready;
     downloadButton.setAttribute("aria-disabled", String(!ready));
     document.querySelector("#download-help").textContent = ready
