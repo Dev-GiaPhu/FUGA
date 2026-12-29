@@ -90,7 +90,7 @@
       <h2>Thiết lập lần đầu</h2>
       <p>Trong Cloudflare, mở <strong>Workers &amp; Pages → free-games-messenger → Settings → Variables and Secrets</strong>. Thêm một secret tên <code>GAME_ASSETS_ADMIN_KEY</code> và đặt mã riêng của bạn. Dùng chính mã đó để đăng nhập ở phía trên.</p>
       <p>Apps Script đọc bảng AssetMap riêng và gửi danh sách gói về website. Trong Cloudflare, đặt secret <code>GAME_ASSETS_DRIVE_BRIDGE_URL</code> (URL Web app) và <code>GAME_ASSETS_DRIVE_BRIDGE_KEY</code>. Trong Apps Script → Script properties, đặt <code>FGAS_ASSET_SHEET_ID</code>, <code>FGAS_ASSET_BRIDGE_TOKEN</code> (cùng giá trị với secret Worker) và <code>FGAS_ASSET_WORKER_SYNC_URL</code>. Triển khai Web app chạy bằng tài khoản của bạn, rồi chạy <code>installAssetWebsiteSync()</code> một lần.</p>
-      <p>Khi duyệt, quyền Drive chỉ được cấp cho Gmail trong đơn trong 24 giờ. Nút <strong>Mở Gmail để gửi</strong> tạo thư nháp để bạn kiểm tra rồi bấm Gửi. Có thể thu hồi quyền bất cứ lúc nào.</p>
+      <p>Để tải được tệp, hãy cấp quyền Người xem cho tài khoản đọc riêng của website trên thư mục gói và lưu thông tin tài khoản đó trong Cloudflare. Người xin không được cấp quyền Drive. Khi duyệt, website tạo mã tải 24 giờ; nút <strong>Mở Gmail để gửi</strong> tạo thư nháp cho bạn kiểm tra. Thu hồi mã sẽ chặn các lượt tải tiếp theo.</p>
     </section>
     <section id="admin-dashboard" hidden>
       <div class="admin-dashboard-head"><div><p class="eyebrow">QUẢN LÝ THƯ VIỆN</p><h2>Yêu cầu sử dụng</h2></div><button id="admin-logout" class="button button-quiet" type="button">Đăng xuất</button></div>
