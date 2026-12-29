@@ -795,7 +795,10 @@ async function startAdmin() {
       const blocked = result.blocked ? " " + result.blocked + " tệp nằm trong thư mục dùng chung nên chưa thể khóa." : "";
       setMessage(fileMessage,"Đã đồng bộ " + result.configured + " tệp; thêm " + result.created + " tài nguyên mới." + extra + blocked,result.blocked ? "error" : "success");
     } catch (error) {
-      setMessage(fileMessage,error.message,"error");
+      const message = /KV put\(\) limit exceeded for the day/i.test(error.message)
+        ? "Hệ thống lưu trữ đã hết lượt cập nhật trong hôm nay. Hệ thống sẽ tự thử lại khi lượt được làm mới."
+        : error.message;
+      setMessage(fileMessage,message,"error");
     } finally {
       button.disabled = false;
     }
