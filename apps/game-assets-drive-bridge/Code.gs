@@ -251,3 +251,20 @@ function safeMessage_(error) {
 function json_(value) {
   return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
 }
+
+function scheduleAssetWebsiteQuotaRetry() {
+  const handler = "syncAssetWebsiteAfterQuotaReset";
+  ScriptApp.getProjectTriggers()
+    .filter(trigger => trigger.getHandlerFunction() === handler)
+    .forEach(trigger => ScriptApp.deleteTrigger(trigger));
+  ScriptApp.newTrigger(handler).timeBased().after(15 * 60 * 60 * 1000).create();
+  return "Đã lên lịch thử lại một lần sau khi lượt lưu hằng ngày được làm mới.";
+}
+
+function syncAssetWebsiteAfterQuotaReset() {
+  const handler = "syncAssetWebsiteAfterQuotaReset";
+  ScriptApp.getProjectTriggers()
+    .filter(trigger => trigger.getHandlerFunction() === handler)
+    .forEach(trigger => ScriptApp.deleteTrigger(trigger));
+  syncAssetWebsite();
+}
