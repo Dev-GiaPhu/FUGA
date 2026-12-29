@@ -42,6 +42,12 @@ function setMessage(element, text, kind = "") {
 }
 
 function setupThemeToggle() {
+  const brandLogo = document.querySelector(".brand-logo");
+  if (brandLogo) {
+    const showLogo = () => { if (brandLogo.naturalWidth > 0) brandLogo.classList.add("is-ready"); };
+    if (brandLogo.complete) showLogo();
+    else brandLogo.addEventListener("load", showLogo, { once: true });
+  }
   const toggle = document.querySelector("#theme-toggle");
   const label = document.querySelector("#theme-label");
   const meta = document.querySelector('meta[name="theme-color"]');
