@@ -70,7 +70,9 @@ function createCard(site){
  // The card uses a fixed 4:3 image slot defined in sites.js.
  // Upload PNG files at the listed paths: no additional code edits required.
  // Missing/unavailable files fall back to the existing illustrative tiles.
- if(typeof site.cover==="string"&&/^\/ecosystem\/covers\/[a-z0-9_-]+\.(png|jpe?g|webp|avif)$/i.test(site.cover)){
+ const isLocalCover=typeof site.cover==="string"&&/^\/ecosystem\/covers\/[a-z0-9_-]+\.(png|jpe?g|webp|avif)$/i.test(site.cover);
+ const isAssetLibraryCover=site.cover==="https://assets.fgassets.id.vn/game-assets-cover-hero-v2.webp";
+ if(isLocalCover||isAssetLibraryCover){
   const image=node("img","site-cover-image");
   image.src=site.cover;
   image.alt="";
