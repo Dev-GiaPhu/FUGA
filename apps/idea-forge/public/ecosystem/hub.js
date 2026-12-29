@@ -1,4 +1,4 @@
-import {SITES} from "./sites.js?v=2.4.4";
+import {SITES} from "./sites.js?v=2.4.5";
 
 /* FG Assets Hub — minimal, accessible directory. Add sites in sites.js. */
 const get=id=>document.getElementById(id);
