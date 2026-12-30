@@ -94,6 +94,8 @@ function startCatalog() {
   const detailSource = document.querySelector("#detail-source");
   const requestAssetName = document.querySelector("#request-asset-name");
   const requestMessage = document.querySelector("#request-message");
+  const requestSuccess = document.querySelector("#request-success");
+  const requestSuccessAsset = document.querySelector("#request-success-asset");
   const downloadMessage = document.querySelector("#download-message");
   const requestForm = document.querySelector("#request-form");
   const downloadForm = document.querySelector("#download-form");
@@ -368,6 +370,10 @@ function startCatalog() {
     requestDialog.querySelector("#request-asset-name").textContent = selectedAsset.name;
     requestForm.reset();
     clearRequestErrors();
+    requestForm.hidden = false;
+    requestSuccess.hidden = true;
+    requestMessage.hidden = false;
+    requestSuccessAsset.textContent = "";
     setMessage(requestMessage, "");
     detailDialog.close();
     requestDialog.showModal();
@@ -434,7 +440,7 @@ function startCatalog() {
     setMessage(requestMessage, "Đang gửi yêu cầu…");
     const form = new FormData(requestForm);
     try {
-      const result = await fetchJson("/requests", {
+      await fetchJson("/requests", {
         method: "POST",
         body: JSON.stringify({
           assetId: selectedAsset.id,
@@ -448,7 +454,11 @@ function startCatalog() {
       });
       requestForm.reset();
       clearRequestErrors();
-      setMessage(requestMessage, result.message + " Mã đơn: " + result.requestId, "success");
+      requestForm.hidden = true;
+      requestMessage.hidden = true;
+      requestSuccessAsset.textContent = selectedAsset.name;
+      requestSuccess.hidden = false;
+      requestSuccess.focus();
     } catch (error) {
       setMessage(requestMessage, error.message, "error");
     } finally {
