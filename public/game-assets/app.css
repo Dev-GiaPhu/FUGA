@@ -101,13 +101,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .asset-card { min-width: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--asset-card); border: 1px solid #e3dfd9; border-radius: var(--asset-radius); box-shadow: 0 3px 12px rgba(34, 27, 23, .035); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
 .asset-card:hover { transform: translateY(-3px); border-color: #d2b2a1; box-shadow: 0 12px 24px rgba(34, 27, 23, .1); }
 .asset-card-open { display: flex; flex: 1; flex-direction: column; padding: 0; text-align: left; background: transparent; border: 0; }
-.asset-card-image-wrap { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; display: block; background: #e6e1da; }
-.asset-card-image { width: 100%; height: 100%; display: block; object-fit: cover; transition: transform .28s ease; }
+.asset-card-image-wrap { width: 100%; aspect-ratio: 16 / 9; position: relative; overflow: hidden; display: block; flex: none; background: #e6e1da; }
+.asset-card-image { width: 100%; height: 100%; position: absolute; inset: 0; display: block; object-fit: cover; object-position: center; transition: transform .28s ease; }
 .asset-card:hover .asset-card-image { transform: scale(1.035); }
 .asset-card-body { min-height: 132px; padding: 15px 15px 10px; display: flex; flex: 1; flex-direction: column; align-items: flex-start; }
 .card-tag-row, .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag { padding: 4px 8px; color: #615a54; background: #f0eeea; border-radius: 5px; font-size: 11px; line-height: 1.25; font-weight: 700; }
 .asset-card-title { width: 100%; margin: 10px 0 0; color: #24211f; font-size: 15px; line-height: 1.42; letter-spacing: -.02em; font-weight: 760; }
+.asset-card-contributor { margin-top: 6px; color: var(--asset-orange-dark); font-size: 12px; line-height: 1.4; font-weight: 700; }
 .asset-card-subtitle { margin: auto 0 0; padding-top: 10px; color: #817b75; font-size: 12px; }
 .asset-card-footer { padding: 0 15px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .availability-label { display: inline-flex; align-items: center; gap: 6px; color: #77716a; font-size: 12px; line-height: 1.25; }
