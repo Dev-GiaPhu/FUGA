@@ -1,4 +1,4 @@
-import {SITES} from "./sites.js?v=2.4.6";
+import {SITES} from "./sites.js?v=2.4.7";
 
 /* FG Assets Hub — minimal, accessible directory. Add sites in sites.js. */
 const get=id=>document.getElementById(id);
@@ -78,7 +78,6 @@ function createCard(site){
   image.alt="";
   image.loading="lazy";
   image.decoding="async";
-  if(site.id==="assets")image.style.objectPosition="82% center";
   image.addEventListener("load",()=>showcase.classList.add("has-image"),{once:true});
   image.addEventListener("error",()=>image.remove(),{once:true});
   showcase.append(image);
