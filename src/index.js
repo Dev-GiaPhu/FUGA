@@ -149,6 +149,8 @@ export default {
             "script-src 'self'; " +
             "connect-src 'self'; " +
             "img-src 'self' https: data:; " +
+            "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; " +
+            "media-src 'self' https://assetstore.unity.com https://marketplace.unity.com https://assetstorev1-prd-cdn.unity3d.com https://itch.io https://*.itch.io https://*.itch.zone https://syntystore.com https://www.syntystore.com https://cdn.shopify.com https://fab.com https://www.fab.com https://*.fab.com https://video.wixstatic.com; " +
             "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests");
           headers.set("X-Frame-Options", "DENY");
           headers.set("Cross-Origin-Opener-Policy", "same-origin");
