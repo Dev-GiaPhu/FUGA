@@ -293,20 +293,24 @@ test("hub resolves homepage aliases without 404",async()=>{
 });
 
 
-test("minimal hub includes only brand, theme toggle and website directory",()=>{
+test("hub homepage uses a branded hero and a three-site directory",()=>{
  const html=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
  const css=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
  const js=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
  assert.match(html,/FG Assets — Game, tài nguyên và công cụ/);
- assert.doesNotMatch(html,/Hệ sinh thái/);
- assert.match(html,/src="\/logo.png"/);
+ assert.doesNotMatch(html,/hệ sinh thái/i);
+ assert.match(html,/class="hub-utility"/);
+ assert.match(html,/class="landing-hero"/);
+ assert.match(html,/class="landing-hero-art"/);
+ assert.match(html,/class="landing-cta" href="#siteGrid"/);
+ assert.match(html,/Sáng tạo game,/);
  assert.match(html,/id="siteGrid"/);
  assert.match(html,/id="themeToggle"/);
  assert.match(html,/Giao diện sáng/);
  assert.match(html,/href="\/ecosystem\/hub\.css(?:\?v=[\d.]+)?"/);
  assert.match(html,/src="\/ecosystem\/hub\.js(?:\?v=[\d.]+)?"/);
  assert.doesNotMatch(html,/class="hero"|id="about"|id="next"|class="filters"|id="searchInput"/);
- assert.doesNotMatch(html,/primary-nav|mobile-nav|menuToggle|hero-art|section-intro/);
+ assert.doesNotMatch(html,/primary-nav|mobile-nav|menuToggle|class="hero-art"|section-intro/);
  assert.match(css,/:root\[data-theme="dark"\]/);
  assert.match(css,/--accent: #ee6331/);
  assert.match(css,/@media \(max-width: 470px\)/);
@@ -592,7 +596,7 @@ test("hub footer uses a right-aligned version instead of an invented slogan",()=
  const idea=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  assert.doesNotMatch(hub,/ONE ECOSYSTEM\. DISTINCT IDEAS\./);
  assert.match(hub,/<span class="footer-version">FG&amp;UA <strong>V1\.9\.__FG_HUB_BUILD__<\/strong><\/span>/);
- assert.match(idea,/© IdeaForge · V2\.4\.2/);
+ assert.match(idea,/© IdeaForge · V2\.4\.__FG_IDEA_BUILD__/);
  const css=readFileSync(new URL("../public/fg-design-system.css",import.meta.url),"utf8");
  assert.match(css,/--fg-hero-display-font:"Be Vietnam Pro"/);
  assert.match(css,/html\[data-site="ideaforge"\] \.hero\.hero-clean h1/);
@@ -757,7 +761,7 @@ test("three ecosystem homepage cards ship their own local 4:3 WebP covers",async
  assert.match(css,/aspect-ratio:4\/3/);
  assert.match(css,/\.site-cover-image\s*\{/);
  assert.match(css,/object-fit:cover/);
- assert.match(js,/image\.addEventListener\("error",\(\)=>image\.remove\(\)/);
+ assert.match(js,/image\.addEventListener\("error",\(\)=>\{image\.remove\(\);showcase\.classList\.add\("cover-missing"\);\}/);
  assert.match(js,/showcase\.classList\.add\("has-image"\)/);
  for(const file of ["free-games.webp","idea-forge.webp","game-assets.webp"]){
   const path="/ecosystem/covers/"+file;
@@ -866,7 +870,7 @@ test("GDD and ecosystem cache-bust the changed editor modules and styles",()=>{
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
  assert.match(html,/src="\/js\/app\.js\?v=2\.4\.2(?:&amp;rev=\d+)?"/);
  assert.match(html,/href="\/gdd-richtext\.css\?v=2\.4\.2(?:&amp;rev=\d+)?"/);
- assert.match(hub,/href="\/ecosystem\/hub\.css\?v=2\.3\.2"/);
+ assert.match(hub,/href="\/ecosystem\/hub\.css\?v=2\.4\.8"/);
  assert.match(app,/from "\.\/gdd-document\.js\?v=2\.4\.2"/);
 });
 test("PDF progress overlay exists and provides a popup-blocked fallback",()=>{
