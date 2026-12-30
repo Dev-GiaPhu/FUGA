@@ -4,6 +4,8 @@
 
 Đây là phần nền dùng chung cho bốn website. Các trang hiện tại vẫn hoạt động theo cách cũ; đăng nhập, nạp PayOS, mua asset bằng đơn vị ảo và minigame chưa được bật. Không có giá, tỷ lệ quy đổi hay gói nạp mặc định trong cơ sở dữ liệu.
 
+Migration `0002_platform_core.sql` đã được thêm vào mã nguồn nhưng chưa áp dụng lên D1. Lần chạy thử cho thấy Cloudflare API token trong GitHub Actions không có quyền truy cập API D1 (mã 7403), nên mình đã bỏ bước migration khỏi deploy tự động để không chặn các website đang hoạt động. Cần cấp quyền D1 cho token rồi mới chạy migration.
+
 ## Các website
 
 | Website | Vai trò |
