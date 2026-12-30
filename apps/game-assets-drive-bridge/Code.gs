@@ -80,7 +80,7 @@ function sendApprovalEmail_(input) {
   const htmlBody = '<!doctype html><html lang="vi"><body style="margin:0;background:#111113;color:#f5f3f1;font-family:Arial,Helvetica,sans-serif;padding:24px 12px">' +
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:640px;margin:0 auto;background:#1c1c1f;border:1px solid #39383b;border-radius:16px;overflow:hidden">' +
     '<tr><td style="padding:28px 34px;border-bottom:1px solid #363538"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>' +
-    '<td width="48" height="48" align="center" valign="middle" style="width:48px;height:48px;background:#ff7443;border-radius:12px;color:#fff;font-size:19px;font-weight:800">FG</td>' +
+    '<td width="48" height="48" align="center" valign="middle" style="width:48px;height:48px"><img src="https://assets.fgassets.id.vn/logo.png" width="48" height="48" alt="FG Assets" style="display:block;width:48px;height:48px;border:0;border-radius:10px"></td>' +
     '<td style="padding-left:14px;color:#f8f6f4;font-size:17px;font-weight:700">FG Assets<small style="display:block;margin-top:4px;color:#aaa6a3;font-size:11px;letter-spacing:1.3px">THƯ VIỆN TÀI NGUYÊN GAME</small></td>' +
     '</tr></table></td></tr><tr><td style="padding:34px">' +
     '<p style="margin:0 0 10px;color:#ff956e;font-size:12px;font-weight:700;letter-spacing:1.5px">THÔNG BÁO KẾT QUẢ</p>' +
