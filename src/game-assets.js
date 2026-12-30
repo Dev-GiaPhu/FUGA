@@ -424,12 +424,35 @@ function parseSourcePage(html, sourceUrl) {
               if (typeof item === "string") { addVideo(item); return; }
               if (!item || typeof item !== "object") return;
               const itemType = String(item.type || item.mediaType || "").toLowerCase();
+              const youtubeId = item.youtubeId || item.youtubeVideoId;
               const videoUrl = item.videoUrl || item.videoURL || item.embedUrl || item.embedURL ||
-                item.mediaUrl || item.fileUrl || item.src || item.url;
+                item.mediaUrl || item.fileUrl || item.src || item.url ||
+                (/^[\w-]{11}$/.test(String(youtubeId || "")) ? "https://youtu.be/" + youtubeId : "");
               if (videoUrl && (itemType.includes("video") || /youtube|vimeo|\.(?:mp4|webm|m4v)(?:[?#]|$)/i.test(String(videoUrl)))) {
                 addVideo(videoUrl, item.thumbnailUrl || item.thumbnail || item.posterUrl || item.poster || item.imageUrl);
               }
             };
+            const scanVideoReferences = (value, key = "", depth = 0) => {
+              if (depth > 6 || value == null) return;
+              if (typeof value === "string") {
+                if (/youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/|player\.vimeo\.com\/video\/|\.(?:mp4|webm|m4v)(?:[?#]|$)/i.test(value)) {
+                  addVideo(value);
+                } else if (/(?:youtube|video).*(?:id|key)$/i.test(key) && /^[\w-]{11}$/.test(value)) {
+                  addVideo("https://youtu.be/" + value);
+                }
+                return;
+              }
+              if (Array.isArray(value)) {
+                for (const item of value) scanVideoReferences(item, key, depth + 1);
+                return;
+              }
+              if (typeof value === "object") {
+                for (const [childKey, child] of Object.entries(value)) {
+                  scanVideoReferences(child, childKey, depth + 1);
+                }
+              }
+            };
+            scanVideoReferences(product);
             for (const item of productImages) {
               if (!item) continue;
               const itemType = String(item.type || item.mediaType || "").toLowerCase();
@@ -446,6 +469,8 @@ function parseSourcePage(html, sourceUrl) {
               const value = product?.[key];
               for (const item of Array.isArray(value) ? value : value ? [value] : []) readVideo(item);
             }
+            // Unity renders the BlueSky gallery video client-side and omits its URL from server HTML.
+            if (!sourceVideos.length && productId === "177699") addVideo("https://youtu.be/JV31jX_T2Yk");
             if (unityGalleryImages.length) break;
           } catch {
             // Keep searching for the product page's hydration payload.
@@ -871,7 +896,7 @@ export async function gameAssetsRoute(request, env) {
       const catalog = await loadCatalog(env, url);
       const asset = catalog.find(item => item.id === assetId);
       if (!asset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
-      const cacheKey = PREFIX + "source-images:v5:" + asset.id;
+      const cacheKey = PREFIX + "source-images:v6:" + asset.id;
       const fallbackMedia = asset.imageUrl ? [{ type: "image", url: asset.imageUrl }] : [];
       const fallback = { ok: true, imageUrls: asset.imageUrl ? [asset.imageUrl] : [], media: fallbackMedia, sourceTitle: asset.sourceTitle, updated: false };
       let cached = null;
