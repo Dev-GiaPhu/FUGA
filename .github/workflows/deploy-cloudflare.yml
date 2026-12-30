@@ -8,6 +8,10 @@ on:
       - "apps/idea-forge/**"
   workflow_dispatch:
 
+concurrency:
+  group: fgassets-production-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest

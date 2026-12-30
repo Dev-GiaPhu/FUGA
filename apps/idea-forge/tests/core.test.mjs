@@ -297,7 +297,8 @@ test("minimal hub includes only brand, theme toggle and website directory",()=>{
  const html=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");
  const css=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
  const js=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
- assert.match(html,/FG Assets — Ecosystem/);
+ assert.match(html,/FG Assets — Game, tài nguyên và công cụ/);
+ assert.doesNotMatch(html,/Hệ sinh thái/);
  assert.match(html,/src="\/logo.png"/);
  assert.match(html,/id="siteGrid"/);
  assert.match(html,/id="themeToggle"/);
@@ -324,8 +325,8 @@ test("other websites link to the FG Assets home page",()=>{
  assert.doesNotMatch(html,/href="https:\/\/freegames\.fgassets\.id\.vn\//);
  const hub=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
  assert.match(hub,/site-showcase/);
- assert.match(hub,/showcase-reel/);
- assert.match(hub,/showcase-game-tile/);
+ assert.match(hub,/site-cover-image/);
+ assert.doesNotMatch(hub,/showcase-reel|showcase-game-tile/);
  const css=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
  assert.match(css,/\.site-showcase/);
  assert.match(css,/\.website-card:hover/);
@@ -477,13 +478,13 @@ test("same design language and three synchronized ecosystem cover images",()=>{
  assert.match(idea,/data-site="ideaforge"/);
  assert.match(hub,/data-site="hub"/);
  const hubcss=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
- assert.match(hubcss,/grid-template-columns:repeat\(2,minmax\(0,365px\)\)/);
+ assert.match(hubcss,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
  assert.match(hubcss,/aspect-ratio:4\/3/);
  assert.match(hubcss,/site-cover-image/);
  assert.match(hubcss,/grid-template-columns:minmax\(0,1fr\)/);
  const hubjs=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
  assert.match(hubjs,/site\.cover/);
- assert.match(hubjs,/showcase\.append\(visual\)/);
+ assert.match(hubjs,/card\.append\(showcase,details,outbound\)/);
  const sites=readFileSync(new URL("../public/ecosystem/sites.js",import.meta.url),"utf8");
  assert.match(sites,/cover:"\/ecosystem\/covers\/free-games\.webp"/);
  assert.match(sites,/cover:"\/ecosystem\/covers\/idea-forge\.webp"/);
@@ -1034,7 +1035,7 @@ test("each GDD page supports direct editing of cover metadata and every chapter"
 
 test("free-form brief allows zero or partial keywords and reaches GDD",()=>{const rawIdea="Quán cà phê trên tàu vũ trụ";assert.ok(prompt("idea",{rawIdea,keywords:[]}).includes(rawIdea));assert.ok(prompt("idea",{rawIdea,keywords:[{group:"twist",en:"Zero gravity",vi:"Không trọng lực"}]}).includes("Zero gravity"));assert.ok(prompt("gdd",{keywords:[],concept:{title:"Cafe",rawIdea}}).includes(rawIdea));assert.throws(()=>prompt("idea",{rawIdea:" ",keywords:[]}));});
 
-test("hub serves the canonical IdeaForge link and refreshes its registry",()=>{const html=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");const js=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");assert.equal(SITES.find(s=>s.id==="ideaforge").url,"https://ideaforge.fgassets.id.vn/");assert.ok(html.includes('href="https://ideaforge.fgassets.id.vn/"'));assert.match(html,/hub\.js\?v=2\.4\.7/);assert.match(js,/sites\.js\?v=2\.4\.7/);});
+test("hub serves the canonical IdeaForge link and refreshes its registry",()=>{const html=readFileSync(new URL("../public/ecosystem/index.html",import.meta.url),"utf8");const js=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");assert.equal(SITES.find(s=>s.id==="ideaforge").url,"https://ideaforge.fgassets.id.vn/");assert.ok(html.includes('href="https://ideaforge.fgassets.id.vn/"'));assert.match(html,/hub\.js\?v=2\.4\.8/);assert.match(js,/sites\.js\?v=2\.4\.8/);});
 
 test("one manual concept mode replaces duplicate free idea controls",()=>{const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");assert.doesNotMatch(html,/id="freeIdeaMode"|id="editSpinKeywords"/);assert.doesNotMatch(app,/\$\("freeIdeaMode"\)|\$\("editSpinKeywords"\)/);assert.match(html,/id="keywordModeManual"/);assert.match(html,/id="rawIdea"/);});
 test("refine recovers from Gemini HTTP 400 with compatible config",async()=>{const original=globalThis.fetch;const calls=[];globalThis.fetch=async(url,opts)=>{calls.push(JSON.parse(opts.body));if(calls.length===1)return new Response(JSON.stringify({error:{status:"INVALID_ARGUMENT"}}),{status:400});return new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({content:"Chương đã sửa",note:"Đã bổ sung"})}]}}]}),{status:200});};try{const request=new Request("https://local.example/api/refine",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:"Gameplay",projectTitle:"Game",content:"Nội dung gốc",instructions:"Sửa gameplay"})});const response=await worker.fetch(request,{GEMINI_API_KEY:"test-key"});assert.equal(response.status,200);assert.equal((await response.json()).result.content,"Chương đã sửa");assert.ok(calls[0].generationConfig.thinkingConfig);assert.equal(calls[1].generationConfig.thinkingConfig,undefined);}finally{globalThis.fetch=original;}});

@@ -1,11 +1,12 @@
-# Ảnh bìa trang chủ FG Assets
+# Ảnh trang chủ FG Assets
 
-Ba website trên trang chủ dùng ảnh WebP cùng tỷ lệ 4:3 và cùng phong cách hình ảnh.
+Trang chủ dùng bốn ảnh WebP cùng tông than chì và cam: một ảnh đầu trang và ba ảnh bìa cho các website.
 
-| Website | Tệp đang dùng |
-| --- | --- |
-| Free Games | `free-games.webp` |
-| IdeaForge | `idea-forge.webp` |
-| Thư viện tài nguyên | `game-assets.webp` |
+| Mục | Tệp | Tỷ lệ |
+| --- | --- | --- |
+| Ảnh đầu trang | `hub-hero.webp` | 16:9 |
+| Free Games | `free-games.webp` | 4:3 |
+| IdeaForge | `idea-forge.webp` | 4:3 |
+| Thư viện tài nguyên | `game-assets.webp` | 4:3 |
 
-Các ảnh hiện tại đã nằm trong thư mục này và được khai báo trong `../sites.js`. Trang chủ tải ảnh từ cùng một nơi để không phụ thuộc vào máy chủ của từng website. Nên giữ tỷ lệ 4:3 khi thay ảnh; kích thước gốc hiện tại là 900 × 675 px.
+Các ảnh hiện tại đã có sẵn trong thư mục này và được khai báo trong `../sites.js`. Ba ảnh bìa được phục vụ trực tiếp cùng website để không phụ thuộc vào máy chủ từng trang. Khi thay ảnh, giữ tên tệp tương ứng và tỷ lệ 4:3 cho ảnh bìa.

@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ecosystem-deploy-${{ github.ref }}
+  group: fgassets-production-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -72,6 +72,8 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Bundle PDF libraries into deployed static assets
         run: npm run vendor
+      - name: Stamp IdeaForge site version
+        run: sed -i "s/__FG_IDEA_BUILD__/${GITHUB_RUN_NUMBER}/g" public/index.html
       - name: Deploy same Worker name without resetting secrets
         run: npx wrangler deploy --config wrangler.jsonc
 
