@@ -653,7 +653,8 @@ function normalizePublicAsset(value) {
     sourceUrl,
     imageUrl,
     imageUrls,
-    packageName: cleanText(value.packageName, 180) || cleanText(value.name, 180) || "Tài nguyên game"
+    packageName: cleanText(value.packageName, 180) || cleanText(value.name, 180) || "Tài nguyên game",
+    contributor: cleanText(value.contributor, 100)
   };
 }
 
@@ -980,7 +981,8 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
       asset=normalizePublicAsset({...old,name:name||old.name,type:category||old.type,
         tags:category?[...new Set([...(old.tags||[]),...category.split(/[,|/]/).map(x=>cleanText(x,28)).filter(Boolean)])]:old.tags,
         packageName:packageName||old.packageName,sourceUrl:source?.href||old.sourceUrl,
-        sourceTitle:cleanText(entry.sourceTitle,100)||old.sourceTitle,imageUrl:cover||old.imageUrl,imageUrls:images});
+        sourceTitle:cleanText(entry.sourceTitle,100)||old.sourceTitle,imageUrl:cover||old.imageUrl,imageUrls:images,
+        contributor:Object.prototype.hasOwnProperty.call(entry,"contributor")?cleanText(entry.contributor,100):old.contributor});
       if(!asset){unmatched.push(packageName||name);continue;}
       next[index]=asset; changed=changed||JSON.stringify(asset)!==JSON.stringify(old);
     } else {
@@ -988,7 +990,8 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
       const tags=[...new Set(category.split(/[,|/]/).map(x=>cleanText(x,28)).filter(Boolean))];
       asset=normalizePublicAsset({id:"a_"+randomToken(9),name,packageName:packageName||name,
         type:tags[0]||"Tài nguyên game",tags:tags.length?tags:["Tài nguyên game"],
-        sourceTitle:cleanText(entry.sourceTitle,100)||source.hostname,sourceUrl:source.href,imageUrl:cover,imageUrls:[cover]});
+        sourceTitle:cleanText(entry.sourceTitle,100)||source.hostname,sourceUrl:source.href,imageUrl:cover,imageUrls:[cover],
+        contributor:cleanText(entry.contributor,100)});
       if(!asset){unmatched.push(packageName||name);continue;}
       next.push(asset);created++;changed=true;
     }
