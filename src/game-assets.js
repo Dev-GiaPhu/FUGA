@@ -128,6 +128,34 @@ async function validAdminSession(request, env) {
 const D1_TOMBSTONE = "__FGAS_D1_DELETED_V1__";
 const D1_LIST_PAGE_SIZE = 500;
 
+export async function consumeDownloadGrantOnce(database, grantKey, assetId, email, ticketHash) {
+  if (!database?.prepare) return false;
+  const now = Date.now();
+  const result = await database.prepare(
+    "UPDATE game_asset_records " +
+    "SET value = json_set(value, '$.usedAt', ?, '$.ticketHash', ?) " +
+    "WHERE key = ? AND value <> ? AND json_valid(value) " +
+    "AND (expires_at IS NULL OR expires_at > ?) " +
+    "AND json_extract(value, '$.usedAt') IS NULL " +
+    "AND (json_extract(value, '$.ticketHash') IS NULL OR json_extract(value, '$.ticketHash') = '') " +
+    "AND json_extract(value, '$.revokedAt') IS NULL " +
+    "AND json_extract(value, '$.assetId') = ? " +
+    "AND json_extract(value, '$.email') = ? " +
+    "AND julianday(json_extract(value, '$.expiresAt')) > julianday(?) " +
+    "RETURNING value"
+  ).bind(
+    now,
+    String(ticketHash),
+    String(grantKey),
+    D1_TOMBSTONE,
+    now,
+    String(assetId),
+    String(email),
+    new Date(now).toISOString()
+  ).first();
+  return Boolean(result?.value);
+}
+
 function createD1AssetStore(database, legacyStore) {
   return {
     async get(key) {
@@ -1276,6 +1304,7 @@ export async function gameAssetsRoute(request, env) {
         if (!equalSecret(grantHash, requestRecord.grantHash)) return responseJson({ ok: false, error: "Mã này không còn là mã hiện hành của đơn." }, 403);
         const grant = await readJson(store, PREFIX + "grant:" + grantHash);
         const expiry = Date.parse(grant?.expiresAt || "");
+        if (grant?.usedAt) return responseJson({ ok: false, error: "Mã này đã được sử dụng; hãy cấp mã mới nếu cần tải lại." }, 410);
         if (!grant || grant.revokedAt || grant.requestId !== requestId || grant.assetId !== requestRecord.assetId ||
             grant.email !== requestRecord.email || !Number.isFinite(expiry) || expiry <= Date.now()) {
           return responseJson({ ok: false, error: "Mã đã hết hạn hoặc bị thu hồi." }, 410);
@@ -1325,7 +1354,7 @@ export async function gameAssetsRoute(request, env) {
           }
           if (!password) return responseJson({ ok: false, error: "Không thể tạo mã mới lúc này. Hãy thử lại." }, 503);
           const expiresAt=new Date(Date.now()+DAY_SECONDS*1000).toISOString();
-          await writeJson(store,PREFIX+"grant:"+grantHash,{requestId,assetId:record.assetId,email:record.email,expiresAt,revokedAt:null},DAY_SECONDS);
+          await writeJson(store,PREFIX+"grant:"+grantHash,{requestId,assetId:record.assetId,email:record.email,expiresAt,revokedAt:null,usedAt:null,ticketHash:""},DAY_SECONDS);
           const updated={...record,status:"approved",grantHash,expiresAt,updatedAt:new Date().toISOString()};
           await writeJson(store,requestKey,updated,180*DAY_SECONDS);
           let emailSent = false;
@@ -1412,6 +1441,11 @@ export async function gameAssetsRoute(request, env) {
         if (attempt.blocked) return responseJson({ ok: false, error: "Bạn đã nhập sai quá nhiều lần. Hãy đợi " + Math.ceil(attempt.retryAfter / 60) + " phút rồi thử lại." }, 429, { "Retry-After": String(attempt.retryAfter) });
         return responseJson({ ok: false, error: "Mã không hợp lệ, đã hết hạn hoặc đã bị thu hồi" }, 403);
       }
+      if (grant.usedAt) return responseJson({ ok: false, error: "Mã tải này đã được dùng. Hãy liên hệ quản trị nếu cần cấp mã mới." }, 410);
+      if (!env.FG_ASSET_DB?.prepare) return responseJson({ ok: false, error: "Không thể xác nhận mã dùng một lần lúc này. Hãy thử lại sau." }, 503);
+      if (!await rateLimit(store, "download-ticket:" + grantHash, 3, 15 * 60)) {
+        return responseJson({ ok: false, error: "Bạn đã tạo quá nhiều phiên tải. Hãy thử lại sau 15 phút." }, 429, { "Retry-After": "900" });
+      }
       await clearDownloadFailures(store, clientIp, email, assetId);
       const file = await readJson(store, PREFIX + "file:" + assetId);
       if (!file) return responseJson({ ok: false, error: "Tệp tải xuống hiện chưa sẵn sàng" }, 404);
@@ -1436,10 +1470,13 @@ export async function gameAssetsRoute(request, env) {
       if (!ticketRecord || ticketRecord.assetId !== assetId || !Number.isFinite(Number(ticketRecord.expiresAt)) || Number(ticketRecord.expiresAt) <= Date.now()) {
         return responseJson({ ok: false, error: "Phiên tải xuống đã hết hạn" }, 401);
       }
-      const grant = await readJson(store, PREFIX + "grant:" + ticketRecord.grantHash);
+      let grant = await readJson(store, PREFIX + "grant:" + ticketRecord.grantHash);
       const grantExpiry = Date.parse(grant?.expiresAt || "");
       if (!grant || grant.revokedAt || grant.assetId !== assetId || !Number.isFinite(grantExpiry) || grantExpiry <= Date.now()) {
         return responseJson({ ok: false, error: "Quyền tải xuống đã hết hạn hoặc bị thu hồi" }, 403);
+      }
+      if (grant.usedAt && grant.ticketHash !== ticketHash) {
+        return responseJson({ ok: false, error: "Mã tải này đã được dùng. Hãy liên hệ quản trị nếu cần cấp mã mới." }, 410);
       }
       const file = await readJson(store, PREFIX + "file:" + assetId);
       if (!file) return responseJson({ ok: false, error: "Tệp tải xuống hiện chưa sẵn sàng" }, 404);
@@ -1459,6 +1496,31 @@ export async function gameAssetsRoute(request, env) {
           "Cache-Control":"private,no-store,max-age=0"
         }});
         return responseJson({ok:false,error:"Google Drive chưa thể gửi tệp về website. Vui lòng thử lại sau."},503);
+      }
+      if (!grant.usedAt) {
+        let claimed = false;
+        try {
+          claimed = await consumeDownloadGrantOnce(
+            env.FG_ASSET_DB,
+            PREFIX + "grant:" + ticketRecord.grantHash,
+            assetId,
+            grant.email,
+            ticketHash
+          );
+        } catch {
+          await upstream.body?.cancel();
+          return responseJson({ ok: false, error: "Không thể xác nhận lượt tải một lần. Hãy thử lại sau." }, 503);
+        }
+        if (!claimed) {
+          const latest = await readJson(store, PREFIX + "grant:" + ticketRecord.grantHash);
+          if (!latest?.usedAt || latest.ticketHash !== ticketHash || latest.revokedAt || latest.assetId !== assetId) {
+            await upstream.body?.cancel();
+            return responseJson({ ok: false, error: "Mã tải này đã được dùng. Hãy liên hệ quản trị nếu cần cấp mã mới." }, 410);
+          }
+          grant = latest;
+        } else {
+          grant = { ...grant, usedAt: Date.now(), ticketHash };
+        }
       }
       const headers=new Headers({
         "Content-Type":upstream.headers.get("Content-Type")||"application/octet-stream",
