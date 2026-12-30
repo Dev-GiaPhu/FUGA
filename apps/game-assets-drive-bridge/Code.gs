@@ -67,6 +67,7 @@ function sendApprovalEmail_(input) {
     "Yêu cầu sử dụng “" + assetName + "” đã được duyệt.",
     "Mã tải: " + code,
     "Có hiệu lực đến: " + expiryLabel + " (giờ Việt Nam).",
+    "Mã chỉ dùng một lần để mở một phiên tải; cùng phiên có thể tiếp tục trong 2 phút để hoàn tất.",
     "",
     "Mở tài nguyên đã duyệt: " + assetUrl,
     "Nhập đúng Gmail trong đơn cùng mã gồm 6 chữ số để tải.",
@@ -91,14 +92,14 @@ function sendApprovalEmail_(input) {
     (safeRequestId ? '<p style="margin:9px 0 0;color:#a9a4a0;font-size:12px">Mã yêu cầu: ' + safeRequestId + '</p>' : '') +
     '</td></tr></table>' +
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 12px;background:#2b211d;border:1px solid #78482f;border-radius:12px;text-align:center"><tr><td style="padding:20px">' +
-    '<p style="margin:0 0 7px;color:#f1b18e;font-size:12px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase">Mã tải · có hiệu lực đến ' + escapeMailHtml_(expiryLabel) + '</p>' +
+    '<p style="margin:0 0 7px;color:#f1b18e;font-size:12px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase">Mã dùng một lần · có hiệu lực đến ' + escapeMailHtml_(expiryLabel) + '</p>' +
     '<p style="margin:0;color:#ff8657;font-family:Consolas,\'Courier New\',monospace;font-size:34px;font-weight:800;letter-spacing:8px">' + safeCode + '</p>' +
     '</td></tr></table>' +
-    '<p style="margin:0 0 24px;color:#a9a5a2;font-size:13px;line-height:1.6">Mã chỉ xác thực cùng Gmail đã dùng trong đơn, có thể bị thu hồi trước hạn và không thay thế giấy phép của nhà phát hành.</p>' +
+    '<p style="margin:0 0 24px;color:#a9a5a2;font-size:13px;line-height:1.6">Mã chỉ mở một phiên tải, chỉ xác thực cùng Gmail đã dùng trong đơn và có thể bị thu hồi trước hạn. Cùng phiên có thể tiếp tục trong 2 phút để hoàn tất; mã không thay thế giấy phép của nhà phát hành.</p>' +
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 25px"><tr><td align="center" bgcolor="#ff7443" style="border-radius:9px">' +
     '<a href="' + safeUrl + '" style="display:inline-block;padding:14px 21px;color:#fff;text-decoration:none;font-size:15px;font-weight:700">Xem tài nguyên đã duyệt</a>' +
     '</td></tr></table>' +
-    '<p style="margin:0;color:#c4c0bd;font-size:14px;line-height:1.7">Mở chi tiết gói, chọn <strong style="color:#f4f1ef">Nhập mã tải</strong>, rồi nhập Gmail trong đơn cùng mã gồm 6 chữ số.</p>' +
+    '<p style="margin:0;color:#c4c0bd;font-size:14px;line-height:1.7">Mở chi tiết gói, chọn <strong style="color:#f4f1ef">Nhập mã tải</strong>, rồi nhập Gmail trong đơn cùng mã gồm 6 chữ số. Mã chỉ dùng một lần.</p>' +
     '</td></tr><tr><td style="padding:20px 34px;border-top:1px solid #363538;color:#898582;font-size:12px;line-height:1.7">' +
     'Không chuyển tiếp mã hoặc chia sẻ tệp tải xuống. Quyền tải chỉ dành cho người được duyệt.' +
     '<br><span style="color:#b1aca8">FG Assets · Thư viện tài nguyên game</span></td></tr></table></body></html>';
