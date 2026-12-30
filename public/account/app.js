@@ -71,11 +71,11 @@ function planCard(plan, index) {
   const card = node("article", "plan-card" + (index === 2 ? " featured" : "") + (plan.enabled ? "" : " disabled"));
   const kicker = node("div", "plan-kicker");
   kicker.append(node("span", "", "GÓI " + String(index + 1).padStart(2, "0")));
-  kicker.append(node("span", "", plan.enabled ? "ĐANG MỞ" : "ĐANG CHUẨN BỊ"));
+  kicker.append(node("span", "", plan.enabled ? "ĐANG MỞ" : "CHƯA MỞ BÁN"));
   card.append(kicker);
   card.append(node("h3", "", plan.name));
-  const price = node("p", "plan-price", money(plan.price_vnd));
-  if (plan.price_vnd) price.append(node("small", "", " / " + duration(plan.duration_seconds)));
+  const price = node("p", "plan-price", plan.enabled ? money(plan.price_vnd) : "Giá sẽ được công bố sau");
+  if (plan.enabled && plan.price_vnd) price.append(node("small", "", " / " + duration(plan.duration_seconds)));
   card.append(price);
   card.append(node("p", "plan-description", plan.description));
   const list = node("ul", "plan-details");
@@ -83,7 +83,6 @@ function planCard(plan, index) {
     ["Dung lượng", bytes(plan.quota_bytes)],
     ["Tốc độ tối đa", speed(plan.speed_bytes_per_second)],
     ["Tài nguyên", tierName(plan.access_tier)],
-    ["Đủ điều kiện", (Number(plan.available_assets) || 0) + " mục"],
     ["Tải đồng thời", plan.max_concurrent + " lượt"]
   ];
   for (const [label, value] of details) {
@@ -107,6 +106,11 @@ function renderPlans() {
     return;
   }
   state.plans.forEach((plan, index) => root.append(planCard(plan, index)));
+  if (!state.plans.some(plan => plan.enabled)) {
+    const message = node("p", "plan-availability", "Các gói thành viên hiện chưa mở bán. Thông tin sẽ được cập nhật tại đây khi sẵn sàng.");
+    message.setAttribute("role", "status");
+    root.append(message);
+  }
 }
 function renderMembership() {
   $("#login").hidden = Boolean(state.user);

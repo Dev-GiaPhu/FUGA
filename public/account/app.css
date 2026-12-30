@@ -13,3 +13,18 @@
 .admin-plan-row{grid-template-columns:repeat(4,minmax(130px,1fr))}.admin-plan-row>div:first-child{grid-column:1/-1}.plan-description-field,.plan-reason{grid-column:span 2}
 @media(max-width:1060px){.admin-plan-row{grid-template-columns:repeat(3,minmax(120px,1fr))}}
 @media(max-width:720px){.admin-plan-row{grid-template-columns:repeat(2,minmax(0,1fr))}.plan-description-field,.plan-reason{grid-column:1/-1}}
+
+
+/* Account footer: one compact line on desktop, a readable stack on mobile. */
+.footer{width:min(100%,1920px);margin-inline:auto;padding:15px 24px;display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;align-items:center;gap:clamp(18px,3vw,48px)}
+.footer-brand{font-weight:850;color:var(--text)}
+.footer-description{max-width:620px}
+.footer-meta{display:flex;align-items:center;justify-content:flex-end;gap:clamp(14px,2vw,28px);white-space:nowrap}
+.footer-meta>span{color:var(--orange2);font-weight:800}
+.footer-meta>a{color:var(--orange2);font-weight:700}
+.plan-availability{grid-column:1/-1;margin:2px 0 0;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted);font-size:13px}
+@media(max-width:720px){
+  .footer{width:100%;padding:16px 17px;grid-template-columns:1fr;gap:6px;align-items:start}
+  .footer-description{max-width:none}
+  .footer-meta{justify-content:space-between;flex-wrap:wrap;white-space:normal;gap:8px 18px}
+}

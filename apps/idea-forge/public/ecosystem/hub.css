@@ -585,3 +585,12 @@ h1{font-size:clamp(44px,5.1vw,65px);letter-spacing:-.07em}
  .footer{min-height:62px}
 }
 @media(prefers-reduced-motion:reduce){.landing-scroll span{animation:none}.landing-cta,.site-cover-image{transition:none}}
+
+
+/* Keep the home controls together at the right edge of the header. */
+.header-actions{margin-left:auto;display:flex;align-items:center;gap:12px;flex:none}
+.account-entry{white-space:nowrap}
+@media(max-width:470px){
+  .header-actions{gap:8px}
+  .account-entry{width:auto;min-height:40px;padding:10px 12px;font-size:10px}
+}
