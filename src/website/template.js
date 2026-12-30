@@ -47,9 +47,9 @@ export const HTML_TEMPLATE = String.raw`<!DOCTYPE html>
 
 
     <div class="header-actions">
-      <a class="fg-ecosystem-link" href="https://fgassets.id.vn/" target="_blank" rel="noopener noreferrer" aria-label="Trang chủ FG Assets" title="Về trang chủ FG Assets">
+      <a class="fg-ecosystem-link" href="https://fgassets.id.vn/" target="_blank" rel="noopener noreferrer" aria-label="Hệ sinh thái FG Assets" title="Xem hệ sinh thái FG Assets">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></svg>
-        <span>Trang chủ</span>
+        <span>Hệ sinh thái</span>
       </a>
       <button type="button" class="header-search" id="header-search" aria-label="Tìm kiếm sản phẩm" title="Tìm game và asset">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/></svg>

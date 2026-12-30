@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {HTML_TEMPLATE} from "../src/website/template.js";
 
-test("Free Games header has one ecosystem navigation entry",()=>{
+test("Free Games header has one link back to the website home",()=>{
  const link='href="https://fgassets.id.vn/"';
  const matches=HTML_TEMPLATE.match(/href="https:\/\/fgassets\.id\.vn\/"/g)||[];
  assert.equal(matches.length,1);
  assert.match(HTML_TEMPLATE,/class="fg-ecosystem-link"/);
- assert.match(HTML_TEMPLATE,/Hệ sinh thái/);
- assert.match(HTML_TEMPLATE,/aria-label="Hệ sinh thái FG Assets"/);
+ assert.match(HTML_TEMPLATE,/Trang chủ/);
+ assert.match(HTML_TEMPLATE,/aria-label="Trang chủ FG Assets"/);
  assert.ok(HTML_TEMPLATE.indexOf(link)>HTML_TEMPLATE.indexOf('class="header-actions"'));
  assert.ok(HTML_TEMPLATE.indexOf(link)<HTML_TEMPLATE.indexOf('</header>'));
  assert.doesNotMatch(HTML_TEMPLATE,/href="https:\/\/creator\.fgassets\.id\.vn\//);

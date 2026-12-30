@@ -316,10 +316,10 @@ test("minimal hub includes only brand, theme toggle and website directory",()=>{
 });
 
 
-test("other websites link only to ecosystem landing page",()=>{
+test("other websites link to the FG Assets home page",()=>{
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  const top=html.slice(html.indexOf('<header class="topbar">'),html.indexOf('</header>')+9);
- assert.match(top,/Hệ sinh thái/);
+ assert.match(top,/Trang chủ/);
  assert.match(top,/https:\/\/fgassets\.id\.vn\//);
  assert.doesNotMatch(html,/href="https:\/\/freegames\.fgassets\.id\.vn\//);
  const hub=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
@@ -464,7 +464,7 @@ test("coffee drag-to-edge and persistent snap works on all three websites",async
  assert.match(css,/data-coffee-dragging="true"/);
 });
 
-test("same design language: Vietnamese typeface, 12px cards, square brand marks",()=>{
+test("same design language and three synchronized ecosystem cover images",()=>{
  const css=readFileSync(new URL("../public/fg-design-system.css",import.meta.url),"utf8");
  assert.match(css,/Be\+Vietnam\+Pro/);
  assert.match(css,/--fg-radius-card:12px/);
@@ -485,8 +485,9 @@ test("same design language: Vietnamese typeface, 12px cards, square brand marks"
  assert.match(hubjs,/site\.cover/);
  assert.match(hubjs,/showcase\.append\(visual\)/);
  const sites=readFileSync(new URL("../public/ecosystem/sites.js",import.meta.url),"utf8");
- assert.match(sites,/cover:"\/ecosystem\/covers\/free-games\.png"/);
- assert.match(sites,/cover:"\/ecosystem\/covers\/idea-forge\.png"/);
+ assert.match(sites,/cover:"\/ecosystem\/covers\/free-games\.webp"/);
+ assert.match(sites,/cover:"\/ecosystem\/covers\/idea-forge\.webp"/);
+ assert.match(sites,/cover:"\/ecosystem\/covers\/game-assets\.webp"/);
  assert.equal(SITES.length,3);
  for(const p of ["/fg-design-system.css","/js/coffee-dock.js"]){
   assert.equal(resolveAssetPath(p),p);

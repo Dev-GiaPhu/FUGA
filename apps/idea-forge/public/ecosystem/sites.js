@@ -10,7 +10,7 @@ export const SITES=[
   description:"Khám phá game, asset miễn phí và ưu đãi từ nhiều cửa hàng trên một website thống nhất.",
   tags:["Steam","Epic Games","GOG","Unity","Fab"],
   accent:"orange",
-  cover:"/ecosystem/covers/free-games.webp" // Đặt ảnh cùng tên vào public/ecosystem/covers/
+  cover:"/ecosystem/covers/free-games.png" // Đặt ảnh cùng tên vào public/ecosystem/covers/
  },
  {
   id:"ideaforge",index:"02",name:"IdeaForge",
@@ -19,7 +19,7 @@ export const SITES=[
   description:"Kết hợp từ khóa ngẫu nhiên thành ý tưởng game, phân tích gameplay và xây dựng GDD.",
   tags:["Game Ideas","Gameplay","GDD Studio","AI Optional"],
   accent:"copper",
-  cover:"/ecosystem/covers/idea-forge.webp" // Đặt ảnh cùng tên vào public/ecosystem/covers/
+  cover:"/ecosystem/covers/idea-forge.png" // Đặt ảnh cùng tên vào public/ecosystem/covers/
  },
  {
   id:"assets",index:"03",name:"Thư viện tài nguyên",
@@ -28,6 +28,6 @@ export const SITES=[
   description:"Tìm hình ảnh, mô hình 2D và 3D, hiệu ứng cùng công cụ cho dự án game. Xem ảnh chi tiết và gửi yêu cầu sử dụng.",
   tags:["2D","3D","VFX","Công cụ"],
   accent:"orange",
-  cover:"/ecosystem/covers/game-assets.webp"
+  cover:"https://assets.fgassets.id.vn/game-assets-hero.webp"
  }
 ];
