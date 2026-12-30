@@ -87,6 +87,7 @@ function startCatalog() {
   const downloadDialog = document.querySelector("#download-dialog");
   const detailTitle = document.querySelector("#detail-title");
   const detailImage = document.querySelector("#detail-image");
+  const detailVideo = document.querySelector("#detail-video");
   const detailThumbnails = document.querySelector("#detail-thumbnails");
   const detailTags = document.querySelector("#detail-tags");
   const detailPackage = document.querySelector("#detail-package");
@@ -101,7 +102,7 @@ function startCatalog() {
   let catalog = [];
   let available = new Set();
   let selectedAsset = null;
-  let galleryImages = [];
+  let galleryMedia = [];
   let galleryIndex = 0;
   let selectedType = "Tất cả";
   let currentPage = 1;
@@ -136,38 +137,111 @@ function startCatalog() {
     }
   }
 
-  function showGalleryImage(index) {
-    if (!galleryImages.length) return;
-    galleryIndex = (index + galleryImages.length) % galleryImages.length;
-    detailImage.src = galleryImages[galleryIndex];
-    detailImage.alt = "Ảnh " + (galleryIndex + 1) + " trong " + galleryImages.length + ": " + (selectedAsset?.name || "tài nguyên game");
+  function renderGalleryThumbnails() {
     detailThumbnails.replaceChildren();
-    for (let position = 0; position < galleryImages.length; position += 1) {
+    galleryMedia.forEach((item, position) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "detail-thumbnail" + (position === galleryIndex ? " is-current" : "");
-      button.setAttribute("aria-label", "Xem ảnh " + (position + 1));
-      button.setAttribute("aria-current", String(position === galleryIndex));
-      const image = document.createElement("img");
-      image.src = galleryImages[position];
-      image.alt = "";
-      image.loading = "lazy";
-      image.referrerPolicy = "no-referrer";
-      button.append(image);
-      button.addEventListener("click", () => showGalleryImage(position));
+      button.className = "detail-thumbnail" + (item.type === "video" ? " detail-thumbnail-video" : "");
+      button.setAttribute("aria-label", (item.type === "video" ? "Xem video " : "Xem ảnh ") + (position + 1));
+      button.setAttribute("aria-current", "false");
+      if (item.poster || item.type === "image") {
+        const image = document.createElement("img");
+        image.src = item.poster || item.url;
+        image.alt = "";
+        image.loading = "lazy";
+        image.decoding = "async";
+        image.referrerPolicy = "no-referrer";
+        button.append(image);
+      }
+      if (item.type === "video") {
+        const play = document.createElement("span");
+        play.className = "detail-thumbnail-play";
+        play.setAttribute("aria-hidden", "true");
+        button.append(play);
+      }
+      button.addEventListener("click", () => showGalleryMedia(position));
       detailThumbnails.append(button);
+    });
+    const hasMultipleItems = galleryMedia.length > 1;
+    document.querySelector("#gallery-prev").hidden = !hasMultipleItems;
+    document.querySelector("#gallery-next").hidden = !hasMultipleItems;
+    detailThumbnails.hidden = !hasMultipleItems;
+  }
+
+  function showGalleryMedia(index) {
+    if (!galleryMedia.length) {
+      detailImage.hidden = true;
+      detailVideo.hidden = true;
+      return;
     }
-    document.querySelector("#gallery-prev").hidden = galleryImages.length < 2;
-    document.querySelector("#gallery-next").hidden = galleryImages.length < 2;
-    detailThumbnails.hidden = galleryImages.length < 2;
+    galleryIndex = (index + galleryMedia.length) % galleryMedia.length;
+    const item = galleryMedia[galleryIndex];
+    detailVideo.replaceChildren();
+    if (item.type === "video") {
+      detailImage.hidden = true;
+      detailVideo.hidden = false;
+      if (item.provider === "youtube" || item.provider === "vimeo") {
+        const frame = document.createElement("iframe");
+        frame.src = item.url;
+        frame.title = (selectedAsset?.name || "Tài nguyên game") + " – video xem trước";
+        frame.loading = "lazy";
+        frame.referrerPolicy = "strict-origin-when-cross-origin";
+        frame.allow = "accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+        frame.allowFullscreen = true;
+        detailVideo.append(frame);
+      } else {
+        const video = document.createElement("video");
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = "metadata";
+        video.src = item.url;
+        if (item.poster) video.poster = item.poster;
+        detailVideo.append(video);
+      }
+    } else {
+      detailVideo.hidden = true;
+      detailImage.hidden = false;
+      detailImage.src = item.url;
+      detailImage.alt = "Ảnh " + (galleryIndex + 1) + " trong " + galleryMedia.length + ": " + (selectedAsset?.name || "tài nguyên game");
+      detailImage.referrerPolicy = "no-referrer";
+    }
+    const thumbnails = detailThumbnails.querySelectorAll(".detail-thumbnail");
+    thumbnails.forEach((button, position) => {
+      const active = position === galleryIndex;
+      button.classList.toggle("is-current", active);
+      button.setAttribute("aria-current", String(active));
+      if (active) {
+        const left = button.offsetLeft;
+        const right = left + button.offsetWidth;
+        if (left < detailThumbnails.scrollLeft) {
+          detailThumbnails.scrollTo({ left, behavior: "smooth" });
+        } else if (right > detailThumbnails.scrollLeft + detailThumbnails.clientWidth) {
+          detailThumbnails.scrollTo({ left: right - detailThumbnails.clientWidth, behavior: "smooth" });
+        }
+      }
+    });
+  }
+
+  function setGalleryMedia(items, preserveUrl = "") {
+    const seen = new Set();
+    galleryMedia = items.filter(item => {
+      if (!item || !["image", "video"].includes(item.type) || typeof item.url !== "string" || !item.url) return false;
+      const key = item.type + ":" + item.url;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 40);
+    const preservedIndex = preserveUrl ? galleryMedia.findIndex(item => item.url === preserveUrl) : -1;
+    galleryIndex = preservedIndex >= 0 ? preservedIndex : 0;
+    renderGalleryThumbnails();
+    showGalleryMedia(galleryIndex);
   }
 
   function openDetails(asset) {
     selectedAsset = asset;
     detailTitle.textContent = asset.name;
-    galleryImages = asset.imageUrl ? [asset.imageUrl] : [];
-    galleryIndex = 0;
-    showGalleryImage(0);
+    setGalleryMedia(asset.imageUrl ? [{ type: "image", url: asset.imageUrl }] : []);
     detailPackage.textContent = asset.packageName;
     detailTags.replaceChildren(...asset.tags.map(makeTag));
     detailSource.href = asset.sourceUrl;
@@ -179,9 +253,15 @@ function startCatalog() {
       : "Tệp tải đang được quản trị viên thiết lập. Bạn vẫn có thể gửi đơn xin sử dụng.";
     detailDialog.showModal();
     fetchJson("/source-images?assetId=" + encodeURIComponent(asset.id)).then(result => {
-      if (selectedAsset?.id !== asset.id || !Array.isArray(result.imageUrls) || !result.imageUrls.length) return;
-      galleryImages = [...new Set(result.imageUrls.filter(Boolean))].slice(0, 12);
-      showGalleryImage(Math.min(galleryIndex, galleryImages.length - 1));
+      if (selectedAsset?.id !== asset.id) return;
+      const fetchedMedia = Array.isArray(result.media)
+        ? result.media
+        : (Array.isArray(result.imageUrls) ? result.imageUrls.map(url => ({ type: "image", url })) : []);
+      if (asset.imageUrl && !fetchedMedia.some(item => item?.type === "image" && item.url === asset.imageUrl)) {
+        fetchedMedia.push({ type: "image", url: asset.imageUrl });
+      }
+      const currentUrl = galleryMedia[galleryIndex]?.url || asset.imageUrl || "";
+      setGalleryMedia(fetchedMedia, currentUrl);
     }).catch(() => {});
   }
 
@@ -274,8 +354,8 @@ function startCatalog() {
   detailDialog.addEventListener("click", event => {
     if (event.target === detailDialog) detailDialog.close();
   });
-  document.querySelector("#gallery-prev").addEventListener("click", () => showGalleryImage(galleryIndex - 1));
-  document.querySelector("#gallery-next").addEventListener("click", () => showGalleryImage(galleryIndex + 1));
+  document.querySelector("#gallery-prev").addEventListener("click", () => showGalleryMedia(galleryIndex - 1));
+  document.querySelector("#gallery-next").addEventListener("click", () => showGalleryMedia(galleryIndex + 1));
   requestDialog.addEventListener("click", event => {
     if (event.target === requestDialog) requestDialog.close();
   });

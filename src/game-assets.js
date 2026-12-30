@@ -297,6 +297,49 @@ function sourceImageUrl(value, baseUrl) {
   }
 }
 
+function sourceVideoMedia(value, baseUrl, posterValue = "") {
+  const candidate = decodeHtml(String(value || "").trim().replace(/\\\//g, "/"));
+  if (!candidate || candidate.startsWith("data:")) return null;
+  try {
+    const url = new URL(candidate, baseUrl);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password || url.port ||
+        host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+        /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host === "::1" || host.startsWith("[")) return null;
+
+    let provider = "";
+    let embedUrl = "";
+    let videoId = "";
+    if (["youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com", "youtu.be"].includes(host)) {
+      videoId = url.searchParams.get("v") || url.pathname.match(/\/(?:embed|shorts|live)\/([\w-]{11})(?:$|\/)/)?.[1] ||
+        (host === "youtu.be" ? url.pathname.match(/^\/([\w-]{11})(?:$|\/)/)?.[1] : "");
+      if (!/^[\w-]{11}$/.test(videoId || "")) return null;
+      provider = "youtube";
+      embedUrl = "https://www.youtube-nocookie.com/embed/" + videoId + "?rel=0";
+    } else if (host === "player.vimeo.com" || host === "vimeo.com" || host === "www.vimeo.com") {
+      videoId = url.pathname.match(/\/(?:video\/)?(\d+)(?:$|\/)/)?.[1] || "";
+      if (!/^\d{5,12}$/.test(videoId)) return null;
+      provider = "vimeo";
+      embedUrl = "https://player.vimeo.com/video/" + videoId;
+    } else {
+      const sourceHost = new URL(baseUrl).hostname.toLowerCase();
+      const knownVideoCdn = host === sourceHost || host === "assetstorev1-prd-cdn.unity3d.com" ||
+        host === "cdn.shopify.com" || host === "video.wixstatic.com" || host.endsWith(".itch.zone") ||
+        host.endsWith(".fab.com");
+      if (!knownVideoCdn || !/\.(?:mp4|webm|m4v)$/i.test(url.pathname)) return null;
+      provider = "file";
+      embedUrl = url.href;
+    }
+
+    const poster = sourceImageUrl(posterValue, baseUrl) ||
+      (provider === "youtube" ? "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg" : "");
+    return { type: "video", provider, url: embedUrl, poster };
+  } catch {
+    return null;
+  }
+}
+
 function htmlAttributes(tag) {
   const result = {};
   const pattern = /([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
@@ -307,6 +350,7 @@ function htmlAttributes(tag) {
 function parseSourcePage(html, sourceUrl) {
   const coverImages = [];
   const unityGalleryImages = [];
+  const sourceVideos = [];
   let title = "";
   const sourceHost = new URL(sourceUrl).hostname.toLowerCase();
   const unitySource = /^(?:www\.)?(?:assetstore|marketplace)\.unity\.com$/.test(sourceHost);
@@ -316,10 +360,15 @@ function parseSourcePage(html, sourceUrl) {
     const safe = sourceImageUrl(value, sourceUrl);
     if (safe && !target.includes(safe) && target.length < limit) target.push(safe);
   };
+  const addVideo = (value, poster = "") => {
+    const media = sourceVideoMedia(value, sourceUrl, poster);
+    if (media && !sourceVideos.some(item => item.url === media.url) && sourceVideos.length < 4) sourceVideos.push(media);
+  };
   for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
     const attrs = htmlAttributes(tag[0]);
     const key = String(attrs.property || attrs.name || "").toLowerCase();
     if (!title && ["og:title", "twitter:title"].includes(key)) title = cleanText(decodeHtml(attrs.content), 180);
+    if (["og:video", "og:video:url", "twitter:player:stream", "twitter:player"].includes(key)) addVideo(attrs.content);
     if (["og:image", "og:image:url"].includes(key)) {
       const candidate = sourceImageUrl(attrs.content, sourceUrl);
       if (!candidate) continue;
@@ -333,6 +382,10 @@ function parseSourcePage(html, sourceUrl) {
             : true;
       if (matchesProductSource) addTo(coverImages, candidate, 4);
     }
+  }
+  for (const tag of html.matchAll(/<(?:iframe|video|source)\b[^>]*>/gi)) {
+    const attrs = htmlAttributes(tag[0]);
+    addVideo(attrs.src || attrs["data-src"], attrs.poster || attrs["data-poster"]);
   }
   if (!title) {
     const match = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
@@ -367,14 +420,31 @@ function parseSourcePage(html, sourceUrl) {
             const product = products?.[productId] ||
               Object.values(products || {}).find(item => String(item?.id || "") === productId);
             const productImages = Array.isArray(product?.images) ? product.images : [];
+            const readVideo = item => {
+              if (typeof item === "string") { addVideo(item); return; }
+              if (!item || typeof item !== "object") return;
+              const itemType = String(item.type || item.mediaType || "").toLowerCase();
+              const videoUrl = item.videoUrl || item.videoURL || item.embedUrl || item.embedURL ||
+                item.mediaUrl || item.fileUrl || item.src || item.url;
+              if (videoUrl && (itemType.includes("video") || /youtube|vimeo|\.(?:mp4|webm|m4v)(?:[?#]|$)/i.test(String(videoUrl)))) {
+                addVideo(videoUrl, item.thumbnailUrl || item.thumbnail || item.posterUrl || item.poster || item.imageUrl);
+              }
+            };
             for (const item of productImages) {
-              if (!item || (item.type && String(item.type).toLowerCase() !== "screenshot")) continue;
+              if (!item) continue;
+              const itemType = String(item.type || item.mediaType || "").toLowerCase();
+              if (itemType.includes("video")) { readVideo(item); continue; }
+              if (item.type && itemType !== "screenshot") continue;
               const safe = sourceImageUrl(item.imageUrl, sourceUrl);
               if (!safe) continue;
-              const media = new URL(safe);
-              if (media.hostname.toLowerCase() !== "assetstorev1-prd-cdn.unity3d.com" ||
-                  !/^\/package-screenshot\//i.test(media.pathname)) continue;
-              addTo(unityGalleryImages, safe, 24);
+              const image = new URL(safe);
+              if (image.hostname.toLowerCase() !== "assetstorev1-prd-cdn.unity3d.com" ||
+                  !/^\/package-screenshot\//i.test(image.pathname)) continue;
+              addTo(unityGalleryImages, safe, 28);
+            }
+            for (const key of ["videos", "video", "previewVideos", "previewVideo", "videoUrl", "videoURL"]) {
+              const value = product?.[key];
+              for (const item of Array.isArray(value) ? value : value ? [value] : []) readVideo(item);
             }
             if (unityGalleryImages.length) break;
           } catch {
@@ -385,7 +455,9 @@ function parseSourcePage(html, sourceUrl) {
       callAt = html.indexOf(marker, callAt + marker.length);
     }
   }
-  return { title, imageUrls: [...new Set([...coverImages, ...unityGalleryImages])].slice(0, 12) };
+  const imageUrls = [...new Set([...coverImages, ...unityGalleryImages])].slice(0, 36);
+  const media = [...sourceVideos, ...imageUrls.map(url => ({ type: "image", url }))].slice(0, 40);
+  return { title, imageUrls, media };
 }
 
 async function fetchSourcePage(value) {
@@ -799,16 +871,17 @@ export async function gameAssetsRoute(request, env) {
       const catalog = await loadCatalog(env, url);
       const asset = catalog.find(item => item.id === assetId);
       if (!asset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
-      const cacheKey = PREFIX + "source-images:v4:" + asset.id;
-      const fallback = { ok: true, imageUrls: [asset.imageUrl], sourceTitle: asset.sourceTitle, updated: false };
+      const cacheKey = PREFIX + "source-images:v5:" + asset.id;
+      const fallbackMedia = asset.imageUrl ? [{ type: "image", url: asset.imageUrl }] : [];
+      const fallback = { ok: true, imageUrls: asset.imageUrl ? [asset.imageUrl] : [], media: fallbackMedia, sourceTitle: asset.sourceTitle, updated: false };
       let cached = null;
       try {
         cached = await readJson(store, cacheKey);
       } catch {
         cached = null;
       }
-      if (cached?.sourceUrl === asset.sourceUrl && Array.isArray(cached.imageUrls)) {
-        return responseJson({ ok: true, imageUrls: cached.imageUrls, sourceTitle: cached.sourceTitle || asset.sourceTitle });
+      if (cached?.sourceUrl === asset.sourceUrl && Array.isArray(cached.media)) {
+        return responseJson({ ok: true, imageUrls: cached.imageUrls || [], media: cached.media, sourceTitle: cached.sourceTitle || asset.sourceTitle });
       }
       let allowed;
       try {
@@ -819,24 +892,36 @@ export async function gameAssetsRoute(request, env) {
         return responseJson(fallback);
       }
       if (!allowed) return responseJson(fallback);
-      let discovered = { title: "", imageUrls: [] };
+      let discovered = { title: "", imageUrls: [], media: [] };
       try {
         discovered = await fetchSourcePage(asset.sourceUrl);
       } catch {
         return responseJson(fallback);
       }
-      const imageUrls = [...new Set([...(discovered.imageUrls || []), asset.imageUrl].filter(Boolean))].slice(0, 12);
+      const imageUrls = [...new Set([...(discovered.imageUrls || []), asset.imageUrl].filter(Boolean))].slice(0, 36);
+      const media = [];
+      const seenMedia = new Set();
+      const discoveredMedia = Array.isArray(discovered.media) ? discovered.media : [];
+      for (const item of [...discoveredMedia, ...imageUrls.map(url => ({ type: "image", url }))]) {
+        if (!item || !["image", "video"].includes(item.type) || typeof item.url !== "string" || !item.url) continue;
+        const key = item.type + ":" + item.url;
+        if (seenMedia.has(key)) continue;
+        seenMedia.add(key);
+        media.push(item);
+        if (media.length >= 40) break;
+      }
       try {
         await writeJson(store, cacheKey, {
           sourceUrl: asset.sourceUrl,
           sourceTitle: asset.sourceTitle,
           imageUrls,
+          media,
           updatedAt: new Date().toISOString()
         }, 6 * 60 * 60);
       } catch {
-        // The freshly found images can still be shown if KV is temporarily unavailable.
+        // The freshly found media can still be shown if KV is temporarily unavailable.
       }
-      return responseJson({ ok: true, imageUrls, sourceTitle: asset.sourceTitle, updated: true });
+      return responseJson({ ok: true, imageUrls, media, sourceTitle: asset.sourceTitle, updated: true });
     }
 
     if (request.method === "GET" && path === "/availability") {
