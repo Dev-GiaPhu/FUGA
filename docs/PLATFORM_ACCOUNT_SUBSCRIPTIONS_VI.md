@@ -17,7 +17,7 @@ Giá dưới đây là cấu hình khởi điểm do dự án đề xuất; tấ
 | 7 ngày | 39.000 ₫ | 8 GiB | 20 MiB/s | 3 | 3 |
 | 1 tháng (30 ngày) | 99.000 ₫ | 16 GiB | 40 MiB/s | 4 | 5 |
 
-Hạn mức trừ theo dung lượng của asset trong lần đầu mở asset đó ở mỗi kỳ gói. Tải lại asset trong cùng kỳ không trừ lại dung lượng. Gói mua khi còn gói khác sẽ bắt đầu sau gói hiện tại; không tự gia hạn. Tốc độ giới hạn riêng mỗi luồng tải và số luồng đồng thời theo gói.
+Mỗi lượt tải trừ theo số byte Worker gửi về, kể cả tải lại cùng asset. Khi bắt đầu tải, hệ thống tạm giữ dung lượng tối đa đã xác minh của tệp; khi luồng kết thúc bình thường hoặc bị hủy, số byte đã gửi được ghi vào hạn mức. Tệp vượt số đo đã xác minh sẽ bị dừng. Nếu máy chủ bị ngắt đột ngột, hệ thống đối soát theo mốc tiến độ gần nhất đã lưu. Gói mua khi còn gói khác sẽ bắt đầu sau gói hiện tại; không tự gia hạn. Tốc độ giới hạn riêng mỗi luồng tải và số luồng đồng thời theo gói.
 
 Danh mục hiện có 51 mục, tổng dung lượng catalog khoảng 7,36 GiB. Mốc 8 GiB của gói 7 ngày được chọn gần mức tải một lượt thư viện; gói tháng 16 GiB cho hai lượt thư viện theo dung lượng hiện tại. Đây là thông số khởi điểm để chủ website điều chỉnh theo giá vốn, giấy phép và dung lượng thực trước khi mở bán.
 
@@ -43,13 +43,7 @@ Mỗi asset mới mặc định `unverified`, nên không thể tải bằng gó
 
 ### 1. Áp dụng D1 migration
 
-Mở terminal tại thư mục gốc FUGA, đăng nhập Wrangler vào đúng tài khoản Cloudflare có database `fg-assets-data`, rồi chạy:
-
-```sh
-npx wrangler d1 migrations apply fg-assets-data --remote
-```
-
-Lệnh áp dụng các migration còn thiếu theo thứ tự trong `migrations/`. Migration `0003_shared_subscriptions.sql` không xóa bảng ví hay đơn cũ; nó tạo các bảng đơn gói riêng. Nếu lệnh báo thiếu quyền D1 (API 7403), sửa quyền API token Cloudflare trước khi chạy lại; không sửa tay bảng sản xuất.
+Không cần mở terminal trên máy. Sau khi thay đổi được đưa vào nhánh `main`, GitHub Actions chạy `npx wrangler d1 migrations apply fg-assets-data --remote --yes` bằng bí mật Cloudflare đã lưu trong repository, rồi mới triển khai Worker. Mở GitHub → repository FUGA → **Actions** → **Deploy Cloudflare Worker** để xem trạng thái. Nếu migration lỗi, workflow dừng trước bước triển khai. Wrangler tự bỏ bước xác nhận tương tác trong CI; lệnh vẫn tạo bản sao lưu trước khi áp dụng migration theo tài liệu D1 của Cloudflare.
 
 ### 2. Gắn tên miền tài khoản
 
@@ -84,7 +78,7 @@ Chạy giao dịch kiểm tra trên kênh thử nghiệm PayOS trước. Chỉ b
 1. Đăng nhập bằng Gmail nằm trong `FG_PLATFORM_ADMIN_EMAILS` tại `/quanli`.
 2. Mở **Phân loại tài nguyên**, kiểm tra dung lượng, loại và hạng từng mục. Dung lượng tự làm mới từ danh mục khi trang quản trị tải; bỏ chọn **Theo danh mục** để nhập số đo thủ công cho một mục. Phân loại, hạng và trạng thái quyền vẫn giữ theo quyết định quản trị.
 3. Chỉ chọn **Được phép** khi đã có căn cứ phân phối; nhập căn cứ và lý do rồi lưu.
-4. Mở **Cấu hình gói**, xem giá, hạn mức, tốc độ và hạng. Bật lần lượt gói cần bán.
+4. Mở **Cấu hình gói** để sửa tên, thời hạn theo ngày, mô tả, giá, dung lượng, tốc độ, hạng cao nhất và lượt tải đồng thời. Những giá trị đã ghi trên một đơn không đổi; sửa gói chỉ áp dụng cho đơn tạo sau đó. Bật lần lượt gói cần bán.
 5. Kiểm tra thanh toán, lịch sử thành viên, tải xuống, giao dịch và thống kê theo ngày.
 
 API không cho bật gói nếu chưa có ít nhất một asset đã xác minh đúng hạng. Đừng đánh dấu `allowed` chỉ để bỏ qua khóa này.

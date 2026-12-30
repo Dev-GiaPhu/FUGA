@@ -121,10 +121,13 @@ function renderMembership() {
   if (state.user) {
     const current = (state.subscriptions || []).find(x => x.status === "active" && Number(x.starts_at) <= Date.now() / 1000 && Number(x.ends_at) > Date.now() / 1000);
     if (current) {
-      const line1 = node("strong", "", current.plan_name + " · còn " + bytes(Math.max(0, Number(current.quota_bytes) - Number(current.used_bytes))));
-      const line2 = node("div", "", bytes(current.used_bytes) + " / " + bytes(current.quota_bytes) + " đã dùng");
+      const remaining = Math.max(0, Number(current.quota_bytes) - Number(current.used_bytes) - Number(current.reserved_bytes || 0));
+      const line1 = node("strong", "", current.plan_name + " · còn " + bytes(remaining));
+      const line2 = node("div", "", bytes(current.used_bytes) + " / " + bytes(current.quota_bytes) + " đã tải");
       const line3 = node("div", "", "Hết hạn " + date(current.ends_at));
-      $("#active-plan").append(line1, line2, line3);
+      $("#active-plan").append(line1, line2);
+      if (Number(current.reserved_bytes) > 0) $("#active-plan").append(node("div", "", bytes(current.reserved_bytes) + " đang dành cho lượt tải đang chạy"));
+      $("#active-plan").append(line3);
     } else {
       $("#active-plan").append(node("strong", "", "Chưa có gói đang hoạt động"));
       const next = (state.subscriptions || []).find(x => x.status === "scheduled");
@@ -336,8 +339,11 @@ function renderAdminPlans(plans) {
     const row = node("form", "admin-plan-row");
     row.addEventListener("submit", event => event.preventDefault());
     const identity = node("div", "");
-    identity.append(node("strong", "", plan.name), node("div", "empty-state", duration(plan.duration_seconds)));
+    identity.append(node("strong", "", "Mã gói " + plan.plan_id), node("div", "empty-state", "Cấu hình sẽ áp dụng cho đơn mới."));
     row.append(identity);
+    const name = inputField("Tên gói", plan.name, "text");
+    const durationDays = inputField("Thời hạn (ngày)", Math.round(Number(plan.duration_seconds) / 86400), "number", "1");
+    const description = inputField("Mô tả", plan.description, "text");
     const price = inputField("Giá VND", plan.price_vnd, "number", "1000");
     const quota = inputField("Dung lượng GiB", (Number(plan.quota_bytes) / 1024 ** 3).toFixed(2), "number", "0.1");
     const speedInput = inputField("Tốc độ MiB/s", (Number(plan.speed_bytes_per_second) / 1024 ** 2).toFixed(1), "number", "0.1");
@@ -349,7 +355,8 @@ function renderAdminPlans(plans) {
     activeInput.type = "checkbox";
     activeInput.checked = Number(plan.enabled) === 1;
     active.append(activeInput, node("span", "", "Mở bán"));
-    row.append(price.label, quota.label, speedInput.label, tier.label, parallel.label, active);
+    description.label.className = "plan-description-field";
+    row.append(name.label, durationDays.label, price.label, quota.label, speedInput.label, tier.label, parallel.label, active, description.label);
     const reason = inputField("Lý do cập nhật", "Cấu hình gói thành viên");
     reason.label.className = "plan-reason";
     const save = node("button", "quiet-button", "Lưu");
@@ -360,6 +367,9 @@ function renderAdminPlans(plans) {
         await call("/admin/plans/" + encodeURIComponent(plan.plan_id), {
           method: "POST",
           body: JSON.stringify({
+            name: name.input.value,
+            durationDays: Number(durationDays.input.value),
+            description: description.input.value,
             priceVnd: Number(price.input.value),
             quotaBytes: Math.round(Number(quota.input.value) * 1024 ** 3),
             speedBytesPerSecond: Math.round(Number(speedInput.input.value) * 1024 ** 2),

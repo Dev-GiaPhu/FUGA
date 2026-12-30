@@ -10,3 +10,6 @@
 .refund-form{display:grid;grid-template-columns:1fr 1.2fr 1.4fr auto;gap:10px;align-items:end}.refund-form label{display:grid;gap:5px;color:var(--muted);font-size:11px}.refund-form input{height:39px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:12px}.refund-form button:disabled{opacity:.6;cursor:wait}
 @media(max-width:1060px){.admin-plan-row{grid-template-columns:repeat(4,minmax(100px,1fr))}.admin-asset-row{grid-template-columns:repeat(3,minmax(120px,1fr))}}
 @media(max-width:720px){.footer span:nth-child(3){white-space:normal}.admin-plan-row,.admin-asset-row{grid-template-columns:1fr 1fr}.refund-form{grid-template-columns:1fr}}
+.admin-plan-row{grid-template-columns:repeat(4,minmax(130px,1fr))}.admin-plan-row>div:first-child{grid-column:1/-1}.plan-description-field,.plan-reason{grid-column:span 2}
+@media(max-width:1060px){.admin-plan-row{grid-template-columns:repeat(3,minmax(120px,1fr))}}
+@media(max-width:720px){.admin-plan-row{grid-template-columns:repeat(2,minmax(0,1fr))}.plan-description-field,.plan-reason{grid-column:1/-1}}
