@@ -296,7 +296,14 @@ function startCatalog() {
     const subtitle = document.createElement("span");
     subtitle.className = "asset-card-subtitle";
     subtitle.textContent = asset.sourceTitle.includes("Unity Asset Store") ? "Unity Asset Store" : "Trang nguồn chính thức";
-    body.append(tags, title, subtitle);
+    body.append(tags, title);
+    if (asset.contributor) {
+      const contributor = document.createElement("span");
+      contributor.className = "asset-card-contributor";
+      contributor.textContent = asset.contributor + " đóng góp";
+      body.append(contributor);
+    }
+    body.append(subtitle);
     open.append(imageWrap, body);
     open.addEventListener("click", () => openDetails(asset));
 
