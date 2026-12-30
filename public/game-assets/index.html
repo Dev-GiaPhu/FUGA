@@ -181,6 +181,13 @@
         <button class="button button-primary" type="submit">Gửi yêu cầu</button>
       </form>
       <p id="request-message" class="form-message" role="status"></p>
+      <section id="request-success" class="request-success" hidden role="status" aria-live="polite" tabindex="-1">
+        <div class="request-success-mark" aria-hidden="true">✓</div>
+        <h3>Đã gửi yêu cầu thành công</h3>
+        <p>Yêu cầu sử dụng <strong id="request-success-asset"></strong> đã được ghi nhận.</p>
+        <p>Kết quả sẽ được gửi đến Gmail trong đơn. Nếu được duyệt, mã tải sẽ được gửi riêng qua email.</p>
+        <button class="button button-primary" type="button" data-close-dialog>Đóng</button>
+      </section>
     </div>
   </dialog>
 
