@@ -35,6 +35,8 @@ jobs:
         run: node scripts/stamp-version.mjs
       - name: Verify tests and syntax
         run: npm run check
+      - name: Stamp game asset website version
+        run: sed -i "s/V__FG_ASSET_VERSION__/V1.${GITHUB_RUN_NUMBER}/g" public/game-assets/index.html
       - name: Verify Cloudflare bundle
         run: npx wrangler deploy --dry-run --outdir .wrangler-check
       - name: Check Cloudflare deployment connection
