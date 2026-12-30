@@ -516,6 +516,11 @@ function startCatalog() {
     document.querySelector("#asset-count").textContent = String(catalog.length);
     renderFilters();
     renderAssets();
+    const requestedAssetId = new URLSearchParams(location.search).get("asset");
+    if (requestedAssetId) {
+      const requestedAsset = catalog.find(asset => String(asset.id) === requestedAssetId);
+      if (requestedAsset) openDetails(requestedAsset);
+    }
   }).catch(() => {
     status.textContent = "Không thể tải thư viện lúc này. Hãy thử tải lại trang.";
     grid.replaceChildren();
