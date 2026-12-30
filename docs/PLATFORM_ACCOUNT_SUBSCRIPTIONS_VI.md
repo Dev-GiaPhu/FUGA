@@ -41,9 +41,18 @@ Mỗi asset mới mặc định `unverified`, nên không thể tải bằng gó
 
 ## Migration và cấu hình triển khai
 
+### Kiểm tra quyền triển khai Cloudflare
+
+Nếu bước migration báo mã `7403` (“account is not valid or is not authorized”), tài khoản Cloudflare trong `CLOUDFLARE_ACCOUNT_ID` có thể không phải nơi chứa database `fg-assets-data`, hoặc token thiếu quyền D1.
+
+1. Mở Cloudflare Dashboard và chọn đúng tài khoản đang chứa Worker `free-games-messenger` cùng database `fg-assets-data`.
+2. Vào **Manage account → Settings → Access management → Account API tokens → Create token**. Tạo token giới hạn trong đúng tài khoản và cấp tối thiểu **D1: Edit**, **Workers Scripts: Edit**, **Workers KV Storage: Edit**, và **Queues: Edit**. Nếu cấu hình triển khai phải cập nhật route hoặc custom domain, thêm **Workers Routes: Edit** cho zone `fgassets.id.vn`. Cloudflare chỉ cho token thực hiện các thao tác nằm trong quyền và phạm vi đã chọn. genui{"citation":{"ref":"turn591125035search0"}}genui{"citation":{"ref":"turn591125035search3"}}
+3. Trong GitHub, mở repository **FUGA → Settings → Secrets and variables → Actions → Repository secrets**. Sửa `CLOUDFLARE_API_TOKEN` thành token mới; kiểm tra `CLOUDFLARE_ACCOUNT_ID` là ID của đúng tài khoản Cloudflare vừa chọn. Không gửi token qua tin nhắn.
+4. Sau khi lưu, vào **Actions → Deploy Cloudflare Worker → lần chạy mới nhất bị lỗi → Re-run all jobs**. Khi migration và deploy đều thành công, mở `https://accounts.fgassets.id.vn/` rồi `/quanli` để xác nhận.
+
 ### 1. Áp dụng D1 migration
 
-Không cần mở terminal trên máy. Sau khi thay đổi được đưa vào nhánh `main`, GitHub Actions chạy `npx wrangler d1 migrations apply fg-assets-data --remote --yes` bằng bí mật Cloudflare đã lưu trong repository, rồi mới triển khai Worker. Mở GitHub → repository FUGA → **Actions** → **Deploy Cloudflare Worker** để xem trạng thái. Nếu migration lỗi, workflow dừng trước bước triển khai. Wrangler tự bỏ bước xác nhận tương tác trong CI; lệnh vẫn tạo bản sao lưu trước khi áp dụng migration theo tài liệu D1 của Cloudflare.
+Không cần mở terminal trên máy. Sau khi thay đổi được đưa vào nhánh `main`, GitHub Actions chạy `npx wrangler d1 migrations apply fg-assets-data --remote --force` bằng bí mật Cloudflare đã lưu trong repository, rồi mới triển khai Worker. Mở GitHub → repository FUGA → **Actions** → **Deploy Cloudflare Worker** để xem trạng thái. Nếu migration lỗi, workflow dừng trước bước triển khai. Tùy chọn `--force` tự xác nhận áp dụng migration trong CI.
 
 ### 2. Gắn tên miền tài khoản
 
