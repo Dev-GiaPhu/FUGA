@@ -870,7 +870,7 @@ test("GDD and ecosystem cache-bust the changed editor modules and styles",()=>{
  const app=readFileSync(new URL("../public/js/app.js",import.meta.url),"utf8");
  assert.match(html,/src="\/js\/app\.js\?v=2\.4\.2(?:&amp;rev=\d+)?"/);
  assert.match(html,/href="\/gdd-richtext\.css\?v=2\.4\.2(?:&amp;rev=\d+)?"/);
- assert.match(hub,/href="\/ecosystem\/hub\.css\?v=2\.4\.8"/);
+ assert.match(hub,/href="\/ecosystem\/hub\.css\?v=2\.4\.9"/);
  assert.match(app,/from "\.\/gdd-document\.js\?v=2\.4\.2"/);
 });
 test("PDF progress overlay exists and provides a popup-blocked fallback",()=>{
