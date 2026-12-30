@@ -686,6 +686,35 @@ async function rateLimit(store, key, maximum, seconds) {
   return true;
 }
 
+async function readAdminLoginLock(store, clientIp) {
+  const digest = await sha256Hex("admin-login:" + String(clientIp || "unknown"));
+  const lock = await readJson(store, PREFIX + "admin-login-lock:" + digest);
+  const lockedUntil = Number(lock?.lockedUntil || 0);
+  return lockedUntil > Date.now()
+    ? { blocked: true, retryAfter: Math.max(1, Math.ceil((lockedUntil - Date.now()) / 1000)) }
+    : { blocked: false, retryAfter: 0, digest };
+}
+
+async function recordAdminLoginFailure(store, clientIp, database) {
+  const digest = await sha256Hex("admin-login:" + String(clientIp || "unknown"));
+  const attempts = await incrementDownloadAttempt(store, digest, database);
+  if (attempts < 10) return { blocked: false, retryAfter: 0 };
+  const retryAfter = 15 * 60;
+  await writeJson(store, PREFIX + "admin-login-lock:" + digest, {
+    lockedUntil: Date.now() + retryAfter * 1000
+  }, retryAfter);
+  await store.delete(PREFIX + "download-attempt:" + digest);
+  return { blocked: true, retryAfter };
+}
+
+async function clearAdminLoginFailures(store, clientIp) {
+  const digest = await sha256Hex("admin-login:" + String(clientIp || "unknown"));
+  await Promise.all([
+    store.delete(PREFIX + "download-attempt:" + digest),
+    store.delete(PREFIX + "admin-login-lock:" + digest)
+  ]);
+}
+
 async function incrementDownloadAttempt(store, key, database) {
   const attemptKey = PREFIX + "download-attempt:" + key;
   const now = Date.now();
@@ -1104,9 +1133,19 @@ export async function gameAssetsRoute(request, env) {
       const body = await readBody(request, 1024);
       if (body.error) return responseJson({ ok: false, error: body.error }, body.status);
       const candidate = String(body.value.key || "");
+      const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      const loginLock = await readAdminLoginLock(store, clientIp);
+      if (loginLock.blocked) {
+        return responseJson({ ok: false, error: "Bạn đã thử đăng nhập quá nhiều lần. Hãy đợi rồi thử lại." }, 429, { "Retry-After": String(loginLock.retryAfter) });
+      }
       if (!candidate || candidate.length > 512 || !equalSecret(candidate, secret)) {
+        const attempt = await recordAdminLoginFailure(store, clientIp, env.FG_ASSET_DB);
+        if (attempt.blocked) {
+          return responseJson({ ok: false, error: "Bạn đã thử đăng nhập quá nhiều lần. Hãy đợi rồi thử lại." }, 429, { "Retry-After": String(attempt.retryAfter) });
+        }
         return responseJson({ ok: false, error: "Mã quản trị không đúng" }, 401);
       }
+      await clearAdminLoginFailures(store, clientIp);
       const session = await createAdminSession(secret);
       return responseJson({ ok: true }, 200, {
         "Set-Cookie": ADMIN_COOKIE + "=" + encodeURIComponent(session) + "; Path=/api/game-assets; Max-Age=1800; Secure; HttpOnly; SameSite=Strict"
