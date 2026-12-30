@@ -839,6 +839,19 @@ async function driveBridgeRequest(env, action, payload = {}) {
   if(!response.ok||result.ok!==true) throw new Error(cleanText(result.error,220)||"Apps Script chưa phản hồi thành công. Kiểm tra đường dẫn triển khai và quyền truy cập.");
   return result;
 }
+async function sendApprovedRequestEmail(env, record, password, expiresAt) {
+  const assetUrl = "https://assets.fgassets.id.vn/?asset=" + encodeURIComponent(record.assetId);
+  return driveBridgeRequest(env, "sendApprovalEmail", {
+    email: record.email,
+    applicantName: record.applicantName,
+    assetName: record.assetName,
+    requestId: record.id,
+    code: password,
+    expiresAt,
+    assetUrl
+  });
+}
+
 function packageLookupKey(value) {
   return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\.(?:unitypackage|zip|rar|7z)$/i,"").replace(/[^a-z0-9]+/g,"");
 }
@@ -1208,6 +1221,37 @@ export async function gameAssetsRoute(request, env) {
         }catch(error){return responseJson({ok:false,error:cleanText(error.message,220)||"Không thể đồng bộ Google Drive."},502);}
       }
 
+      const emailMatch = path.match(/^\/admin\/requests\/([A-Za-z0-9_-]{8,64})\/send-email$/);
+      if (emailMatch && request.method === "POST") {
+        if (!sameOrigin(request, url)) return responseJson({ ok: false, error: "Yêu cầu không hợp lệ" }, 403);
+        const requestId = emailMatch[1];
+        const requestRecord = await readJson(store, PREFIX + "request:" + requestId);
+        if (!requestRecord || requestRecord.status !== "approved" || !requestRecord.grantHash) {
+          return responseJson({ ok: false, error: "Đơn chưa được duyệt hoặc mã đã bị thu hồi." }, 409);
+        }
+        const body = await readBody(request, 2048);
+        if (body.error) return responseJson({ ok: false, error: body.error }, body.status);
+        const password = String(body.value.password || "").trim();
+        if (!/^[0-9]{6}$/.test(password)) return responseJson({ ok: false, error: "Mã tải không hợp lệ." }, 400);
+        const grantHash = await hashDownloadCode(password, env);
+        if (!equalSecret(grantHash, requestRecord.grantHash)) return responseJson({ ok: false, error: "Mã này không còn là mã hiện hành của đơn." }, 403);
+        const grant = await readJson(store, PREFIX + "grant:" + grantHash);
+        const expiry = Date.parse(grant?.expiresAt || "");
+        if (!grant || grant.revokedAt || grant.requestId !== requestId || grant.assetId !== requestRecord.assetId ||
+            grant.email !== requestRecord.email || !Number.isFinite(expiry) || expiry <= Date.now()) {
+          return responseJson({ ok: false, error: "Mã đã hết hạn hoặc bị thu hồi." }, 410);
+        }
+        if (!await rateLimit(store, "approval-email:" + requestId, 6, 60 * 60)) {
+          return responseJson({ ok: false, error: "Đơn này đã chạm giới hạn gửi thư trong một giờ. Hãy thử lại sau." }, 429);
+        }
+        try {
+          await sendApprovedRequestEmail(env, requestRecord, password, grant.expiresAt);
+          return responseJson({ ok: true, sent: true });
+        } catch (error) {
+          return responseJson({ ok: false, error: cleanText(error.message, 220) || "Không gửi được email HTML." }, 502);
+        }
+      }
+
       const decisionMatch = path.match(/^\/admin\/requests\/([A-Za-z0-9_-]{8,64})\/(approve|reject|revoke)$/);
       if (decisionMatch && request.method === "POST") {
         if (!sameOrigin(request, url)) return responseJson({ ok: false, error: "Yêu cầu không hợp lệ" }, 403);
@@ -1245,7 +1289,26 @@ export async function gameAssetsRoute(request, env) {
           await writeJson(store,PREFIX+"grant:"+grantHash,{requestId,assetId:record.assetId,email:record.email,expiresAt,revokedAt:null},DAY_SECONDS);
           const updated={...record,status:"approved",grantHash,expiresAt,updatedAt:new Date().toISOString()};
           await writeJson(store,requestKey,updated,180*DAY_SECONDS);
-          return responseJson({ok:true,request:publicRequest(updated),password,expiresAt});
+          let emailSent = false;
+          let emailError = "";
+          if (await rateLimit(store, "approval-email:" + requestId, 6, 60 * 60)) {
+            try {
+              await sendApprovedRequestEmail(env, updated, password, expiresAt);
+              emailSent = true;
+            } catch (error) {
+              emailError = cleanText(error.message, 220) || "Không gửi được email HTML.";
+            }
+          } else {
+            emailError = "Đơn này đã chạm giới hạn gửi thư trong một giờ. Hãy thử lại sau.";
+          }
+          return responseJson({
+            ok: true,
+            request: publicRequest(updated),
+            emailSent,
+            emailError,
+            expiresAt,
+            ...(emailSent ? {} : { password })
+          });
         }
         if(record.grantHash){
           const grant=await readJson(store,PREFIX+"grant:"+record.grantHash);

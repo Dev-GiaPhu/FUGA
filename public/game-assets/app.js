@@ -738,61 +738,55 @@ async function startAdmin() {
     const box = document.createElement("div");
     box.className = "one-time-code";
     const label = document.createElement("strong");
-    label.textContent = "Mã mới — chỉ hiển thị lần này";
+    const message = document.createElement("span");
+    label.textContent = details.emailSent ? "Đã gửi thư duyệt HTML" : "Mã mới — chỉ hiển thị lần này";
+    message.textContent = details.emailSent
+      ? "Đã gửi tới " + request.email + "."
+      : (details.emailError ? "Chưa gửi được thư: " + details.emailError : "Email chưa được gửi.");
+    box.append(label, message);
+    if (details.emailSent || !details.password) return box;
+
     const code = document.createElement("code");
     code.textContent = details.password;
     const expires = document.createElement("span");
     expires.textContent = "Hết hạn: " + dateLabel(details.expiresAt);
     const copyCode = document.createElement("button");
     copyCode.type = "button";
-    copyCode.textContent = "Sao chép thư duyệt";
-    const sourceUrl = adminCatalog.find(asset => asset.id === request.assetId)?.sourceUrl || "https://assets.fgassets.id.vn/";
-    const body = [
-      "FG ASSETS",
-      "THƯ VIỆN TÀI NGUYÊN GAME",
-      "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
-      "THÔNG BÁO KẾT QUẢ YÊU CẦU SỬ DỤNG",
-      "",
-      "Kính gửi " + request.applicantName + ",",
-      "",
-      "FG Assets xin thông báo yêu cầu sử dụng tài nguyên của bạn đã được chấp thuận.",
-      "",
-      "THÔNG TIN YÊU CẦU",
-      "Tài nguyên: " + request.assetName,
-      "Mã yêu cầu: " + request.id,
-      "",
-      "MÃ TẢI CÁ NHÂN",
-      details.password,
-      "Có hiệu lực đến: " + dateLabel(details.expiresAt),
-      "",
-      "HƯỚNG DẪN TẢI",
-      "1. Mở https://assets.fgassets.id.vn/ và tìm đúng tên tài nguyên ở trên.",
-      "2. Mở chi tiết, chọn “Nhập mã tải”, rồi nhập Gmail đã ghi trong đơn cùng mã này.",
-      "3. Bấm “Xác thực và tải” để nhận tệp trực tiếp trên website.",
-      "",
-      "LƯU Ý QUAN TRỌNG",
-      "• Mã chỉ dùng với Gmail trong đơn, có hiệu lực tối đa 24 giờ và có thể bị thu hồi trước hạn.",
-      "• Không chuyển tiếp mã hoặc chia sẻ tệp tải xuống với người khác.",
-      "• Việc duyệt chỉ cho phép truy cập theo cơ chế của FG Assets, không chuyển quyền sở hữu và không thay thế giấy phép của nhà phát hành.",
-      "",
-      "Trang sản phẩm chính thức: " + sourceUrl,
-      "",
-      "Nếu mã hết hạn hoặc bạn gặp lỗi khi tải, hãy trả lời email này để được hỗ trợ.",
-      "",
-      "Trân trọng,",
-      "Bộ phận FG Assets",
-      "https://assets.fgassets.id.vn/"
-    ].join("\n");
+    copyCode.className = "button button-quiet";
+    copyCode.textContent = "Sao chép mã";
     copyCode.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(body);
-        setMessage(adminMessage, "Đã sao chép email có mã tải.", "success");
+        await navigator.clipboard.writeText(details.password);
+        setMessage(adminMessage, "Đã sao chép mã tải.", "success");
       } catch {
-        setMessage(adminMessage, "Không thể sao chép tự động. Hãy chọn và sao chép mã trong khung này.", "error");
+        setMessage(adminMessage, "Không thể sao chép tự động. Hãy chọn mã trong khung này.", "error");
       }
     });
-    const openGmail = gmailButton(request.email, "Đã duyệt yêu cầu: " + request.assetName, body, "Mở Gmail để gửi");
-    box.append(label, code, expires, document.createElement("br"), copyCode, openGmail);
+    const sendEmail = document.createElement("button");
+    sendEmail.type = "button";
+    sendEmail.className = "button button-primary";
+    sendEmail.textContent = "Gửi email HTML";
+    sendEmail.addEventListener("click", async () => {
+      sendEmail.disabled = true;
+      sendEmail.textContent = "Đang gửi…";
+      try {
+        await fetchJson("/admin/requests/" + encodeURIComponent(request.id) + "/send-email", {
+          method: "POST",
+          body: JSON.stringify({ password: details.password })
+        });
+        oneTimeCodes.set(request.id, { emailSent: true, expiresAt: details.expiresAt });
+        await loadAdminData();
+        setMessage(adminMessage, "Đã gửi email HTML tới Gmail trong đơn.", "success");
+      } catch (error) {
+        details.emailError = error.message;
+        message.textContent = "Chưa gửi được thư: " + error.message;
+        setMessage(adminMessage, error.message, "error");
+      } finally {
+        sendEmail.disabled = false;
+        sendEmail.textContent = "Gửi email HTML";
+      }
+    });
+    box.append(code, expires, document.createElement("br"), copyCode, sendEmail);
     return box;
   }
 
@@ -804,9 +798,17 @@ async function startAdmin() {
         method: "POST",
         body: JSON.stringify({})
       });
-      if (action === "approve" && result.password) oneTimeCodes.set(id, { password: result.password, expiresAt: result.expiresAt });
-      else oneTimeCodes.delete(id);
-      setMessage(adminMessage, action === "approve" ? "Đơn đã duyệt. Quyền tải đã cấp cho Gmail trong đơn trong 24 giờ; hãy gửi mã qua Gmail." : "Đã cập nhật trạng thái đơn.", "success");
+      if (action === "approve" && result.emailSent) {
+        oneTimeCodes.set(id, { emailSent: true, expiresAt: result.expiresAt });
+      } else if (action === "approve" && result.password) {
+        oneTimeCodes.set(id, { password: result.password, expiresAt: result.expiresAt, emailSent: false, emailError: result.emailError || "" });
+      } else {
+        oneTimeCodes.delete(id);
+      }
+      const successMessage = action === "approve"
+        ? (result.emailSent ? "Đã duyệt và gửi thư HTML tới Gmail trong đơn." : "Đã duyệt, nhưng chưa gửi được email. Mã đang hiển thị trong danh sách để bạn thử gửi lại.")
+        : "Đã cập nhật trạng thái đơn.";
+      setMessage(adminMessage, successMessage, action === "approve" && !result.emailSent ? "error" : "success");
       await loadAdminData();
     } catch (error) {
       setMessage(adminMessage, error.message, "error");

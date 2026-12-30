@@ -18,10 +18,103 @@ function doPost(e) {
     if (input.action === "revoke") {
       return json_({ok:true,revoked:revokeAccess_(input.fileId,input.email,input.permissionId)});
     }
+    if (input.action === "sendApprovalEmail") {
+      return sendApprovalEmail_(input);
+    }
     return json_({ok:false,error:"Thao tác không hợp lệ."});
   } catch (error) {
     return json_({ok:false,error:safeMessage_(error)});
   }
+}
+
+function authorizeMailSending() {
+  return MailApp.getRemainingDailyQuota();
+}
+
+function sendApprovalEmail_(input) {
+  const to = String(input.email || "").trim();
+  const applicantName = safeMailText_(input.applicantName, 100) || "bạn";
+  const assetName = safeMailText_(input.assetName, 180);
+  const requestId = safeMailText_(input.requestId, 64);
+  const code = String(input.code || "").trim();
+  const assetUrl = String(input.assetUrl || "").trim();
+  const expiresAt = new Date(String(input.expiresAt || ""));
+  const now = Date.now();
+
+  if (!/^[^\s@<>]{1,128}@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/.test(to) ||
+      !assetName || !/^[0-9]{6}$/.test(code) ||
+      !/^https:\/\/assets\.fgassets\.id\.vn\/\?asset=(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(assetUrl) ||
+      !Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= now ||
+      expiresAt.getTime() > now + 24 * 60 * 60 * 1000 + 5 * 60 * 1000) {
+    return json_({ok:false,error:"Thông tin email duyệt chưa hợp lệ."});
+  }
+
+  if (MailApp.getRemainingDailyQuota() < 1) {
+    return json_({ok:false,error:"Tài khoản gửi đã hết lượt email hôm nay."});
+  }
+
+  const safeName = escapeMailHtml_(applicantName);
+  const safeAsset = escapeMailHtml_(assetName);
+  const safeRequestId = escapeMailHtml_(requestId);
+  const safeCode = escapeMailHtml_(code);
+  const safeUrl = escapeMailHtml_(assetUrl);
+  const expiryLabel = Utilities.formatDate(expiresAt, "Asia/Ho_Chi_Minh", "dd/MM/yyyy 'lúc' HH:mm");
+  const subject = "FG Assets | Yêu cầu sử dụng tài nguyên đã được duyệt";
+  const plainBody = [
+    "FG ASSETS — THƯ VIỆN TÀI NGUYÊN GAME",
+    "",
+    "Chào " + applicantName + ",",
+    "Yêu cầu sử dụng “" + assetName + "” đã được duyệt.",
+    "Mã tải: " + code,
+    "Có hiệu lực đến: " + expiryLabel + " (giờ Việt Nam).",
+    "",
+    "Mở tài nguyên đã duyệt: " + assetUrl,
+    "Nhập đúng Gmail trong đơn cùng mã gồm 6 chữ số để tải.",
+    "Mã có thể bị thu hồi trước hạn. Không chuyển tiếp mã hoặc chia sẻ tệp.",
+    "Việc duyệt không thay thế giấy phép của nhà phát hành.",
+    "",
+    "Trân trọng,",
+    "FG Assets"
+  ].join("\n");
+  const htmlBody = '<!doctype html><html lang="vi"><body style="margin:0;background:#111113;color:#f5f3f1;font-family:Arial,Helvetica,sans-serif;padding:24px 12px">' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:640px;margin:0 auto;background:#1c1c1f;border:1px solid #39383b;border-radius:16px;overflow:hidden">' +
+    '<tr><td style="padding:28px 34px;border-bottom:1px solid #363538"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>' +
+    '<td width="48" height="48" align="center" valign="middle" style="width:48px;height:48px;background:#ff7443;border-radius:12px;color:#fff;font-size:19px;font-weight:800">FG</td>' +
+    '<td style="padding-left:14px;color:#f8f6f4;font-size:17px;font-weight:700">FG Assets<small style="display:block;margin-top:4px;color:#aaa6a3;font-size:11px;letter-spacing:1.3px">THƯ VIỆN TÀI NGUYÊN GAME</small></td>' +
+    '</tr></table></td></tr><tr><td style="padding:34px">' +
+    '<p style="margin:0 0 10px;color:#ff956e;font-size:12px;font-weight:700;letter-spacing:1.5px">THÔNG BÁO KẾT QUẢ</p>' +
+    '<h1 style="margin:0 0 16px;color:#f7f5f3;font-size:28px;line-height:1.25">Yêu cầu của bạn đã được duyệt</h1>' +
+    '<p style="margin:0 0 24px;color:#c4c0bd;font-size:16px;line-height:1.7">Chào ' + safeName + ',<br>FG Assets đã chấp thuận yêu cầu sử dụng tài nguyên của bạn. Mã dưới đây được cấp riêng cho email đã gửi đơn.</p>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px;background:#252427;border:1px solid #424044;border-radius:12px"><tr><td style="padding:18px 20px">' +
+    '<p style="margin:0 0 6px;color:#a9a4a0;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase">Tài nguyên được duyệt</p>' +
+    '<p style="margin:0;color:#f5f3f1;font-size:16px;font-weight:700;line-height:1.5">' + safeAsset + '</p>' +
+    (safeRequestId ? '<p style="margin:9px 0 0;color:#a9a4a0;font-size:12px">Mã yêu cầu: ' + safeRequestId + '</p>' : '') +
+    '</td></tr></table>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 12px;background:#2b211d;border:1px solid #78482f;border-radius:12px;text-align:center"><tr><td style="padding:20px">' +
+    '<p style="margin:0 0 7px;color:#f1b18e;font-size:12px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase">Mã tải · có hiệu lực đến ' + escapeMailHtml_(expiryLabel) + '</p>' +
+    '<p style="margin:0;color:#ff8657;font-family:Consolas,\'Courier New\',monospace;font-size:34px;font-weight:800;letter-spacing:8px">' + safeCode + '</p>' +
+    '</td></tr></table>' +
+    '<p style="margin:0 0 24px;color:#a9a5a2;font-size:13px;line-height:1.6">Mã chỉ xác thực cùng Gmail đã dùng trong đơn, có thể bị thu hồi trước hạn và không thay thế giấy phép của nhà phát hành.</p>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 25px"><tr><td align="center" bgcolor="#ff7443" style="border-radius:9px">' +
+    '<a href="' + safeUrl + '" style="display:inline-block;padding:14px 21px;color:#fff;text-decoration:none;font-size:15px;font-weight:700">Xem tài nguyên đã duyệt</a>' +
+    '</td></tr></table>' +
+    '<p style="margin:0;color:#c4c0bd;font-size:14px;line-height:1.7">Mở chi tiết gói, chọn <strong style="color:#f4f1ef">Nhập mã tải</strong>, rồi nhập Gmail trong đơn cùng mã gồm 6 chữ số.</p>' +
+    '</td></tr><tr><td style="padding:20px 34px;border-top:1px solid #363538;color:#898582;font-size:12px;line-height:1.7">' +
+    'Không chuyển tiếp mã hoặc chia sẻ tệp tải xuống. Quyền tải chỉ dành cho người được duyệt.' +
+    '<br><span style="color:#b1aca8">FG Assets · Thư viện tài nguyên game</span></td></tr></table></body></html>';
+
+  MailApp.sendEmail(to, subject, plainBody, {htmlBody:htmlBody, name:"FG Assets"});
+  return json_({ok:true,sent:true});
+}
+
+function safeMailText_(value, maxLength) {
+  return String(value || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, maxLength);
+}
+
+function escapeMailHtml_(value) {
+  return String(value || "").replace(/[&<>"']/g, character => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;"
+  }[character]));
 }
 
 function installAssetWebsiteSync() {
