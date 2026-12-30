@@ -1,2 +1,2 @@
 // Version for the shared FG Accounts portal, independent from FreeGames.
-export const PLATFORM_VERSION = "1.0.2";
+export const PLATFORM_VERSION = "1.0.3";
