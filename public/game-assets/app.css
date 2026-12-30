@@ -823,6 +823,10 @@ html[data-theme="dark"] .asset-footer { color: #b5aba8; background: #111115; }
   grid-row: 2;
   margin: 0 24px 24px;
 }
+.download-options { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; max-width: 430px; }
+.download-options .button { min-height: 44px; }
+.membership-download-help { color: var(--asset-muted); }
+html[data-theme="dark"] .membership-download-help { color: #bdb8bb; }
 .legal-content {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -852,6 +856,8 @@ html[data-theme="dark"] .asset-footer { color: #b5aba8; background: #111115; }
   .detail-media { grid-column: 1; grid-row: 1; }
   .detail-copy { grid-column: 1; grid-row: 2; }
   .detail-layout > .download-box { grid-column: 1; grid-row: 3; margin: 0 19px 19px; }
+  .download-options { width: 100%; max-width: none; justify-content: stretch; }
+  .download-options .button { flex: 1 1 100%; }
   .detail-cover-wrap, .detail-cover { aspect-ratio: 16 / 9; }
   .legal-content { grid-template-columns: 1fr; row-gap: 12px; }
   .legal-content > .legal-updated { grid-column: 1; }

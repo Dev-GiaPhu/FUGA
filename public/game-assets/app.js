@@ -74,6 +74,14 @@ function makeTag(text) {
   return tag;
 }
 
+function formatBytes(value) {
+  const size = Number(value || 0);
+  if (!size) return "0 B";
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  const index = Math.min(Math.floor(Math.log(size) / Math.log(1024)), units.length - 1);
+  return (size / Math.pow(1024, index)).toFixed(index === 0 ? 0 : 1) + " " + units[index];
+}
+
 function startCatalog() {
   const grid = document.querySelector("#asset-grid");
   const status = document.querySelector("#catalog-status");
@@ -97,6 +105,8 @@ function startCatalog() {
   const requestSuccess = document.querySelector("#request-success");
   const requestSuccessAsset = document.querySelector("#request-success-asset");
   const downloadMessage = document.querySelector("#download-message");
+  const memberDownloadButton = document.querySelector("#member-download");
+  const membershipDownloadHelp = document.querySelector("#membership-download-help");
   const requestForm = document.querySelector("#request-form");
   const downloadForm = document.querySelector("#download-form");
   const downloadButton = document.querySelector("#open-download");
@@ -106,6 +116,7 @@ function startCatalog() {
   let selectedAsset = null;
   let galleryMedia = [];
   let galleryIndex = 0;
+  let membershipAccess = null;
   let selectedType = "Tất cả";
   let currentPage = 1;
 
@@ -251,9 +262,50 @@ function startCatalog() {
     downloadButton.disabled = !ready;
     downloadButton.setAttribute("aria-disabled", String(!ready));
     document.querySelector("#download-help").textContent = ready
-      ? "Nhập email và mã tải được cấp sau khi đơn của bạn được duyệt. Mã hết hạn sau 24 giờ."
+      ? "Đăng nhập để xem gói và hạn mức tải. Tải bằng mã duyệt vẫn dùng được nếu bạn đã được cấp mã."
       : "Tệp tải đang được quản trị viên thiết lập. Bạn vẫn có thể gửi đơn xin sử dụng.";
+    membershipAccess = null;
+    memberDownloadButton.disabled = true;
+    memberDownloadButton.textContent = "Đang kiểm tra quyền tải…";
+    membershipDownloadHelp.textContent = "";
     detailDialog.showModal();
+    fetch("https://accounts.fgassets.id.vn/api/platform/asset-access?assetId=" + encodeURIComponent(asset.id), { credentials: "include", cache: "no-store" })
+      .then(async response => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.ok === false) throw new Error(result.error || "Chưa kiểm tra được gói.");
+        if (selectedAsset?.id !== asset.id) return;
+        membershipAccess = result;
+        if (!result.authenticated) {
+          memberDownloadButton.disabled = false;
+          memberDownloadButton.textContent = "Đăng nhập / xem gói";
+          membershipDownloadHelp.textContent = "Một tài khoản dùng chung cho các trang FG Assets.";
+        } else if (result.reason === "rights_unverified") {
+          memberDownloadButton.textContent = "Tải chưa mở";
+          membershipDownloadHelp.textContent = "Tài nguyên đang chờ xác nhận quyền phân phối.";
+        } else if (result.reason === "tier_locked") {
+          memberDownloadButton.disabled = false;
+          memberDownloadButton.textContent = "Xem gói phù hợp";
+          membershipDownloadHelp.textContent = "Tài nguyên này cần hạng " + result.asset.requiredTier + ". Gói hiện tại: hạng " + result.subscription.accessTier + ".";
+        } else if (result.reason === "quota_exceeded") {
+          memberDownloadButton.disabled = false;
+          memberDownloadButton.textContent = "Xem gói dung lượng cao hơn";
+          membershipDownloadHelp.textContent = "Gói hiện tại không còn đủ dung lượng cho tệp " + formatBytes(result.asset.sizeBytes) + ".";
+        } else if (result.reason === "no_active_plan") {
+          memberDownloadButton.disabled = false;
+          memberDownloadButton.textContent = "Xem gói thành viên";
+          membershipDownloadHelp.textContent = "Bạn đã đăng nhập nhưng chưa có gói còn hiệu lực.";
+        } else {
+          memberDownloadButton.disabled = !ready;
+          memberDownloadButton.textContent = ready ? "Tải bằng gói thành viên" : "Tệp đang được chuẩn bị";
+          membershipDownloadHelp.textContent = result.subscription.plan + " · còn " + formatBytes(result.subscription.remainingBytes) + " · tối đa " + formatBytes(result.subscription.speedBytesPerSecond) + "/giây.";
+        }
+      })
+      .catch(error => {
+        if (selectedAsset?.id !== asset.id) return;
+        memberDownloadButton.disabled = false;
+        memberDownloadButton.textContent = "Mở tài khoản";
+        membershipDownloadHelp.textContent = error.message;
+      });
     fetchJson("/source-images?assetId=" + encodeURIComponent(asset.id)).then(result => {
       if (selectedAsset?.id !== asset.id) return;
       const fetchedMedia = Array.isArray(result.media)
@@ -512,6 +564,34 @@ function startCatalog() {
     } catch (error) {
       setMessage(downloadMessage, error.message, "error");
       submit.disabled = false;
+    }
+  });
+
+  memberDownloadButton.addEventListener("click", async () => {
+    if (!selectedAsset) return;
+    if (!membershipAccess?.authenticated || !membershipAccess?.eligible) {
+      const target = "https://accounts.fgassets.id.vn/?next=" + encodeURIComponent(window.location.href);
+      window.location.assign(target);
+      return;
+    }
+    memberDownloadButton.disabled = true;
+    memberDownloadButton.textContent = "Đang chuẩn bị tệp…";
+    try {
+      const response = await fetch("https://accounts.fgassets.id.vn/api/platform/download-ticket", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assetId: selectedAsset.id })
+      });
+      const ticket = await response.json().catch(() => ({}));
+      if (!response.ok || !ticket.ok || !ticket.ticket) throw new Error(ticket.error || "Chưa cấp được lượt tải.");
+      const cookieResponse = await fetchJson("/plan-ticket", {
+        method: "POST", body: JSON.stringify({ assetId: selectedAsset.id, ticket: ticket.ticket })
+      });
+      if (!cookieResponse.ok) throw new Error(cookieResponse.error || "Không thể mở lượt tải.");
+      window.location.assign("/api/game-assets/download/" + encodeURIComponent(selectedAsset.id));
+    } catch (error) {
+      membershipDownloadHelp.textContent = error.message;
+      memberDownloadButton.disabled = false;
+      memberDownloadButton.textContent = "Thử tải lại";
     }
   });
 

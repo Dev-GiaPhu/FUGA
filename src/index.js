@@ -7,6 +7,8 @@ import { messengerWebhook } from "./messenger.js";
 import { publishOffer, localCalendarParts, publishNextFreeHourly, publishWeeklyAutomatic, pagePostStatus, weeklyDigest, markExpired, sendNotifications, migrateLegacyPagePosts } from "./facebook.js";
 import { verifyMessenger, internalAuth } from "./security.js";
 import { gameAssetsRoute, cleanupExpiredGameAssetRecords } from "./game-assets.js";
+import { platformRoute, cleanupPlatformRecords } from "./platform.js";
+import { PLATFORM_VERSION } from "./platform-version.js";
 import { APP_VERSION } from "./version.js";
 import { siteHTML } from "./website/render.js";
 
@@ -39,6 +41,12 @@ export default {
         if (removed) console.log("Expired game asset records removed:", removed);
       } catch(error) {
         console.warn("Expired game asset cleanup:", tidy(error.message,130));
+      }
+      try {
+        const removed = await cleanupPlatformRecords(env);
+        if (removed) console.log("Expired account records removed:", removed);
+      } catch(error) {
+        console.warn("Account record cleanup:", tidy(error.message,130));
       }
       // Repair only existing FreeGames Page posts, bounded per run.
       // This does not create Facebook posts and does not touch the hourly throttle.
@@ -108,6 +116,43 @@ export default {
 
     const path = url.pathname;
 
+    if (path === "/api/platform" || path.startsWith("/api/platform/")) {
+      return platformRoute(request, env, ctx);
+    }
+
+    if (url.hostname === "accounts.fgassets.id.vn") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("Method Not Allowed", { status: 405, headers: { "Allow": "GET, HEAD, OPTIONS, POST" } });
+      }
+      const accountMap = {
+        "/": "/account/index.html",
+        "/index.html": "/account/index.html",
+        "/quanli": "/account/index.html",
+        "/quanli/": "/account/index.html",
+        "/app.css": "/account/app.css",
+        "/app.js": "/account/app.js",
+        "/logo.png": "/logo.png",
+        "/catalog.json": "/game-assets/catalog.json"
+      };
+      const accountPath = accountMap[path];
+      if (!accountPath) return new Response("Không tìm thấy trang.", { status: 404 });
+      const asset = await env.ASSETS.fetch(new Request(new URL(accountPath, url.origin), { method: request.method }));
+      if (!asset.ok) return asset;
+      const headers = new Headers(asset.headers);
+      headers.set("X-Content-Type-Options", "nosniff");
+      headers.set("Referrer-Policy", "no-referrer");
+      if (accountPath.endsWith(".html")) {
+        const body = (await asset.text()).replaceAll("__FG_ACCOUNT_VERSION__", PLATFORM_VERSION);
+        headers.set("Cache-Control", "no-store");
+        headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https: data:; font-src 'self' https://fonts.gstatic.com; base-uri 'none'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests");
+        headers.set("X-Frame-Options", "DENY");
+        headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+        return new Response(request.method === "HEAD" ? null : body, { status: asset.status, statusText: asset.statusText, headers });
+      }
+      headers.set("Cache-Control", "no-cache, max-age=0, must-revalidate");
+      return new Response(request.method === "HEAD" ? null : asset.body, { status: asset.status, statusText: asset.statusText, headers });
+    }
+
     if (path === "/api/game-assets" || path.startsWith("/api/game-assets/")) {
       return gameAssetsRoute(request, env);
     }
@@ -149,7 +194,7 @@ export default {
             "style-src 'self' " + (assetPath === "/game-assets/email-preview.html" ? "'unsafe-inline' " : "") + "https://fonts.googleapis.com; " +
             "font-src 'self' https://fonts.gstatic.com; " +
             "script-src 'self'; " +
-            "connect-src 'self'; " +
+            "connect-src 'self' https://accounts.fgassets.id.vn; " +
             "img-src 'self' https: data:; " +
             "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; " +
             "media-src 'self' https://assetstore.unity.com https://marketplace.unity.com https://assetstorev1-prd-cdn.unity3d.com https://itch.io https://*.itch.io https://*.itch.zone https://syntystore.com https://www.syntystore.com https://cdn.shopify.com https://fab.com https://www.fab.com https://*.fab.com https://video.wixstatic.com; " +

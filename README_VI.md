@@ -4,6 +4,8 @@
 >
 > **Trước khi triển khai:** mã đã qua `node --check` và bài kiểm thử mô phỏng; **chưa xác minh trực tiếp** việc quét từng cửa hàng, Facebook Page hoặc Messenger trên tài khoản của bạn. Không thay đổi KV hiện có, không xóa lịch sử bài Facebook.
 
+> **Tài khoản dùng chung và gói tải:** thiết kế, migration, cấu hình Google OAuth/PayOS, hạn mức, phân hạng asset và bước bật bán nằm trong [hướng dẫn tài khoản](docs/PLATFORM_ACCOUNT_SUBSCRIPTIONS_VI.md). Các gói mới mặc định tắt và cần áp dụng migration/cấu hình secret trước khi hoạt động.
+
 ## 1. Có gì trong bản này
 
 - Thư viện tài nguyên là website riêng tại `https://assets.fgassets.id.vn/` và xuất hiện trong danh sách website ở `https://fgassets.id.vn/`.
