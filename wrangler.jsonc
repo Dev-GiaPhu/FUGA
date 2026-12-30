@@ -5,7 +5,8 @@
   "workers_dev": true,
   "routes": [
     { "pattern": "freegames.fgassets.id.vn", "custom_domain": true },
-    { "pattern": "assets.fgassets.id.vn", "custom_domain": true }
+    { "pattern": "assets.fgassets.id.vn", "custom_domain": true },
+    { "pattern": "accounts.fgassets.id.vn", "custom_domain": true }
   ],
   "keep_vars": true,
   "compatibility_date": "2026-11-15",
