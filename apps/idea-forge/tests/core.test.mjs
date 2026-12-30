@@ -744,11 +744,12 @@ test("GDD generation no longer locks other UI actions and print persists the cov
 });
 
 
-test("two ecosystem homepage cards have ready-to-upload 4:3 PNG image slots",async()=>{
- const [freegames,ideaforge]=SITES;
+test("three ecosystem homepage cards ship their own local 4:3 WebP covers",async()=>{
+ const [freegames,ideaforge,assets]=SITES;
  assert.deepEqual(SITES.map(x=>x.id),["freegames","ideaforge","assets"]);
- assert.equal(freegames.cover,"/ecosystem/covers/free-games.png");
- assert.equal(ideaforge.cover,"/ecosystem/covers/idea-forge.png");
+ assert.equal(freegames.cover,"/ecosystem/covers/free-games.webp");
+ assert.equal(ideaforge.cover,"/ecosystem/covers/idea-forge.webp");
+ assert.equal(assets.cover,"/ecosystem/covers/game-assets.webp");
  const css=readFileSync(new URL("../public/ecosystem/hub.css",import.meta.url),"utf8");
  const js=readFileSync(new URL("../public/ecosystem/hub.js",import.meta.url),"utf8");
  const guide=readFileSync(new URL("../public/ecosystem/covers/README.md",import.meta.url),"utf8");
@@ -757,12 +758,13 @@ test("two ecosystem homepage cards have ready-to-upload 4:3 PNG image slots",asy
  assert.match(css,/object-fit:cover/);
  assert.match(js,/image\.addEventListener\("error",\(\)=>image\.remove\(\)/);
  assert.match(js,/showcase\.classList\.add\("has-image"\)/);
- for(const file of ["free-games.png","idea-forge.png"]){
+ for(const file of ["free-games.webp","idea-forge.webp","game-assets.webp"]){
   const path="/ecosystem/covers/"+file;
   assert.equal(resolveAssetPath(path),path);
   assert.ok(guide.includes(file));
+  assert.ok(statSync(new URL("../public"+path,import.meta.url)).size>1024,"Cover must exist: "+file);
   const requests=[];
-  const env={ASSETS:{fetch:async request=>{requests.push(new URL(request.url).pathname);return new Response("PNG",{status:200});}}};
+  const env={ASSETS:{fetch:async request=>{requests.push(new URL(request.url).pathname);return new Response("WEBP",{status:200});}}};
   const response=await hubWorker.fetch(new Request("https://fgassets.id.vn"+path),env);
   assert.equal(response.status,200);
   assert.deepEqual(requests,[path]);
