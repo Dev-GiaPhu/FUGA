@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi" data-theme="dark" data-site="account">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111113">
+  <meta name="description" content="Tài khoản FG Assets dùng chung cho các trang game, ý tưởng và thư viện tài nguyên.">
+  <title>Tài khoản FG Assets</title>
+  <link rel="icon" href="/logo.png" type="image/png">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="topline"><span>FG ASSETS <b>•</b> TÀI KHOẢN DÙNG CHUNG</span><a href="https://fgassets.id.vn/">Về trang chủ <span aria-hidden="true">↗</span></a></div>
+  <header class="header">
+    <a class="brand" href="https://fgassets.id.vn/" aria-label="FG Assets, trang chủ">
+      <span class="brand-mark">FG</span><span class="brand-copy"><strong>FG Assets</strong><small>TÀI KHOẢN &amp; GÓI THÀNH VIÊN</small></span>
+    </a>
+    <nav aria-label="Điều hướng tài khoản">
+      <a href="#membership">Gói thành viên</a>
+      <a href="#history">Giao dịch</a>
+      <a href="https://assets.fgassets.id.vn/">Thư viện tài nguyên</a>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Đổi giao diện">Giao diện sáng</button>
+      <button id="logout" class="quiet-button" type="button" hidden>Đăng xuất</button>
+    </nav>
+  </header>
+
+  <main class="page-shell">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> MỘT TÀI KHOẢN • CÁC TRANG FG ASSETS</p>
+        <h1>Quản lý quyền truy cập<br><em>ở một nơi.</em></h1>
+        <p class="lead">Đăng nhập bằng Google để xem gói đang dùng, hạn mức tải và các giao dịch của bạn trên FG Assets.</p>
+        <div class="hero-actions">
+          <button id="login" class="primary-button" type="button">Tiếp tục với Google <span aria-hidden="true">↗</span></button>
+          <span class="secure-note"><i></i> Đăng nhập bảo mật qua Google</span>
+        </div>
+        <p id="notice" class="notice" role="status" hidden></p>
+      </div>
+      <aside class="membership-summary" aria-labelledby="summary-title">
+        <div class="summary-head"><span class="summary-icon" aria-hidden="true">FG</span><span id="account-badge">CHƯA ĐĂNG NHẬP</span></div>
+        <h2 id="summary-title">Thông tin thành viên</h2>
+        <p id="account-email">Đăng nhập để xem quyền truy cập và dung lượng còn lại.</p>
+        <div id="active-plan" class="active-plan" hidden></div>
+        <a class="text-link" href="#membership">Xem các gói <span aria-hidden="true">↓</span></a>
+      </aside>
+    </section>
+
+    <section id="membership" class="section">
+      <div class="section-title">
+        <div><p class="eyebrow">01 / QUYỀN TRUY CẬP</p><h2>Chọn thời hạn phù hợp</h2><p>Gói dài hơn mở thêm hạng tài nguyên, dung lượng và tốc độ tải.</p></div>
+        <span class="catalog-size">Dung lượng thư viện hiện tại <strong id="catalog-total">Đang cập nhật</strong></span>
+      </div>
+      <div id="plans" class="plan-grid" aria-live="polite"><div class="loading-card">Đang tải các gói…</div></div>
+      <div class="plan-note"><span class="note-icon" aria-hidden="true">i</span><p>Hạn mức tính theo dung lượng của mỗi asset được mở lần đầu trong kỳ. Tải lại asset đã mở trong cùng kỳ không trừ thêm; tốc độ áp dụng cho từng lượt tải. Nếu bạn đang có gói, gói mới sẽ nối tiếp sau gói hiện tại. Gói tự kết thúc, không tự gia hạn.</p></div>
+    </section>
+
+    <section id="history" class="section account-history" hidden>
+      <div class="section-title"><div><p class="eyebrow">02 / TÀI KHOẢN CỦA BẠN</p><h2>Lịch sử và hoạt động</h2><p>Các giao dịch được lưu riêng để bạn đối chiếu.</p></div></div>
+      <div class="history-grid">
+        <section class="history-card"><h3>Gói đã mua</h3><div id="subscriptions-list" class="history-list"></div></section>
+        <section class="history-card"><h3>Giao dịch</h3><div id="orders-list" class="history-list"></div></section>
+        <section class="history-card"><h3>Lượt tải gần đây</h3><div id="downloads-list" class="history-list"></div></section>
+      </div>
+    </section>
+
+    <section id="admin" class="section admin-section" hidden>
+      <div class="section-title admin-title"><div><p class="eyebrow">03 / QUẢN TRỊ</p><h2>Vận hành dịch vụ</h2><p>Chỉ tài khoản được chỉ định mới xem được phần này.</p></div><button id="admin-refresh" class="quiet-button" type="button">Cập nhật số liệu</button></div>
+      <div id="admin-stats" class="stats-grid"></div>
+      <section class="admin-card"><div class="admin-card-head"><div><h3>Cấu hình gói</h3><p>Giá và giới hạn thay đổi có ghi nhật ký quản trị.</p></div></div><div id="admin-plans" class="admin-plan-list"></div></section>
+      <section class="admin-card"><div class="admin-card-head"><div><h3>Tài khoản người dùng</h3><p>Có thể khóa tài khoản và thu hồi phiên đăng nhập khi cần; thao tác có ghi lý do.</p></div></div><div id="admin-users" class="admin-table-wrap"></div></section>
+      <section class="admin-card"><div class="admin-card-head"><div><h3>Phân loại tài nguyên</h3><p>Chỉ bật quyền phân phối khi đã xác nhận giấy phép hoặc được chủ sở hữu cho phép.</p></div></div><div id="admin-assets" class="admin-assets"></div></section>
+      <section class="admin-card"><div class="admin-card-head"><div><h3>Thống kê theo ngày</h3><p>Doanh thu, hoàn tiền và lượt tải đã được ghi nhận trong 30 ngày gần nhất.</p></div></div><div id="admin-daily" class="admin-table-wrap"></div></section>
+      <section class="admin-card"><div class="admin-card-head"><div><h3>Giao dịch</h3><p>Sổ giao dịch chỉ ghi các khoản đã xác minh; đơn đang chờ được theo dõi riêng.</p></div></div><div id="admin-transactions" class="admin-table-wrap"></div></section>
+      <section class="admin-card"><div class="admin-card-head"><div><h3>Thông báo PayOS chưa khớp</h3><p>Webhook hợp lệ nhưng chưa gắn được với đơn hoặc chưa báo thanh toán thành công.</p></div></div><div id="admin-webhooks" class="admin-table-wrap"></div></section>
+      <section class="admin-card"><div class="admin-card-head"><div><h3>Ghi nhận hoàn tiền</h3><p>Chỉ dùng sau khi bạn đã hoàn tiền trong trang quản lý PayOS. Hệ thống ghi sổ và thu hồi gói tương ứng; không tự chuyển tiền.</p></div></div><form id="refund-form" class="refund-form"><label>Mã đơn<input name="orderCode" inputmode="numeric" required></label><label>Mã đối soát PayOS<input name="providerReference" required maxlength="120"></label><label>Lý do<input name="reason" required maxlength="500"></label><button class="quiet-button" type="submit">Ghi nhận hoàn tiền</button></form></section>
+      <section class="admin-card"><div class="admin-card-head"><div><h3>Đơn hàng gần đây</h3><p>Đơn chỉ thành công sau webhook đã xác minh.</p></div></div><div id="admin-orders" class="admin-table-wrap"></div></section>
+      <section class="admin-card"><div class="admin-card-head"><div><h3>Nhật ký quản trị</h3><p>Lý do và thay đổi được lưu cùng thời điểm thao tác.</p></div></div><div id="admin-audit" class="admin-table-wrap"></div></section>
+    </section>
+
+    <section class="terms">
+      <details>
+        <summary>Điều khoản gói, thanh toán và quyền riêng tư</summary>
+        <div class="terms-content">
+          <p><strong>Thời hạn và hạn mức.</strong> Thời hạn bắt đầu khi đơn thanh toán được xác nhận ở máy chủ. Gói dùng theo thời hạn cố định, không tự gia hạn. Dung lượng chỉ được ghi nhận cho asset được mở lần đầu trong kỳ; tải lại asset đó trong cùng kỳ không tính thêm. Tốc độ và số lượt tải đồng thời theo thông tin hiển thị ở từng gói.</p>
+          <p><strong>Quyền đối với tài nguyên.</strong> Tên, ảnh và tệp thuộc về nhà phát hành hoặc chủ sở hữu tương ứng. FG Assets chỉ mở tải cho mục đã được xác nhận quyền phân phối; thuê bao không thay thế hoặc mở rộng giấy phép của nhà phát hành. Bạn phải tuân thủ giấy phép của từng asset.</p>
+          <p><strong>Thanh toán và hỗ trợ.</strong> Thanh toán do payOS xử lý. Trang quay về không xác nhận giao dịch; quyền chỉ được cấp khi máy chủ xác minh thông báo thanh toán và số tiền. Nếu giao dịch đã trừ tiền nhưng chưa cập nhật quyền, vui lòng giữ mã đơn để liên hệ hỗ trợ. Hoàn tiền được xử lý theo chính sách công bố và quy định áp dụng.</p>
+          <p><strong>Dữ liệu.</strong> FG Assets lưu email Google đã xác minh, tên hiển thị, phiên đăng nhập, gói, mã đơn, phiên bản điều khoản đã đồng ý và nhật ký tải cần thiết để vận hành, hỗ trợ, bảo vệ dịch vụ và đối soát. Nhật ký lượt tải chi tiết được xóa sau 180 ngày; số liệu tổng hợp theo ngày không chứa email. Đơn và sổ giao dịch được lưu riêng để tra soát và thực hiện nghĩa vụ liên quan. Không lưu mật khẩu Google hay dữ liệu thẻ. Dữ liệu có thể được xử lý bởi Google, PayOS và Cloudflare để đăng nhập, thanh toán và vận hành dịch vụ. Bạn có thể yêu cầu xem, sửa hoặc xóa dữ liệu tài khoản qua kênh liên hệ trên trang chủ, trong phạm vi pháp luật cho phép.</p>
+          <p><strong>Gián đoạn và hỗ trợ.</strong> Một số chức năng có thể tạm dừng khi bảo trì, sự cố từ nhà cung cấp hoặc khi cần bảo vệ tài khoản. Nếu đã thanh toán nhưng gói chưa được cập nhật, hãy giữ mã đơn và liên hệ FG Assets để đối soát. Điều khoản áp dụng từ ngày 30/12/2026; việc xử lý luôn theo quy định pháp luật hiện hành.</p>
+        </div>
+      </details>
+    </section>
+  </main>
+  <footer class="footer"><a href="https://fgassets.id.vn/">FG Assets</a><span>Tài khoản dùng chung cho FreeGames, IdeaForge và Thư viện tài nguyên.</span><span>FG Tài khoản · V<span id="account-version">__FG_ACCOUNT_VERSION__</span></span><a href="https://fgassets.id.vn/#siteGrid">Các trang FG Assets ↗</a></footer>
+
+  <dialog id="checkout-dialog" class="checkout-dialog">
+    <button class="dialog-close" id="checkout-close" type="button" aria-label="Đóng">×</button>
+    <p class="eyebrow">XÁC NHẬN ĐƠN HÀNG</p><h2 id="checkout-title">Chọn gói thành viên</h2>
+    <p id="checkout-description"></p>
+    <label class="consent"><input id="terms-accepted" type="checkbox"><span>Tôi đã đọc thông tin gói và đồng ý với điều khoản áp dụng.</span></label>
+    <p id="checkout-message" class="notice" role="status"></p>
+    <button id="checkout-pay" class="primary-button" type="button">Tiếp tục thanh toán <span aria-hidden="true">↗</span></button>
+  </dialog>
+</body>
+</html>

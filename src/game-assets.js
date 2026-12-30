@@ -1,8 +1,10 @@
 const PREFIX = "game-assets:v1:";
 const ADMIN_COOKIE = "fg_assets_admin";
 const DOWNLOAD_COOKIE = "fg_assets_download";
+const PLAN_DOWNLOAD_COOKIE = "fg_assets_plan_download";
 const DAY_SECONDS = 60 * 60 * 24;
 const encoder = new TextEncoder();
+import { consumeSubscriptionDownloadTicket, finishSubscriptionDownload, throttleBody } from "./platform.js";
 
 function responseJson(value, status = 200, headers = {}) {
   const resultHeaders = new Headers(headers);
@@ -1463,9 +1465,61 @@ export async function gameAssetsRoute(request, env) {
       });
     }
 
+    if (request.method === "POST" && path === "/plan-ticket") {
+      if (!sameOrigin(request, url)) return responseJson({ ok: false, error: "Yêu cầu không hợp lệ" }, 403);
+      const body = await readBody(request, 1024);
+      if (body.error) return responseJson({ ok: false, error: body.error }, body.status);
+      const assetId = String(body.value.assetId || "");
+      const ticket = String(body.value.ticket || "");
+      if (!/^(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(assetId) || !/^[A-Za-z0-9_-]{40,60}$/.test(ticket))
+        return responseJson({ ok: false, error: "Phiên tải không hợp lệ." }, 400);
+      return responseJson({ ok: true }, 200, {
+        "Set-Cookie": PLAN_DOWNLOAD_COOKIE + "=" + encodeURIComponent(ticket) + "; Path=/api/game-assets/download; Max-Age=120; Secure; HttpOnly; SameSite=Strict"
+      });
+    }
+
     const downloadMatch = path.match(/^\/download\/([0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/);
     if (request.method === "GET" && downloadMatch) {
       const assetId = downloadMatch[1];
+      const planTicket = cookieValue(request, PLAN_DOWNLOAD_COOKIE);
+      if (planTicket) {
+        if (planTicket.length > 128) return responseJson({ ok: false, error: "Phiên tải không hợp lệ." }, 401);
+        const planFile = await readJson(store, PREFIX + "file:" + assetId);
+        if (!planFile) return responseJson({ ok: false, error: "Tệp tải xuống hiện chưa sẵn sàng" }, 404);
+        const planCatalog = await loadCatalog(env, url);
+        const planAsset = planCatalog.find(item => item.id === assetId);
+        if (!planAsset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
+        if (!googleDriveProxyConfigured(env)) return responseJson({ ok: false, error: "Website chưa kết nối tài khoản đọc thư mục tài nguyên." }, 503);
+        let planUpstream;
+        try { planUpstream = await fetchGoogleDriveFile(env, planFile.fileId, request); }
+        catch { return responseJson({ ok: false, error: "Website chưa lấy được tệp từ thư mục tài nguyên. Hãy kiểm tra cấu hình quyền đọc." }, 503); }
+        if (!planUpstream.ok) {
+          if (planUpstream.status === 404) return responseJson({ ok: false, error: "Tệp này không còn trong Google Drive." }, 404);
+          if (planUpstream.status === 403) return responseJson({ ok: false, error: "Tài khoản tải của website chưa được cấp quyền đọc thư mục tài nguyên." }, 503);
+          if (planUpstream.status === 416) return new Response(null, { status: 416, headers: { "Content-Range": planUpstream.headers.get("Content-Range") || "", "Cache-Control": "private,no-store,max-age=0" } });
+          return responseJson({ ok: false, error: "Google Drive chưa thể gửi tệp về website. Vui lòng thử lại sau." }, 503);
+        }
+        const access = await consumeSubscriptionDownloadTicket(env.FG_ASSET_DB, planTicket, assetId);
+        if (!access) {
+          await planUpstream.body?.cancel();
+          return responseJson({ ok: false, error: "Gói tải đã hết hạn, bị thu hồi hoặc không còn đủ hạn mức." }, 403);
+        }
+        const headers = new Headers({
+          "Content-Type": planUpstream.headers.get("Content-Type") || "application/octet-stream",
+          "Content-Disposition": filenameHeader(planAsset.packageName || planAsset.name || "game-asset.unitypackage"),
+          "Cache-Control": "private,no-store,max-age=0",
+          "Referrer-Policy": "no-referrer",
+          "X-Content-Type-Options": "nosniff",
+          "Accept-Ranges": planUpstream.headers.get("Accept-Ranges") || "bytes",
+          "Set-Cookie": PLAN_DOWNLOAD_COOKIE + "=; Path=/api/game-assets/download; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
+        });
+        for (const name of ["Content-Length", "Content-Range", "Last-Modified"]) {
+          const value = planUpstream.headers.get(name);
+          if (value) headers.set(name, value);
+        }
+        const body = throttleBody(planUpstream.body, Number(access.speed_bytes_per_second), (sent, outcome) => finishSubscriptionDownload(env.FG_ASSET_DB, access, sent, outcome));
+        return new Response(body, { status: planUpstream.status, headers });
+      }
       const ticket = cookieValue(request, DOWNLOAD_COOKIE);
       if (!ticket || ticket.length > 128) return responseJson({ ok: false, error: "Hãy xác thực mã tải xuống trước" }, 401);
       const ticketHash = await sha256Hex(ticket);
