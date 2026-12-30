@@ -1,4 +1,4 @@
-import {SITES} from "./sites.js?v=2.4.8";
+import {SITES} from "./sites.js?v=2.4.9";
 
 /* FG Assets Hub — minimal, accessible directory. Add sites in sites.js. */
 const get=id=>document.getElementById(id);
@@ -19,9 +19,7 @@ function createCard(site){
  try{url=new URL(site.url);}catch{return null;}
  if(url.protocol!=="https:")return null;
  card.href=url.href;
- card.target="_blank";
- card.rel="noopener noreferrer";
- card.setAttribute("aria-label","Mở website "+site.name+" (mở trong tab mới)");
+ card.setAttribute("aria-label","Mở website "+site.name);
 
  const details=node("span","site-info");
  const metadata=node("span","site-meta");

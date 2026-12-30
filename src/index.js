@@ -123,6 +123,8 @@ export default {
         "/index.html": "/game-assets/index.html",
         "/quanli": "/game-assets/index.html",
         "/quanli/": "/game-assets/index.html",
+        "/email-preview": "/game-assets/email-preview.html",
+        "/email-preview.html": "/game-assets/email-preview.html",
         "/app.css": "/game-assets/app.css",
         "/app.js": "/game-assets/app.js",
         "/catalog.json": "/game-assets/catalog.json",
@@ -144,7 +146,7 @@ export default {
           headers.set("Cache-Control", "no-store");
           headers.set("Content-Security-Policy",
             "default-src 'self'; " +
-            "style-src 'self' https://fonts.googleapis.com; " +
+            "style-src 'self' " + (assetPath === "/game-assets/email-preview.html" ? "'unsafe-inline' " : "") + "https://fonts.googleapis.com; " +
             "font-src 'self' https://fonts.gstatic.com; " +
             "script-src 'self'; " +
             "connect-src 'self'; " +

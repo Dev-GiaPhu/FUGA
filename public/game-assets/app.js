@@ -473,6 +473,11 @@ function startCatalog() {
       downloadForm.elements.password.focus();
       return;
     }
+    if (!/^[0-9]{6}$/.test(password) && !/^[A-Za-z0-9_-]{20,100}$/.test(password)) {
+      setMessage(downloadMessage, "Mã tải mới gồm 6 chữ số.", "error");
+      downloadForm.elements.password.focus();
+      return;
+    }
     submit.disabled = true;
     setMessage(downloadMessage, "Đang xác thực mã tải…");
     try {

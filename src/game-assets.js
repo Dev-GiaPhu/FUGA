@@ -78,6 +78,22 @@ async function hmac(value, secret) {
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
 }
 
+function generateDownloadCode() {
+  const limit = Math.floor(0x100000000 / 1_000_000) * 1_000_000;
+  const sample = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(sample);
+  } while (sample[0] >= limit);
+  return String(sample[0] % 1_000_000).padStart(6, "0");
+}
+
+async function hashDownloadCode(code, env) {
+  const secret = adminSecret(env);
+  if (!secret) throw new Error("Chưa cấu hình khóa quản trị");
+  const digest = await hmac("fg-assets-download:" + String(code), secret);
+  return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function createAdminSession(secret) {
   const expiresAt = Date.now() + 30 * 60 * 1000;
   const payload = encodeBase64Url(encoder.encode(String(expiresAt) + "." + randomToken(16)));
@@ -670,6 +686,65 @@ async function rateLimit(store, key, maximum, seconds) {
   return true;
 }
 
+async function incrementDownloadAttempt(store, key, database) {
+  const attemptKey = PREFIX + "download-attempt:" + key;
+  const now = Date.now();
+  const expiresAt = now + 15 * 60 * 1000;
+  if (database?.prepare) {
+    const row = await database.prepare(
+      "INSERT INTO game_asset_records (key, value, expires_at) VALUES (?, '1', ?) " +
+      "ON CONFLICT(key) DO UPDATE SET value = CASE " +
+      "WHEN game_asset_records.expires_at IS NOT NULL AND game_asset_records.expires_at <= ? THEN '1' " +
+      "ELSE CAST(CAST(game_asset_records.value AS INTEGER) + 1 AS TEXT) END, " +
+      "expires_at = excluded.expires_at RETURNING value"
+    ).bind(attemptKey, expiresAt, now).first();
+    return Math.max(1, Number(row?.value || 1));
+  }
+  const attempts = Number(await store.get(attemptKey) || 0) + 1;
+  await store.put(attemptKey, String(attempts), { expirationTtl: 15 * 60 });
+  return attempts;
+}
+
+async function downloadFailureKeys(clientIp, email, assetId) {
+  return [
+    "subject:" + await sha256Hex("download-subject:" + email + ":" + assetId),
+    "ip:" + await sha256Hex("download-ip:" + clientIp)
+  ];
+}
+
+async function clearDownloadFailures(store, clientIp, email, assetId) {
+  const keys = await downloadFailureKeys(clientIp, email, assetId);
+  await Promise.all(keys.map(async key => {
+    const digest = await sha256Hex(key);
+    await store.delete(PREFIX + "download-attempt:" + digest);
+    await store.delete(PREFIX + "download-lock:" + digest);
+  }));
+}
+
+async function recordDownloadFailure(store, clientIp, email, assetId, database) {
+  const scopes = (await downloadFailureKeys(clientIp, email, assetId)).map((key, index) => ({
+    key,
+    maximum: index === 0 ? 6 : 20
+  }));
+  const now = Date.now();
+  for (const scope of scopes) {
+    const digest = await sha256Hex(scope.key);
+    const lockKey = PREFIX + "download-lock:" + digest;
+    const lock = await readJson(store, lockKey);
+    if (Number(lock?.lockedUntil || 0) > now) {
+      return { blocked: true, retryAfter: Math.max(1, Math.ceil((lock.lockedUntil - now) / 1000)) };
+    }
+    const attempts = await incrementDownloadAttempt(store, digest, database);
+    if (attempts >= scope.maximum) {
+      const retryAfter = 15 * 60;
+      await writeJson(store, lockKey, { lockedUntil: now + retryAfter * 1000 }, retryAfter);
+      await store.delete(PREFIX + "download-attempt:" + digest);
+      return { blocked: true, retryAfter };
+    }
+  }
+  return { blocked: false, retryAfter: 0 };
+}
+
 function parseDriveFileId(input) {
   const value = String(input || "").trim();
   if (/^[A-Za-z0-9_-]{10,200}$/.test(value)) return value;
@@ -1154,7 +1229,18 @@ export async function gameAssetsRoute(request, env) {
             }
             await store.delete(PREFIX+"grant:"+record.grantHash);
           }
-          const password=randomToken(24),grantHash=await sha256Hex(password);
+          let password = "";
+          let grantHash = "";
+          for (let attempt = 0; attempt < 12; attempt += 1) {
+            const candidate = generateDownloadCode();
+            const candidateHash = await hashDownloadCode(candidate, env);
+            if (!(await readJson(store, PREFIX + "grant:" + candidateHash))) {
+              password = candidate;
+              grantHash = candidateHash;
+              break;
+            }
+          }
+          if (!password) return responseJson({ ok: false, error: "Không thể tạo mã mới lúc này. Hãy thử lại." }, 503);
           const expiresAt=new Date(Date.now()+DAY_SECONDS*1000).toISOString();
           await writeJson(store,PREFIX+"grant:"+grantHash,{requestId,assetId:record.assetId,email:record.email,expiresAt,revokedAt:null},DAY_SECONDS);
           const updated={...record,status:"approved",grantHash,expiresAt,updatedAt:new Date().toISOString()};
@@ -1203,16 +1289,28 @@ export async function gameAssetsRoute(request, env) {
       if (body.error) return responseJson({ ok: false, error: body.error }, body.status);
       const assetId = String(body.value.assetId || "");
       const email = cleanText(body.value.email, 254).toLowerCase();
-      const password = String(body.value.password || "");
-      if (!/^(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(assetId) || !email || password.length < 20 || password.length > 100) {
-        return responseJson({ ok: false, error: "Email hoặc mã tải xuống không hợp lệ" }, 400);
+      const password = String(body.value.password || "").trim();
+      const validEmail = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email);
+      const shortCode = /^[0-9]{6}$/.test(password);
+      const legacyCode = /^[A-Za-z0-9_-]{20,100}$/.test(password);
+      if (!/^(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(assetId) || !validEmail) {
+        return responseJson({ ok: false, error: "Email hoặc tài nguyên không hợp lệ" }, 400);
       }
-      const grantHash = await sha256Hex(password);
+      const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      if (!shortCode && !legacyCode) {
+        const attempt = await recordDownloadFailure(store, clientIp, email, assetId, env.FG_ASSET_DB);
+        if (attempt.blocked) return responseJson({ ok: false, error: "Bạn đã nhập sai quá nhiều lần. Hãy đợi " + Math.ceil(attempt.retryAfter / 60) + " phút rồi thử lại." }, 429, { "Retry-After": String(attempt.retryAfter) });
+        return responseJson({ ok: false, error: "Mã tải gồm 6 chữ số" }, 400);
+      }
+      const grantHash = shortCode ? await hashDownloadCode(password, env) : await sha256Hex(password);
       const grant = await readJson(store, PREFIX + "grant:" + grantHash);
       const grantExpiry = Date.parse(grant?.expiresAt || "");
       if (!grant || grant.revokedAt || grant.assetId !== assetId || grant.email !== email || !Number.isFinite(grantExpiry) || grantExpiry <= Date.now()) {
+        const attempt = await recordDownloadFailure(store, clientIp, email, assetId, env.FG_ASSET_DB);
+        if (attempt.blocked) return responseJson({ ok: false, error: "Bạn đã nhập sai quá nhiều lần. Hãy đợi " + Math.ceil(attempt.retryAfter / 60) + " phút rồi thử lại." }, 429, { "Retry-After": String(attempt.retryAfter) });
         return responseJson({ ok: false, error: "Mã không hợp lệ, đã hết hạn hoặc đã bị thu hồi" }, 403);
       }
+      await clearDownloadFailures(store, clientIp, email, assetId);
       const file = await readJson(store, PREFIX + "file:" + assetId);
       if (!file) return responseJson({ ok: false, error: "Tệp tải xuống hiện chưa sẵn sàng" }, 404);
       const ticket = randomToken(24);

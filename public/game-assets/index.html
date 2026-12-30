@@ -115,6 +115,7 @@
     <section id="admin-setup-notes" class="admin-card setup-notes">
       <h2>Thiết lập lần đầu</h2>
       <p><strong>Mã quản lý:</strong> Trong Cloudflare, mở <strong>Workers &amp; Pages → free-games-messenger → Settings → Variables and Secrets</strong>, tạo secret <code>GAME_ASSETS_ADMIN_KEY</code> rồi đăng nhập bằng mã đó.</p>
+      <p><a class="button button-quiet" href="/email-preview">Xem trước thư email HTML</a></p>
       <p><strong>Danh sách gói riêng:</strong> Apps Script chỉ đọc AssetMap riêng. Trong Script properties, <code>FGAS_ASSET_SHEET_ID</code> phải là ID của bảng AssetMap mới, đang để riêng tư; không dùng ID bảng cũ đã lộ. Giữ <code>FGAS_ASSET_BRIDGE_TOKEN</code> và <code>FGAS_ASSET_WORKER_SYNC_URL</code>. Trong Cloudflare, đặt <code>GAME_ASSETS_DRIVE_BRIDGE_URL</code> (URL Web app) và secret <code>GAME_ASSETS_DRIVE_BRIDGE_KEY</code> cùng mã với <code>FGAS_ASSET_BRIDGE_TOKEN</code>.</p>
       <p><strong>Tải trực tiếp:</strong> Bật Google Drive API trong Google Cloud Console, tạo Service Account riêng, rồi thêm <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL</code> và secret <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_PRIVATE_KEY</code> trong Cloudflare. Chia sẻ riêng thư mục gói cho email Service Account ở quyền <strong>Người xem</strong>. Apps Script đã nhận diện email tài khoản đọc riêng của website trong mã cầu nối; không cần tạo thêm thuộc tính email này. Sau đó mở trang này, đăng nhập và bấm <strong>Đồng bộ ngay</strong>.</p>
       <p>Người xin không được cấp quyền Drive. Khi bạn duyệt, website tạo mã tải ngẫu nhiên có hạn 24 giờ; người xin nhập đúng Gmail đã duyệt và mã để tải ngay tại đây. Thu hồi mã sẽ chặn các lượt tải tiếp theo. Mã và khóa Service Account không được đăng công khai.</p>
@@ -187,7 +188,7 @@
     <div class="form-dialog-inner"><p class="eyebrow">MÃ TẢI 24 GIỜ</p><h2 id="download-title">Mở lượt tải</h2><p class="privacy-note">Tệp chỉ tải khi Gmail trùng với đơn đã duyệt và mã còn hiệu lực. Không chia sẻ mã hoặc Gmail cùng mã với người khác.</p>
       <form id="download-form" class="stack-form" novalidate>
         <label>Gmail đã dùng trong đơn<input name="email" type="email" autocomplete="email" maxlength="254"></label>
-        <label>Mã tải<input name="password" type="password" autocomplete="one-time-code" maxlength="100"></label>
+        <label>Mã tải<input name="password" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="100" placeholder="Nhập 6 chữ số"></label>
         <button class="button button-primary" type="submit">Xác thực và tải</button>
       </form>
       <p id="download-message" class="form-message" role="status"></p>
