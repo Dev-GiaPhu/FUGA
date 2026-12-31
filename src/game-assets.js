@@ -646,8 +646,10 @@ function normalizePublicAsset(value) {
   if (!imageUrl) return null;
   const tags = [...new Set((Array.isArray(value.tags) ? value.tags : [])
     .map(tag => cleanText(tag, 28)).filter(Boolean))].slice(0, 12);
+  const sizeBytes = Number(value.sizeBytes);
   return {
     id,
+    sizeBytes: Number.isSafeInteger(sizeBytes) && sizeBytes > 0 ? sizeBytes : 0,
     name: cleanText(value.name, 180) || "Tài nguyên game",
     type: cleanText(value.type, 60) || tags[0] || "Khác",
     tags,
@@ -949,7 +951,10 @@ async function dedupeCatalog(assets, store) {
         if (score(candidate) > score(winner)) winner = candidate;
       }
       const tags = [...new Set(candidates.flatMap(item => item.tags || []))].slice(0, 12);
-      winner = normalizePublicAsset({ ...winner, tags }) || winner;
+      const knownSize = Number(winner.sizeBytes) > 0
+        ? Number(winner.sizeBytes)
+        : Number(candidates.find(item => Number(item.sizeBytes) > 0)?.sizeBytes || 0);
+      winner = normalizePublicAsset({ ...winner, tags, sizeBytes: knownSize }) || winner;
     }
     result.push(winner);
   }
@@ -1000,6 +1005,54 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
     }
     assignments.set(asset.id,fileId);
   }
+  const assetById = new Map(next.map(asset => [String(asset.id), asset]));
+  const sizeCandidates = [];
+  for (const [id, fileId] of assignments) {
+    const asset = assetById.get(String(id));
+    if (Number.isSafeInteger(Number(asset?.sizeBytes)) && Number(asset.sizeBytes) > 0) continue;
+    const current = await readJson(store, PREFIX + "file:" + id);
+    if (current?.fileId !== fileId) sizeCandidates.push({ id, fileId });
+  }
+  let measured = 0;
+  if (sizeCandidates.length && googleDriveProxyConfigured(env)) {
+    try {
+      const accessToken = await googleDriveAccessToken(env);
+      const candidates = sizeCandidates.slice(0, 40);
+      for (let offset = 0; offset < candidates.length; offset += 5) {
+        const batch = candidates.slice(offset, offset + 5);
+        const results = await Promise.all(batch.map(async candidate => {
+          try {
+            const response = await fetch(
+              "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(candidate.fileId) +
+              "?fields=id,size,trashed&supportsAllDrives=true",
+              { headers: { Authorization: "Bearer " + accessToken }, cache: "no-store" }
+            );
+            if (!response.ok) return null;
+            const file = await response.json();
+            const sizeBytes = Number(file?.size);
+            return file?.trashed === true || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0
+              ? null
+              : { id: candidate.id, sizeBytes };
+          } catch {
+            return null;
+          }
+        }));
+        for (const result of results.filter(Boolean)) {
+          const index = next.findIndex(asset => String(asset.id) === String(result.id));
+          if (index < 0) continue;
+          const updatedAsset = normalizePublicAsset({ ...next[index], sizeBytes: result.sizeBytes });
+          if (updatedAsset) {
+            next[index] = updatedAsset;
+            assetById.set(String(result.id), updatedAsset);
+            measured++;
+            changed = true;
+          }
+        }
+      }
+    } catch {
+      // Keep the item visible, but do not publish an estimated file size.
+    }
+  }
   if(changed) await writeJson(store,PREFIX+"catalog",next);
   const blocked=new Set((Array.isArray(blockedFileIds)?blockedFileIds:[]).map(parseDriveFileId).filter(Boolean));
   if(blocked.size){
@@ -1017,7 +1070,11 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
     await writeJson(store,key,{fileId,updatedAt});
     updated++;
   }));
-  return {ok:true,configured:assignments.size,updated,created,blocked:blocked.size,unmatched:unmatched.slice(0,100)};
+  const measuredAssets = [...assignments.keys()].filter(id => {
+    const asset = assetById.get(String(id));
+    return Number.isSafeInteger(Number(asset?.sizeBytes)) && Number(asset.sizeBytes) > 0;
+  }).length;
+  return {ok:true,configured:assignments.size,updated,created,blocked:blocked.size,measured:measuredAssets,sizePending:Math.max(0,assignments.size-measuredAssets),unmatched:unmatched.slice(0,100)};
 }
 export async function gameAssetsRoute(request, env) {
   const url = new URL(request.url);
