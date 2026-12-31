@@ -64,5 +64,6 @@
         "max_concurrency": 6
       }
     ]
-  }
+  },
+  "previews": {}
 }
