@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {priceNumber,validDiscountPair} from "../src/utils/pricing.js";
 
-const base=(process.env.FGUA_SITE||"https://free-games-messenger.robloxphu113.workers.dev").replace(/\/$/,"");
+const base=(process.env.FGUA_SITE||"https://freegames.fgassets.id.vn").replace(/\/$/,"");
 
 async function get(path){
  // Catalog KV reads can sporadically encounter a 503 while Cloudflare
@@ -55,6 +55,8 @@ let html=await(await get("/")).text();
 // Require the current GitHub deploy version, not merely two matching old edge responses.
 const expectedVersion=process.env.GITHUB_RUN_NUMBER
   ? "18."+String(Number(process.env.GITHUB_RUN_NUMBER)).padStart(2,"0") : null;
+const expectedAccountVersion=process.env.GITHUB_RUN_NUMBER
+  ? "1.0."+String(Number(process.env.GITHUB_RUN_NUMBER)) : null;
 // Different Cloudflare edge instances can briefly return different versions after deployment.
 let health=null,liveHTML=html,consistent=false;
 for(let attempt=0;attempt<16;attempt++){
@@ -75,6 +77,18 @@ for(let attempt=0;attempt<16;attempt++){
 assert.ok(consistent,"Cloudflare footer and health versions did not converge");
 assert.match(health.version,/^18\.\d{2,}$/,"Version must change on new deployment");
 console.log("DEPLOYED_VERSION_OK","V"+health.version);
+const accountOrigin="https://accounts.fgassets.id.vn";
+const accountPage=await fetch(accountOrigin+"/?versionCheck="+(expectedVersion||"live"),{
+ signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}
+});
+assert.equal(accountPage.status,200,"FG account portal did not return HTTP 200");
+const accountHTML=await accountPage.text();
+assert.match(accountHTML,/id="account-version"/,"FG account footer version is missing");
+if(expectedAccountVersion){
+ assert.ok(accountHTML.includes('id="account-version">'+expectedAccountVersion+"</span>"),
+   "FG account portal did not publish the current independent version");
+}
+console.log("ACCOUNT_PORTAL_OK",expectedAccountVersion||"version present");
 assert.deepEqual(Object.keys(health).sort(),["ok","service","version"],"Health must not expose Worker environment settings");
 console.log("HEALTH_OK",health.version,health.service);
 
@@ -277,15 +291,44 @@ assert.match(assetHTML,/id="coffee-open"/,"Asset library is missing the coffee s
 assert.match(assetHTML,/id="gallery-prev"/,"Asset detail is missing image navigation");
 assert.match(assetHTML,/id="gallery-next"/,"Asset detail is missing image navigation");
 assert.match(assetHTML,/id="account-link"/,"Asset library is missing the account entry point");
+assert.match(assetHTML,/id="hero-login-link"|class="hero-secondary hero-login-link"/,"Hero must give signed-out visitors a clear route to account plans");
 assert.match(assetHTML,/id="detail-tier"/,"Asset detail is missing the required tier");
 assert.match(assetHTML,/id="detail-size"/,"Asset detail is missing the file size");
+assert.match(assetHTML,/id="detail-plan"/,"Asset detail is missing its recommended package");
+assert.match(assetHTML,/id="member-download"/,"Asset detail is missing its member download action");
 assert.match(assetHTML,/class="download-box"/,"Asset detail is missing its member download panel");
-assert.doesNotMatch(assetHTML,/id="request-form"|Gửi đơn xin sử dụng|Nhập mã tải/,"Legacy request and access-code flows must stay removed");
+assert.equal((assetHTML.match(/id="asset-search"/g)||[]).length,1,"Asset library must have one search field");
+assert.equal((assetHTML.match(/class="download-flow-step"/g)||[]).length,3,"Asset download path must show three clear steps");
+assert.doesNotMatch(assetHTML,/id="request-form"|Gửi đơn xin sử dụng|Nhập mã tải|id="download-form"/,"Legacy request and access-code flows must stay removed");
 assert.doesNotMatch(assetHTML,/href=["']\/quanli/,"Public page must not link to management");
+const assetCSSResponse=await fetch(assetOrigin+"/app.css",{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
+assert.equal(assetCSSResponse.status,200,"Asset library stylesheet is unavailable");
+const assetCSS=await assetCSSResponse.text();
+assert.match(assetCSS,/@media\s*\(max-width:\s*700px\)/,"Responsive mobile header rules are missing");
+assert.match(assetCSS,/\.asset-header #account-link span\s*\{[^}]*display:\s*block/s,
+  "Login label must remain visible on phones");
+const assetAppResponse=await fetch(assetOrigin+"/app.js",{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
+assert.equal(assetAppResponse.status,200,"Asset library interactions are unavailable");
+const assetApp=await assetAppResponse.text();
+assert.match(assetApp,/accessCatalogState\s*=\s*"unavailable"/,"Missing asset metadata must be reported");
+assert.match(assetApp,/plansCatalogState\s*!==\s*"loaded"/,"Unavailable plan data must not be presented as no matching plan");
+assert.match(assetApp,/requiredTier[\s\S]{0,300}sizeBytes[\s\S]{0,600}action:\s*"disabled"/,
+  "Asset purchase must stay locked until tier and exact size are available");
+console.log("ASSET_RESPONSIVE_AND_GATING_OK");
 const assetCatalogResponse=await fetch(assetOrigin+"/api/game-assets/catalog",{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
 assert.equal(assetCatalogResponse.status,200,"Asset catalog API did not return HTTP 200");
 const assetCatalog=await assetCatalogResponse.json();
 assert.ok(Array.isArray(assetCatalog.assets)&&assetCatalog.assets.length>=51,"Asset catalog is missing listed packages");
+const platformAssetResponse=await fetch(accountOrigin+"/api/platform/asset-catalog",{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
+assert.equal(platformAssetResponse.status,200,"Public asset access information is unavailable");
+const platformAssetData=await platformAssetResponse.json();
+assert.ok(platformAssetData.ok&&Array.isArray(platformAssetData.assets),"Public asset access data is invalid");
+assert.ok(!JSON.stringify(platformAssetData).match(/driveLink|fileId|downloadUrl|serviceAccount|privateKey|accessToken/i),
+  "Public asset access response must not expose private Drive metadata");
+const readyAssetMetadata=platformAssetData.assets.filter(item=>
+  Number.isInteger(Number(item.requiredTier))&&Number(item.requiredTier)>=1&&Number(item.requiredTier)<=4&&
+  Number.isSafeInteger(Number(item.sizeBytes))&&Number(item.sizeBytes)>0).length;
+console.log("ASSET_ACCESS_METADATA",readyAssetMetadata,"of",platformAssetData.assets.length,"assets have exact tier and size");
 const canonicalSources=new Set(assetCatalog.assets.map(asset=>{
   const source=new URL(asset.sourceUrl);
   source.hostname=source.hostname.replace(/^www\./i,"");
