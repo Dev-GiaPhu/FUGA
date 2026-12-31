@@ -93,6 +93,13 @@ function tierName(value) {
   return names[tier - 1] || ("Hạng " + (tier || "—"));
 }
 
+function planDurationLabel(plan) {
+  const days = Math.round(Number(plan?.duration_seconds || 0) / 86400);
+  if (days === 30) return "1 tháng";
+  if (days > 0) return days + " ngày";
+  return "";
+}
+
 function accountUrl(assetId = "") {
   const returnTo = new URL(window.location.href);
   returnTo.hash = "";
@@ -131,7 +138,9 @@ function startCatalog() {
   let catalog = [];
   let available = new Set();
   let accessMetadata = new Map();
+  let accessCatalogState = "loading";
   let plans = [];
+  let plansCatalogState = "loading";
   let selectedAsset = null;
   let galleryMedia = [];
   let galleryIndex = 0;
@@ -296,9 +305,18 @@ function startCatalog() {
     detailTier.textContent = tierReady ? tierName(requiredTier) : "Chưa được đồng bộ";
     detailSize.textContent = sizeReady ? formatBytes(sizeBytes) : "Chưa được đồng bộ";
     const plan = tierReady && sizeReady ? recommendedPlan(metadata) : null;
-    detailPlan.textContent = plan
-      ? String(plan.name) + " · " + new Intl.NumberFormat("vi-VN").format(Number(plan.price_vnd)) + " ₫"
-      : (tierReady && sizeReady ? "Chưa có gói phù hợp đang mở bán" : "Chưa thể xác định gói");
+    if (plan) {
+      const duration = planDurationLabel(plan);
+      detailPlan.textContent = String(plan.name) +
+        (duration ? " · " + duration : "") +
+        " · " + new Intl.NumberFormat("vi-VN").format(Number(plan.price_vnd)) + " ₫";
+    } else if (!tierReady || !sizeReady) {
+      detailPlan.textContent = "Chưa thể xác định gói";
+    } else if (plansCatalogState !== "loaded") {
+      detailPlan.textContent = "Chưa tải được danh sách gói";
+    } else {
+      detailPlan.textContent = "Chưa có gói đáp ứng hạng và dung lượng";
+    }
   }
 
   function setDownloadState({ heading, help, button, disabled, action = "account" }) {
@@ -522,10 +540,13 @@ function startCatalog() {
     spec.className = "asset-card-spec";
     const requiredTier = Number(metadata?.requiredTier);
     const sizeBytes = Number(metadata?.sizeBytes);
-    spec.textContent = Number.isInteger(requiredTier) && requiredTier >= 1 && requiredTier <= 4 &&
-      Number.isSafeInteger(sizeBytes) && sizeBytes > 0
+    const hasDownloadMetadata = Number.isInteger(requiredTier) && requiredTier >= 1 && requiredTier <= 4 &&
+      Number.isSafeInteger(sizeBytes) && sizeBytes > 0;
+    spec.textContent = hasDownloadMetadata
       ? "Hạng " + requiredTier + " · " + formatBytes(sizeBytes)
-      : "Đang cập nhật hạng và dung lượng";
+      : accessCatalogState === "unavailable"
+        ? "Không tải được thông tin gói"
+        : "Chưa đủ thông tin tải";
     body.append(spec);
     if (asset.contributor) {
       const contributor = document.createElement("span");
@@ -586,7 +607,24 @@ function startCatalog() {
     const start = (currentPage - 1) * PAGE_SIZE;
     grid.replaceChildren(...result.slice(start, start + PAGE_SIZE).map(makeCard));
     emptyState.hidden = result.length > 0;
-    status.textContent = result.length + " tài nguyên" + (selectedType === "Tất cả" ? "" : " · " + selectedType) + " · trang " + currentPage + "/" + pageCount;
+    const knownMetadata = catalog.reduce((count, asset) => {
+      const metadata = accessMetadata.get(String(asset.id));
+      const tier = Number(metadata?.requiredTier);
+      const size = Number(metadata?.sizeBytes);
+      return count + (Number.isInteger(tier) && tier >= 1 && tier <= 4 &&
+        Number.isSafeInteger(size) && size > 0 ? 1 : 0);
+    }, 0);
+    const missingMetadata = Math.max(0, catalog.length - knownMetadata);
+    const statusParts = [
+      result.length + " tài nguyên" + (selectedType === "Tất cả" ? "" : " · " + selectedType),
+      "trang " + currentPage + "/" + pageCount
+    ];
+    if (accessCatalogState === "unavailable") {
+      statusParts.push("Chưa tải được hạng và dung lượng; chưa thể chọn gói cho các tệp thiếu thông tin");
+    } else if (missingMetadata) {
+      statusParts.push(missingMetadata + " tài nguyên chưa đủ hạng hoặc dung lượng để chọn gói");
+    }
+    status.textContent = statusParts.join(" · ");
     renderPagination(pageCount);
   }
 
@@ -603,22 +641,34 @@ function startCatalog() {
       .catch(() => {});
   }
 
-  function loadAccessCatalog() {
-    return fetch("https://accounts.fgassets.id.vn/api/platform/asset-catalog", { credentials: "include", cache: "no-store" })
-      .then(async response => {
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || result.ok === false) throw new Error(result.error || "Chưa tải được hạng và dung lượng.");
-        for (const asset of result.assets || []) accessMetadata.set(String(asset.id), asset);
-      })
-      .catch(() => {});
+  async function loadAccessCatalog() {
+    try {
+      const response = await fetch("https://accounts.fgassets.id.vn/api/platform/asset-catalog", { credentials: "include", cache: "no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.ok === false || !Array.isArray(result.assets)) {
+        throw new Error("Chưa tải được hạng và dung lượng.");
+      }
+      for (const asset of result.assets) {
+        if (asset && asset.id != null) accessMetadata.set(String(asset.id), asset);
+      }
+      accessCatalogState = "loaded";
+    } catch {
+      accessCatalogState = "unavailable";
+    }
   }
 
   async function loadPlans() {
     try {
       const response = await fetch("https://accounts.fgassets.id.vn/api/platform/plans", { credentials: "include", cache: "no-store" });
       const result = await response.json().catch(() => ({}));
-      if (response.ok && result.ok && Array.isArray(result.plans)) plans = result.plans;
-    } catch {}
+      if (!response.ok || result.ok !== true || !Array.isArray(result.plans)) {
+        throw new Error("Chưa tải được danh sách gói.");
+      }
+      plans = result.plans;
+      plansCatalogState = "loaded";
+    } catch {
+      plansCatalogState = "unavailable";
+    }
   }
 
   document.querySelectorAll("[data-close-dialog]").forEach(button => {
