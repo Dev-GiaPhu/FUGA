@@ -121,6 +121,7 @@ function startCatalog() {
   const detailDialog = document.querySelector("#detail-dialog");
   const detailTitle = document.querySelector("#detail-title");
   const detailImage = document.querySelector("#detail-image");
+  const detailCoverWrap = detailImage?.closest(".detail-cover-wrap");
   const detailVideo = document.querySelector("#detail-video");
   const detailThumbnails = document.querySelector("#detail-thumbnails");
   const detailTags = document.querySelector("#detail-tags");
@@ -225,10 +226,12 @@ function startCatalog() {
     if (!galleryMedia.length) {
       detailImage.hidden = true;
       detailVideo.hidden = true;
+      if (detailCoverWrap) detailCoverWrap.style.aspectRatio = "16 / 9";
       return;
     }
     galleryIndex = (index + galleryMedia.length) % galleryMedia.length;
     const item = galleryMedia[galleryIndex];
+    if (detailCoverWrap) detailCoverWrap.style.aspectRatio = "16 / 9";
     detailVideo.replaceChildren();
     if (item.type === "video") {
       detailImage.hidden = true;
@@ -254,7 +257,14 @@ function startCatalog() {
     } else {
       detailVideo.hidden = true;
       detailImage.hidden = false;
+      const updateMediaAspectRatio = () => {
+        if (detailCoverWrap && detailImage.naturalWidth > 0 && detailImage.naturalHeight > 0) {
+          detailCoverWrap.style.aspectRatio = detailImage.naturalWidth + " / " + detailImage.naturalHeight;
+        }
+      };
+      detailImage.onload = updateMediaAspectRatio;
       detailImage.src = item.url;
+      if (detailImage.complete) updateMediaAspectRatio();
       detailImage.alt = "Ảnh " + (galleryIndex + 1) + " trong " + galleryMedia.length + ": " + (selectedAsset?.name || "tài nguyên game");
       detailImage.referrerPolicy = "no-referrer";
     }
