@@ -1024,6 +1024,9 @@ export async function gameAssetsRoute(request, env) {
   const path = url.pathname.replace(/^\/api\/game-assets/, "") || "/";
   const store = getStore(env);
   if (!store) return responseJson({ ok: false, error: "Kho lưu yêu cầu chưa được cấu hình" }, 503);
+  if (path === "/requests" || path === "/download-ticket" || /^\/admin\/requests(?:\/|$)/.test(path)) {
+    return responseJson({ ok: false, error: "Luồng mã tải đã ngừng. Hãy đăng nhập và chọn gói thành viên để tải." }, 410);
+  }
 
   try {
     if (request.method === "POST" && path === "/internal/sync") {
@@ -1452,78 +1455,7 @@ export async function gameAssetsRoute(request, env) {
         );
         return new Response(body, { status: planUpstream.status, headers });
       }
-      const ticket = cookieValue(request, DOWNLOAD_COOKIE);
-      if (!ticket || ticket.length > 128) return responseJson({ ok: false, error: "Hãy xác thực mã tải xuống trước" }, 401);
-      const ticketHash = await sha256Hex(ticket);
-      const ticketRecord = await readJson(store, PREFIX + "ticket:" + ticketHash);
-      if (!ticketRecord || ticketRecord.assetId !== assetId || !Number.isFinite(Number(ticketRecord.expiresAt)) || Number(ticketRecord.expiresAt) <= Date.now()) {
-        return responseJson({ ok: false, error: "Phiên tải xuống đã hết hạn" }, 401);
-      }
-      let grant = await readJson(store, PREFIX + "grant:" + ticketRecord.grantHash);
-      const grantExpiry = Date.parse(grant?.expiresAt || "");
-      if (!grant || grant.revokedAt || grant.assetId !== assetId || !Number.isFinite(grantExpiry) || grantExpiry <= Date.now()) {
-        return responseJson({ ok: false, error: "Quyền tải xuống đã hết hạn hoặc bị thu hồi" }, 403);
-      }
-      if (grant.usedAt && grant.ticketHash !== ticketHash) {
-        return responseJson({ ok: false, error: "Mã tải này đã được dùng. Hãy liên hệ quản trị nếu cần cấp mã mới." }, 410);
-      }
-      const file = await readJson(store, PREFIX + "file:" + assetId);
-      if (!file) return responseJson({ ok: false, error: "Tệp tải xuống hiện chưa sẵn sàng" }, 404);
-      const catalog = await loadCatalog(env, url);
-      const asset = catalog.find(item => item.id === assetId);
-      if (!asset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
-
-      if(!googleDriveProxyConfigured(env)) return responseJson({ok:false,error:"Website chưa kết nối tài khoản đọc thư mục tài nguyên."},503);
-      let upstream;
-      try { upstream=await fetchGoogleDriveFile(env,file.fileId,request); }
-      catch { return responseJson({ok:false,error:"Website chưa lấy được tệp từ thư mục tài nguyên. Hãy kiểm tra cấu hình quyền đọc."},503); }
-      if(!upstream.ok){
-        if(upstream.status===404) return responseJson({ok:false,error:"Tệp này không còn trong Google Drive."},404);
-        if(upstream.status===403) return responseJson({ok:false,error:"Tài khoản tải của website chưa được cấp quyền đọc thư mục tài nguyên."},503);
-        if(upstream.status===416) return new Response(null,{status:416,headers:{
-          "Content-Range":upstream.headers.get("Content-Range")||"",
-          "Cache-Control":"private,no-store,max-age=0"
-        }});
-        return responseJson({ok:false,error:"Google Drive chưa thể gửi tệp về website. Vui lòng thử lại sau."},503);
-      }
-      if (!grant.usedAt) {
-        let claimed = false;
-        try {
-          claimed = await consumeDownloadGrantOnce(
-            env.FG_ASSET_DB,
-            PREFIX + "grant:" + ticketRecord.grantHash,
-            assetId,
-            grant.email,
-            ticketHash
-          );
-        } catch {
-          await upstream.body?.cancel();
-          return responseJson({ ok: false, error: "Không thể xác nhận lượt tải một lần. Hãy thử lại sau." }, 503);
-        }
-        if (!claimed) {
-          const latest = await readJson(store, PREFIX + "grant:" + ticketRecord.grantHash);
-          if (!latest?.usedAt || latest.ticketHash !== ticketHash || latest.revokedAt || latest.assetId !== assetId) {
-            await upstream.body?.cancel();
-            return responseJson({ ok: false, error: "Mã tải này đã được dùng. Hãy liên hệ quản trị nếu cần cấp mã mới." }, 410);
-          }
-          grant = latest;
-        } else {
-          grant = { ...grant, usedAt: Date.now(), ticketHash };
-        }
-      }
-      const headers=new Headers({
-        "Content-Type":upstream.headers.get("Content-Type")||"application/octet-stream",
-        "Content-Disposition":filenameHeader(asset.packageName||asset.name||"game-asset.unitypackage"),
-        "Cache-Control":"private,no-store,max-age=0",
-        "Referrer-Policy":"no-referrer",
-        "X-Content-Type-Options":"nosniff",
-        "Accept-Ranges":upstream.headers.get("Accept-Ranges")||"bytes"
-      });
-      for(const name of ["Content-Length","Content-Range","Last-Modified"]) {
-        const value=upstream.headers.get(name);
-        if(value) headers.set(name,value);
-      }
-      return new Response(upstream.body,{status:upstream.status,headers});
+      return responseJson({ ok: false, error: "Tải bằng mã đã ngừng. Hãy đăng nhập và dùng gói thành viên." }, 410);
     }
 
     return responseJson({ ok: false, error: "Không tìm thấy API" }, 404);
