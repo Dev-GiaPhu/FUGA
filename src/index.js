@@ -15,6 +15,12 @@ import { siteHTML } from "./website/render.js";
 const GAME_ASSET_ORIGIN = "https://assets.fgassets.id.vn";
 const GAME_ASSET_VERSION = `1.${String(APP_VERSION).split(".").at(-1) || "0"}`;
 
+async function visibleGameAssetCatalogResponse(request, env) {
+  const response = await gameAssetsRoute(new Request(GAME_ASSET_ORIGIN + "/api/game-assets/catalog", { method: "GET" }), env);
+  if (request.method !== "HEAD") return response;
+  return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     const cron = controller.cron;
@@ -131,9 +137,11 @@ export default {
         "/quanli/": "/account/index.html",
         "/app.css": "/account/app.css",
         "/app.js": "/account/app.js",
-        "/logo.png": "/logo.png",
-        "/catalog.json": "/game-assets/catalog.json"
+        "/logo.png": "/logo.png"
       };
+      if (path === "/catalog.json") {
+        return visibleGameAssetCatalogResponse(request, env);
+      }
       const accountPath = accountMap[path];
       if (!accountPath) return new Response("Không tìm thấy trang.", { status: 404 });
       const asset = await env.ASSETS.fetch(new Request(new URL(accountPath, url.origin), { method: request.method }));
@@ -163,6 +171,9 @@ export default {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", { status: 405, headers: { "Allow": "GET, HEAD" } });
       }
+      if (path === "/catalog.json") {
+        return visibleGameAssetCatalogResponse(request, env);
+      }
       const assetMap = {
         "/": "/game-assets/index.html",
         "/index.html": "/game-assets/index.html",
@@ -172,7 +183,6 @@ export default {
         "/email-preview.html": "/game-assets/email-preview.html",
         "/app.css": "/game-assets/app.css",
         "/app.js": "/game-assets/app.js",
-        "/catalog.json": "/game-assets/catalog.json",
         "/game-assets-cover.webp": "/game-assets/game-assets-cover.webp",
         "/game-assets-cover-hero-v2.webp": "/game-assets-cover-hero-v2.webp",
         "/game-assets-hero.webp": "/game-assets/game-assets-hero.webp"
