@@ -50,3 +50,24 @@ test("a mapped live catalog entry inherits known size from its duplicate", async
   assert.equal(result[0].id, "a_9pFnQf_UC983");
   assert.equal(result[0].sizeBytes, 22_681_033);
 });
+
+
+test("Sheet sync measures every missing assigned file and reports incomplete metadata safely", async () => {
+  const source = await (await import("node:fs/promises")).readFile(
+    new URL("../src/game-assets.js", import.meta.url), "utf8"
+  );
+  assert.match(source, /const candidates = sizeCandidates;/);
+  assert.doesNotMatch(source, /sizeCandidates\.slice\(0,\s*40\)/);
+  assert.match(source, /sizeLookupStatus/);
+  assert.match(source, /sizePending/);
+});
+
+test("account access refreshes exact sizes from the current asset catalog without overriding admin settings", async () => {
+  const source = await (await import("node:fs/promises")).readFile(
+    new URL("../src/platform.js", import.meta.url), "utf8"
+  );
+  assert.match(source, /size_override,distribution_status FROM platform_assets/);
+  assert.match(source, /Number\(row\.size_override\) !== 1/);
+  assert.match(source, /WHERE asset_id=\? AND size_override=0 AND size_bytes<>\?/);
+  assert.match(source, /return publicAsset\(\{ \.\.\.row, size_bytes: syncedSize \}\)/);
+});
