@@ -1035,13 +1035,12 @@ async function startAdmin() {
   document.querySelector("#admin-sync-drive").addEventListener("click", async event => {
     const button = event.currentTarget;
     button.disabled = true;
-    setMessage(fileMessage, "Đang đồng bộ danh sách gói từ Google Drive…");
+    setMessage(fileMessage, "Đang dò gói tải trong thư mục Drive riêng…");
     try {
       const result = await fetchJson("/admin/files/sync", { method:"POST", body:JSON.stringify({}) });
       await loadAdminData();
-      const extra = result.unmatched?.length ? " Có " + result.unmatched.length + " dòng chưa khớp tài nguyên." : "";
-      const blocked = result.blocked ? " " + result.blocked + " tệp nằm trong thư mục dùng chung nên chưa thể khóa." : "";
-      setMessage(fileMessage,"Đã đồng bộ " + result.configured + " tệp; thêm " + result.created + " tài nguyên mới." + extra + blocked,result.blocked ? "error" : "success");
+      const extra = result.unmatched?.length ? " " + result.unmatched.length + " gói chưa có thông tin trong thư viện." : "";
+      setMessage(fileMessage,"Đã tìm thấy " + (result.discovered ?? result.configured) + " gói trong Drive; nối " + result.configured + " tệp với tài nguyên." + extra,result.unmatched?.length ? "error" : "success");
     } catch (error) {
       const message = /KV put\(\) limit exceeded for the day/i.test(error.message)
         ? "Hệ thống lưu trữ đã hết lượt cập nhật trong hôm nay. Hệ thống sẽ tự thử lại khi lượt được làm mới."
