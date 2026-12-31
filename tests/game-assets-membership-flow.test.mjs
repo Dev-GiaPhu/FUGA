@@ -96,4 +96,10 @@ test("detail gallery fills its image frame and explains when packages are not on
   assert.match(app, /detailCoverWrap\.style\.aspectRatio = detailImage\.naturalWidth \+ " \/ " \+ detailImage\.naturalHeight;/);
   assert.match(app, /detailPlan\.textContent = plans\.length \? "Các gói chưa mở bán" : "Chưa có gói phù hợp";/);
   assert.match(app, /detailThumbnails\.scrollTo\(\{ left:/);
+  const html = await readFile(new URL("../public/game-assets/index.html", import.meta.url), "utf8");
+  const mediaStart = html.indexOf('<div class="detail-media">');
+  const specs = html.indexOf('<dl class="asset-access-spec">');
+  const match = html.indexOf('<div class="asset-plan-match">');
+  const detailCopy = html.indexOf('<div class="detail-copy">');
+  assert.ok(mediaStart >= 0 && mediaStart < specs && specs < match && match < detailCopy);
 });
