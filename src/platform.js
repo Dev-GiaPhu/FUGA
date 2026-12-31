@@ -1,3 +1,5 @@
+import { gameAssetsRoute } from "./game-assets.js";
+
 const API = "/api/platform";
 const SESSION_COOKIE = "__Host-fg_platform_session";
 const OAUTH_COOKIE = "__Host-fg_platform_oauth";
@@ -269,10 +271,10 @@ async function oauthCallback(request, env) {
 const LIVE_GAME_ASSET_CATALOG_URL = "https://assets.fgassets.id.vn/api/game-assets/catalog";
 async function getCatalogAssets(env) {
   try {
-    const response = await fetch(LIVE_GAME_ASSET_CATALOG_URL, {
-      headers: { Accept: "application/json" },
-      cache: "no-store"
+    const internalRequest = new Request(LIVE_GAME_ASSET_CATALOG_URL, {
+      headers: { Accept: "application/json" }
     });
+    const response = await gameAssetsRoute(internalRequest, env);
     if (response.ok) {
       const result = await response.json();
       if (result?.ok === true && Array.isArray(result.assets)) {
