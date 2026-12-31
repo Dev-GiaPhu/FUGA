@@ -857,22 +857,37 @@ export async function platformRoute(request, env, ctx) {
       const items = catalog.slice(0, 500).filter(item => /^(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(String(item?.id || "")));
       if (!items.length) return withCors(json({ ok: true, assets: [] }), request);
       const ids = items.map(item => String(item.id));
-      const rows = await db.prepare("SELECT asset_id,category,required_tier,size_bytes,distribution_status FROM platform_assets WHERE asset_id IN (" + ids.map(() => "?").join(",") + ")")
+      const rows = await db.prepare("SELECT asset_id,category,required_tier,size_bytes,size_override,distribution_status FROM platform_assets WHERE asset_id IN (" + ids.map(() => "?").join(",") + ")")
         .bind(...ids).all();
       const saved = new Map((rows.results || []).map(row => [String(row.asset_id), row]));
+      const sizeUpdates = [];
       const assets = items.map(item => {
         const id = String(item.id);
         const row = saved.get(id);
-        if (row) return publicAsset(row);
+        const syncedSize = Number(item.sizeBytes);
+        if (row) {
+          // The Sheet sync owns the file size unless an administrator explicitly
+          // set a manual override. Reflect the latest Drive measurement here
+          // without changing the administrator's tier or distribution decision.
+          if (Number(row.size_override) !== 1 && Number.isSafeInteger(syncedSize) &&
+              syncedSize > 0 && Number(row.size_bytes) !== syncedSize) {
+            sizeUpdates.push(db.prepare(
+              "UPDATE platform_assets SET size_bytes=?,updated_at=? WHERE asset_id=? AND size_override=0 AND size_bytes<>?"
+            ).bind(syncedSize, nowSec(), id, syncedSize));
+            return publicAsset({ ...row, size_bytes: syncedSize });
+          }
+          return publicAsset(row);
+        }
         const category = categoryFromCatalog(item);
         return {
           id,
           category,
           requiredTier: tierFromCategory(category),
-          sizeBytes: Number(item.sizeBytes) || 0,
+          sizeBytes: Number.isSafeInteger(syncedSize) && syncedSize > 0 ? syncedSize : 0,
           distributionStatus: "unverified"
         };
       });
+      if (sizeUpdates.length) await db.batch(sizeUpdates);
       return withCors(json({ ok: true, assets }), request);
     } catch {
       return withCors(json({ ok: false, error: "Chưa lấy được hạng và dung lượng tài nguyên." }, 503), request);
