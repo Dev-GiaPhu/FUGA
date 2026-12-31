@@ -68,6 +68,7 @@ test("public asset pages no longer offer application forms or code entry", async
   assert.match(html, /id="detail-size"/);
   assert.match(html, /class="download-box"/);
   assert.match(app, /asset-catalog/);
+  assert.match(app, /const assetCount = document\.querySelector\("#asset-count"\);\s*if \(assetCount\) assetCount\.textContent/);
   assert.match(app, /dataset\.action = "download"/);
   assert.ok(app.includes('availability.textContent = ready ? "Đã đồng bộ tệp" : "Đang cập nhật tệp";'));
   assert.ok(app.includes('if (metadata.distributionStatus !== "allowed")'));
