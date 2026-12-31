@@ -41,7 +41,7 @@ test("a mapped live catalog entry inherits known size from its duplicate", async
   });
   const store = {
     async get(key) {
-      return key === "game-assets:v1:file:a_9pFnQf_UC983" ? "mapped" : null;
+      return key === "game-assets:v1:file:a_9pFnQf_UC983" ? JSON.stringify({ fileId: "drive-file-id" }) : null;
     }
   };
 
