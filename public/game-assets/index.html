@@ -119,8 +119,8 @@
       <h2>Thiết lập lần đầu</h2>
       <p><strong>Mã quản lý:</strong> Trong Cloudflare, mở <strong>Workers &amp; Pages → free-games-messenger → Settings → Variables and Secrets</strong>, tạo secret <code>GAME_ASSETS_ADMIN_KEY</code> rồi đăng nhập bằng mã đó.</p>
       <p><a class="button button-quiet" href="/email-preview">Xem trước thư email HTML</a></p>
-      <p><strong>Thư mục gói tải:</strong> đặt các gói <code>.unitypackage</code> trong thư mục Drive riêng đã chia sẻ ở quyền <strong>Người xem</strong> cho tài khoản đọc riêng của website. Không cần bảng tính AssetMap để nối tệp tải; thông tin tài nguyên vẫn được quản lý tại đây. Apps Script chỉ còn dùng để gửi email duyệt và xử lý các tác vụ liên quan.</p>
-      <p><strong>Tải trực tiếp:</strong> Bật Google Drive API trong Google Cloud Console, tạo Service Account riêng, rồi thêm <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL</code> và secret <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_PRIVATE_KEY</code> trong Cloudflare. Chia sẻ riêng thư mục gói cho email Service Account ở quyền <strong>Người xem</strong>. Apps Script đã nhận diện email tài khoản đọc riêng của website trong mã cầu nối; không cần tạo thêm thuộc tính email này. Sau đó mở trang này, đăng nhập và bấm <strong>Đồng bộ ngay</strong>.</p>
+      <p><strong>Cập nhật tài nguyên:</strong> dùng tab <strong>Assets Game</strong> trong bảng dữ liệu riêng. Dán liên kết Drive vào cột <strong>LINK DOWLOAD</strong>; Apps Script tự điền thông tin tìm được. Khi sẵn sàng, bấm ô <strong>ĐỒNG BỘ ASSET</strong> trên sheet để gửi dữ liệu lên thư viện. Trang quản lý không có mục thêm tài nguyên thủ công.</p>
+      <p><strong>Tải trực tiếp:</strong> Bật Google Drive API trong Google Cloud Console, tạo Service Account riêng, rồi thêm <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL</code> và secret <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_PRIVATE_KEY</code> trong Cloudflare. Chia sẻ riêng thư mục gói cho email Service Account ở quyền <strong>Người xem</strong>. Mỗi liên kết tệp trong sheet sẽ được nối với tài nguyên qua cầu nối Apps Script; khách truy cập chỉ tải qua trang sau khi được duyệt.</p>
       <p><strong>Email duyệt:</strong> Cập nhật <a href="https://github.com/Dev-GiaPhu/FUGA/blob/main/apps/game-assets-drive-bridge/Code.gs" target="_blank" rel="noopener noreferrer">Code.gs</a> và <a href="https://github.com/Dev-GiaPhu/FUGA/blob/main/apps/game-assets-drive-bridge/appsscript.json" target="_blank" rel="noopener noreferrer">appsscript.json</a> từ kho FGUA. Trong Apps Script, chạy <code>authorizeMailSending</code> một lần để Google hiện yêu cầu cho phép gửi thư từ tài khoản chạy script; sau đó tạo phiên bản triển khai Web app mới. Website tự gửi thư HTML tới Gmail đã lưu trong đơn được duyệt, không nhận địa chỉ người nhận do trình duyệt tự chọn.</p>
       <p>Người xin không được cấp quyền Drive. Khi bạn duyệt, website tạo mã tải ngẫu nhiên có hạn tối đa 24 giờ. Mã chỉ mở một phiên tải; cùng phiên có thể tiếp tục trong 2 phút để hoàn tất. Muốn tải lại, người xin cần được cấp mã mới. Thu hồi mã sẽ chặn các lượt tải tiếp theo. Mã và khóa Service Account không được đăng công khai.</p>
     </section>
@@ -128,28 +128,12 @@
       <div class="admin-dashboard-head"><div><p class="eyebrow">QUẢN LÝ THƯ VIỆN</p><h2>Yêu cầu sử dụng</h2></div><button id="admin-logout" class="button button-quiet" type="button">Đăng xuất</button></div>
       <p id="admin-message" class="form-message" role="status"></p>
       <section class="admin-card">
-        <div class="admin-section-heading"><div><h3>Thông tin tài nguyên</h3><p>Thêm tài nguyên hoặc đổi trang nguồn. Chúng tôi sẽ tìm tên và ảnh có sẵn để bạn xem trước.</p></div></div>
-        <form id="admin-asset-form" class="asset-source-form" novalidate>
-          <label>Tài nguyên<select id="source-asset-select" name="id"><option value="">Thêm tài nguyên mới</option></select></label>
-          <label>Trang nguồn chính thức<input id="source-url" name="sourceUrl" type="url" required placeholder="https://assetstore.unity.com/…"></label>
-          <div class="source-form-actions"><button id="source-preview" class="button button-quiet" type="button">Tìm tên và ảnh</button><span id="source-message" class="form-message" role="status"></span></div>
-          <label>Tên hiển thị<input id="source-name" name="name" required maxlength="180"></label>
-          <label>Loại tài nguyên<input id="source-type" name="type" required maxlength="60" placeholder="3D, 2D, hiệu ứng…"></label>
-          <label>Nhãn tìm kiếm<input id="source-tags" name="tags" required maxlength="240" placeholder="3D, Environment, Fantasy"></label>
-          <label>Tên gói tải<input id="source-package" name="packageName" maxlength="180"></label>
-          <div class="source-images-wrap"><strong>Ảnh hiển thị</strong><p class="privacy-note">Chọn ảnh muốn đưa vào trang chi tiết. Ảnh đầu tiên sẽ hiện trên thẻ tài nguyên.</p><div id="source-image-options" class="source-image-grid"></div></div>
-          <label>Liên kết ảnh bổ sung<textarea id="source-manual-images" rows="4" placeholder="Dán mỗi liên kết ảnh HTTPS trên một dòng. Có thể dùng khi trang nguồn không tự lấy đủ ảnh."></textarea></label>
-          <button class="button button-primary" type="submit">Lưu tài nguyên</button>
-        </form>
-      </section>
-      <section class="admin-card">
         <div class="admin-section-heading"><div><h3>Đơn xin sử dụng</h3><p>Mã tải chỉ hiện một lần sau khi duyệt. Gửi mã cho người xin qua email.</p></div><button id="admin-refresh" class="button button-quiet" type="button">Làm mới</button></div>
         <div id="admin-requests" class="request-list"></div>
       </section>
       <section class="admin-card file-manager">
-        <div class="admin-section-heading"><div><h3>Tệp tải xuống</h3><p>Tệp trong thư mục Drive riêng sẽ tự nối với tài nguyên có tên gói tương ứng.</p></div><button id="admin-sync-drive" class="button button-quiet" type="button">Đồng bộ ngay</button></div>
-        <p id="admin-file-message" class="form-message" role="status"></p>
-        <p class="privacy-note">Khi bạn lưu tài nguyên ở phía trên, website dò tên gói trong thư mục Drive riêng và tự nối tệp nếu tìm thấy. Thư viện cũng tự kiểm tra lại tài nguyên chưa có tệp khi được mở; nút “Đồng bộ ngay” dùng khi bạn muốn rà lại tức thì. Tệp chỉ tải được sau khi đơn được duyệt và người xin nhập đúng Gmail cùng mã tải.</p>
+        <div class="admin-section-heading"><div><h3>Tệp tải xuống</h3><p>Trạng thái gói tải được lấy từ dữ liệu đã đồng bộ trong sheet.</p></div></div>
+        <p class="privacy-note">Để cập nhật thư viện, dán liên kết Drive vào sheet và bấm ô “ĐỒNG BỘ ASSET” tại đó. Tệp chỉ tải được sau khi đơn được duyệt và người xin nhập đúng Gmail cùng mã tải.</p>
         <div id="admin-file-status" class="file-status-list"></div>
       </section>
       <p class="admin-retention">Thông tin đơn chỉ hiển thị trong khu vực quản lý. Mã tải và liên kết tệp không được đưa vào danh sách công khai.</p>
