@@ -1059,3 +1059,70 @@ html[data-theme="dark"] .download-box { background: #25262a; border-color: #3938
   .detail-actions .button { width: 100%; }
   .admin-dashboard-actions .button { flex: 1 1 auto; }
 }
+
+
+/* Keep the account path visible and usable on narrow screens. */
+.asset-header #account-link { min-width: 120px; }
+.asset-hero .hero-login-link {
+  min-height: 44px;
+  padding: 8px 2px;
+  border-radius: 7px;
+  font-weight: 700;
+  transition: color .16s ease, background .16s ease;
+}
+.asset-hero .hero-login-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.asset-card-spec { overflow-wrap: anywhere; }
+
+@media (max-width: 700px) {
+  .asset-header .header-inner {
+    width: calc(100% - 28px);
+    min-height: 0;
+    height: auto;
+    padding-block: 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .asset-header .header-actions {
+    width: 100%;
+    margin: 0;
+    display: grid;
+    grid-template-columns: minmax(92px, .85fr) minmax(0, 1.2fr) 42px;
+    align-items: center;
+    gap: 7px;
+  }
+  .asset-header #account-link {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 9px;
+    justify-content: flex-start;
+    gap: 7px;
+  }
+  .asset-header #account-link span {
+    min-width: 0;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .asset-header .asset-inline-search {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    min-height: 40px;
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .asset-header .asset-inline-search input { min-width: 0; font-size: 11px; }
+  .asset-header .asset-inline-search kbd { display: none; }
+  .asset-header .theme-toggle {
+    width: 42px;
+    min-width: 42px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+  .asset-header .theme-toggle .theme-caption { display: none; }
+  .asset-hero .hero-login-link { padding-left: 1px; }
+}
