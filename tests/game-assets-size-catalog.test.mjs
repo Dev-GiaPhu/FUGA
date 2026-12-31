@@ -66,7 +66,7 @@ test("account access refreshes exact sizes from the current asset catalog withou
   const source = await (await import("node:fs/promises")).readFile(
     new URL("../src/platform.js", import.meta.url), "utf8"
   );
-  assert.match(source, /size_override,distribution_status FROM platform_assets/);
+  assert.match(source, /size_override,distribution_status,catalog_visible FROM platform_assets/);
   assert.match(source, /Number\(row\.size_override\) !== 1/);
   assert.match(source, /WHERE asset_id=\? AND size_override=0 AND size_bytes<>\?/);
   assert.match(source, /return publicAsset\(\{ \.\.\.row, size_bytes: syncedSize \}\)/);
