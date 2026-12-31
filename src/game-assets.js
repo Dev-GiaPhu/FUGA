@@ -886,6 +886,47 @@ async function fetchGoogleDriveFile(env,fileId,request) {
   });
 }
 
+async function listDriveFolderEntries(env) {
+  const folderId = String(env.GAME_ASSETS_DRIVE_FOLDER_ID || "").trim();
+  if (!/^[A-Za-z0-9_-]{10,200}$/.test(folderId)) {
+    throw new Error("Chưa cấu hình thư mục Google Drive riêng cho gói tải.");
+  }
+  const accessToken = await googleDriveAccessToken(env);
+  const entries = [];
+  let pageToken = "";
+  do {
+    const params = new URLSearchParams({
+      q: "'" + folderId + "' in parents and trashed = false",
+      pageSize: "100",
+      supportsAllDrives: "true",
+      includeItemsFromAllDrives: "true",
+      fields: "nextPageToken,files(id,name,mimeType,shortcutDetails(targetId))"
+    });
+    if (pageToken) params.set("pageToken", pageToken);
+    const response = await fetch("https://www.googleapis.com/drive/v3/files?" + params.toString(), {
+      method: "GET",
+      headers: { Authorization: "Bearer " + accessToken },
+      cache: "no-store"
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(cleanText(result.error?.message, 180) || "Google Drive không trả được danh sách gói.");
+    }
+    for (const file of Array.isArray(result.files) ? result.files : []) {
+      const fileName = cleanText(file?.name, 180);
+      const fileId = file?.mimeType === "application/vnd.google-apps.shortcut"
+        ? String(file?.shortcutDetails?.targetId || "")
+        : String(file?.id || "");
+      if (!fileName || !fileId || !/\.(?:unitypackage|zip|rar|7z)$/i.test(fileName)) continue;
+      entries.push({ fileId, fileName, packageName: fileName });
+      if (entries.length > 300) {
+        throw new Error("Thư mục Drive có hơn 300 gói; hãy chia gói thành các thư mục riêng.");
+      }
+    }
+    pageToken = String(result.nextPageToken || "");
+  } while (pageToken);
+  return entries;
+}
 async function driveBridgeRequest(env, action, payload = {}) {
   const endpoint = String(env.GAME_ASSETS_DRIVE_BRIDGE_URL || "").trim();
   const token = String(env.GAME_ASSETS_DRIVE_BRIDGE_KEY || "");
@@ -964,7 +1005,8 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
     if(!entry||typeof entry!=="object") continue;
     const fileId=parseDriveFileId(entry.fileId||entry.driveLink||"");
     const packageName=cleanText(entry.packageName||entry.fileName,180);
-    const name=cleanText(entry.name||entry.assetName||packageName,180);
+    const displayName=cleanText(entry.name||entry.assetName,180);
+    const name=displayName||packageName;
     const category=cleanText(entry.category||entry.type,60);
     const source=allowedSourceUrl(entry.sourceUrl||entry.officialUrl);
     const cover=sourceImageUrl(entry.coverUrl||entry.imageUrl,source?.href||"https://assetstore.unity.com/");
@@ -980,9 +1022,9 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
     let asset;
     if(index>=0){
       const old=next[index], images=[...new Set([cover,...(Array.isArray(old.imageUrls)?old.imageUrls:[]),old.imageUrl].filter(Boolean))].slice(0,12);
-      asset=normalizePublicAsset({...old,name:name||old.name,type:category||old.type,
+      asset=normalizePublicAsset({...old,name:displayName||old.name,type:category||old.type,
         tags:category?[...new Set([...(old.tags||[]),...category.split(/[,|/]/).map(x=>cleanText(x,28)).filter(Boolean)])]:old.tags,
-        packageName:packageName||old.packageName,sourceUrl:source?.href||old.sourceUrl,
+        packageName:old.packageName||packageName,sourceUrl:source?.href||old.sourceUrl,
         sourceTitle:cleanText(entry.sourceTitle,100)||old.sourceTitle,imageUrl:cover||old.imageUrl,imageUrls:images,
         contributor:Object.prototype.hasOwnProperty.call(entry,"contributor")?cleanText(entry.contributor,100):old.contributor});
       if(!asset){unmatched.push(packageName||name);continue;}
@@ -1018,6 +1060,30 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
   }));
   return {ok:true,configured:assignments.size,updated,created,blocked:blocked.size,unmatched:unmatched.slice(0,100)};
 }
+async function syncDriveFolderEntries(env,requestUrl) {
+  const entries=await listDriveFolderEntries(env);
+  const synced=await syncDriveEntries(entries,env,requestUrl,[]);
+  return {...synced,discovered:entries.length};
+}
+async function maybeAutoSyncDriveFolder(env,requestUrl) {
+  const store=getStore(env);
+  const catalog=await loadCatalog(env,requestUrl);
+  let needsFile=false;
+  for(const asset of catalog) {
+    if(!await readJson(store,PREFIX+"file:"+asset.id)) { needsFile=true; break; }
+  }
+  if(!needsFile) return;
+  const key=PREFIX+"drive-folder-auto-sync", now=Date.now();
+  const previous=await readJson(store,key);
+  if(Number(previous?.until||0)>now) return;
+  await writeJson(store,key,{state:"running",until:now+15*60*1000},15*60);
+  try {
+    const result=await syncDriveFolderEntries(env,requestUrl);
+    await writeJson(store,key,{state:"ok",until:Date.now()+6*60*60*1000,configured:result.configured},6*60*60);
+  } catch(error) {
+    await writeJson(store,key,{state:"error",until:Date.now()+60*60*1000,message:cleanText(error?.message,180)},60*60);
+  }
+}
 export async function gameAssetsRoute(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/game-assets/, "") || "/";
@@ -1037,6 +1103,7 @@ export async function gameAssetsRoute(request, env) {
     }
 
     if (request.method === "GET" && path === "/catalog") {
+      await maybeAutoSyncDriveFolder(env,url);
       const catalog = await loadCatalog(env, url);
       return responseJson({ ok: true, assets: catalog });
     }
@@ -1260,6 +1327,8 @@ export async function gameAssetsRoute(request, env) {
           ? catalog.map(item => item.id === id ? asset : item)
           : [...catalog, asset];
         await writeJson(store, PREFIX + "catalog", updatedCatalog);
+        await store.delete(PREFIX+"drive-folder-auto-sync");
+        await maybeAutoSyncDriveFolder(env,url);
         await store.delete(PREFIX + "source-images:v3:" + id);
         await store.delete(PREFIX + "source-images:v2:" + id);
         await store.delete(PREFIX + "source-images:" + id);
@@ -1287,9 +1356,8 @@ export async function gameAssetsRoute(request, env) {
       if (request.method === "POST" && path === "/admin/files/sync") {
         if(!sameOrigin(request,url)) return responseJson({ok:false,error:"Yêu cầu không hợp lệ"},403);
         try{
-          const result=await driveBridgeRequest(env,"sync");
-          const synced=await syncDriveEntries(result.entries,env,url,result.blockedFileIds);
-          return responseJson({...synced,blockedFiles:Array.isArray(result.blocked)?result.blocked:[]});
+          const synced=await syncDriveFolderEntries(env,url);
+          return responseJson(synced);
         }catch(error){return responseJson({ok:false,error:cleanText(error.message,220)||"Không thể đồng bộ Google Drive."},502);}
       }
 
