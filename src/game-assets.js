@@ -293,6 +293,14 @@ async function loadCatalog(env, requestUrl) {
   return dedupeCatalog([...merged.values()].filter(Boolean), store);
 }
 
+async function visibleCatalog(env, catalog) {
+  const db = env.FG_ASSET_DB;
+  if (!db?.prepare) return catalog;
+  const hidden = await db.prepare("SELECT asset_id FROM platform_assets WHERE catalog_visible=0").all();
+  const hiddenIds = new Set((hidden.results || []).map(row => String(row.asset_id)));
+  return catalog.filter(asset => !hiddenIds.has(String(asset.id)));
+}
+
 const SOURCE_HOSTS = new Set([
   "assetstore.unity.com", "marketplace.unity.com", "itch.io", "syntystore.com",
   "www.syntystore.com", "fab.com", "www.fab.com", "sketchfab.com", "www.sketchfab.com",
@@ -1122,13 +1130,13 @@ export async function gameAssetsRoute(request, env) {
     }
 
     if (request.method === "GET" && path === "/catalog") {
-      const catalog = await loadCatalog(env, url);
+      const catalog = await visibleCatalog(env, await loadCatalog(env, url));
       return responseJson({ ok: true, assets: catalog });
     }
 
     if (request.method === "GET" && path === "/source-images") {
       const assetId = String(url.searchParams.get("assetId") || "");
-      const catalog = await loadCatalog(env, url);
+      const catalog = await visibleCatalog(env, await loadCatalog(env, url));
       const asset = catalog.find(item => item.id === assetId);
       if (!asset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên" }, 404);
       const cacheKey = PREFIX + "source-images:v6:" + asset.id;
@@ -1185,7 +1193,7 @@ export async function gameAssetsRoute(request, env) {
     }
 
     if (request.method === "GET" && path === "/availability") {
-      const catalog = await loadCatalog(env, url);
+      const catalog = await visibleCatalog(env, await loadCatalog(env, url));
       const status = await Promise.all(catalog.map(async asset => ({
         id: asset.id,
         ready: googleDriveProxyConfigured(env) && Boolean(await readJson(store, PREFIX + "file:" + asset.id))
@@ -1200,7 +1208,7 @@ export async function gameAssetsRoute(request, env) {
       }
       const body = await readBody(request);
       if (body.error) return responseJson({ ok: false, error: body.error }, body.status);
-      const catalog = await loadCatalog(env, url);
+      const catalog = await visibleCatalog(env, await loadCatalog(env, url));
       const assetId = String(body.value.assetId || "");
       const asset = catalog.find(item => item.id === assetId);
       const email = cleanText(body.value.email, 254).toLowerCase();
