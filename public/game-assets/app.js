@@ -82,6 +82,25 @@ function formatBytes(value) {
   return (size / Math.pow(1024, index)).toFixed(index === 0 ? 0 : 1) + " " + units[index];
 }
 
+function tierName(value) {
+  const names = [
+    "Cơ bản · 2D, giao diện, âm thanh",
+    "Cộng thêm 3D và hoạt ảnh",
+    "Cộng thêm hiệu ứng và công cụ",
+    "Toàn bộ nhóm, gồm mẫu game"
+  ];
+  const tier = Number(value);
+  return names[tier - 1] || ("Hạng " + (tier || "—"));
+}
+
+function accountUrl(assetId = "") {
+  const returnTo = new URL(window.location.href);
+  returnTo.hash = "";
+  if (assetId) returnTo.searchParams.set("asset", String(assetId));
+  else returnTo.searchParams.delete("asset");
+  return "https://accounts.fgassets.id.vn/?next=" + encodeURIComponent(returnTo.toString()) + "#membership";
+}
+
 function startCatalog() {
   const grid = document.querySelector("#asset-grid");
   const status = document.querySelector("#catalog-status");
@@ -91,8 +110,6 @@ function startCatalog() {
   const sortSelect = document.querySelector("#asset-sort");
   const pagination = document.querySelector("#pagination");
   const detailDialog = document.querySelector("#detail-dialog");
-  const requestDialog = document.querySelector("#request-dialog");
-  const downloadDialog = document.querySelector("#download-dialog");
   const detailTitle = document.querySelector("#detail-title");
   const detailImage = document.querySelector("#detail-image");
   const detailVideo = document.querySelector("#detail-video");
@@ -100,25 +117,28 @@ function startCatalog() {
   const detailTags = document.querySelector("#detail-tags");
   const detailPackage = document.querySelector("#detail-package");
   const detailSource = document.querySelector("#detail-source");
-  const requestAssetName = document.querySelector("#request-asset-name");
-  const requestMessage = document.querySelector("#request-message");
-  const requestSuccess = document.querySelector("#request-success");
-  const requestSuccessAsset = document.querySelector("#request-success-asset");
-  const downloadMessage = document.querySelector("#download-message");
+  const detailTier = document.querySelector("#detail-tier");
+  const detailSize = document.querySelector("#detail-size");
+  const detailFileStatus = document.querySelector("#detail-file-status");
+  const detailPlan = document.querySelector("#detail-plan");
+  const downloadHeading = document.querySelector("#download-heading");
+  const downloadHelp = document.querySelector("#download-help");
   const memberDownloadButton = document.querySelector("#member-download");
   const membershipDownloadHelp = document.querySelector("#membership-download-help");
-  const requestForm = document.querySelector("#request-form");
-  const downloadForm = document.querySelector("#download-form");
-  const downloadButton = document.querySelector("#open-download");
+  const accountLink = document.querySelector("#account-link");
+  if (accountLink) accountLink.href = accountUrl();
 
   let catalog = [];
   let available = new Set();
+  let accessMetadata = new Map();
+  let plans = [];
   let selectedAsset = null;
   let galleryMedia = [];
   let galleryIndex = 0;
   let membershipAccess = null;
   let selectedType = "Tất cả";
   let currentPage = 1;
+  let detailRequestId = 0;
 
   function filteredAssets() {
     const query = searchInput.value.trim().toLocaleLowerCase("vi");
@@ -235,9 +255,8 @@ function startCatalog() {
       if (active) {
         const left = button.offsetLeft;
         const right = left + button.offsetWidth;
-        if (left < detailThumbnails.scrollLeft) {
-          detailThumbnails.scrollTo({ left, behavior: "smooth" });
-        } else if (right > detailThumbnails.scrollLeft + detailThumbnails.clientWidth) {
+        if (left < detailThumbnails.scrollLeft) detailThumbnails.scrollTo({ left, behavior: "smooth" });
+        else if (right > detailThumbnails.scrollLeft + detailThumbnails.clientWidth) {
           detailThumbnails.scrollTo({ left: right - detailThumbnails.clientWidth, behavior: "smooth" });
         }
       }
@@ -259,63 +278,197 @@ function startCatalog() {
     showGalleryMedia(galleryIndex);
   }
 
-  function openDetails(asset) {
-    selectedAsset = asset;
-    detailTitle.textContent = asset.name;
-    setGalleryMedia(asset.imageUrl ? [{ type: "image", url: asset.imageUrl }] : []);
-    detailPackage.textContent = asset.packageName;
-    detailTags.replaceChildren(...asset.tags.map(makeTag));
-    detailSource.href = asset.sourceUrl;
-    const ready = available.has(asset.id);
-    downloadButton.disabled = !ready;
-    downloadButton.setAttribute("aria-disabled", String(!ready));
-    document.querySelector("#download-help").textContent = ready
-      ? "Đăng nhập để xem gói và hạn mức tải. Tải bằng mã duyệt vẫn dùng được nếu bạn đã được cấp mã."
-      : "Tệp tải đang được quản trị viên thiết lập. Bạn vẫn có thể gửi đơn xin sử dụng.";
-    membershipAccess = null;
-    memberDownloadButton.disabled = true;
-    memberDownloadButton.textContent = "Đang kiểm tra quyền tải…";
+  function recommendedPlan(metadata) {
+    const tier = Number(metadata?.requiredTier || 0);
+    const size = Number(metadata?.sizeBytes || 0);
+    if (!tier || !size) return null;
+    return plans
+      .filter(plan => Number(plan.enabled) === 1 && Number(plan.price_vnd) >= 1000 &&
+        Number(plan.access_tier) >= tier && Number(plan.quota_bytes) >= size)
+      .sort((a, b) => Number(a.duration_seconds) - Number(b.duration_seconds) || Number(a.price_vnd) - Number(b.price_vnd))[0] || null;
+  }
+
+  function showAssetMetadata(metadata) {
+    if (!metadata) {
+      detailTier.textContent = "Chưa có dữ liệu";
+      detailSize.textContent = "Chưa có số liệu";
+      detailPlan.textContent = plans.some(plan => Number(plan.enabled) === 1 && Number(plan.price_vnd) >= 1000)
+        ? "Chưa thể xác định gói"
+        : "Chưa có gói đang mở bán";
+      return;
+    }
+    detailTier.textContent = tierName(metadata.requiredTier);
+    detailSize.textContent = Number(metadata.sizeBytes) > 0 ? formatBytes(metadata.sizeBytes) : "Chưa có số liệu";
+    const plan = recommendedPlan(metadata);
+    detailPlan.textContent = plan
+      ? String(plan.name) + " · " + new Intl.NumberFormat("vi-VN").format(Number(plan.price_vnd)) + " ₫"
+      : (Number(metadata.sizeBytes) > 0 ? "Chưa có gói phù hợp đang mở bán" : "Đang chờ cập nhật dung lượng");
+  }
+
+  function setDownloadState({ heading, help, button, disabled, action = "account" }) {
+    downloadHeading.textContent = heading;
+    downloadHelp.textContent = help;
     membershipDownloadHelp.textContent = "";
-    detailDialog.showModal();
-    fetch("https://accounts.fgassets.id.vn/api/platform/asset-access?assetId=" + encodeURIComponent(asset.id), { credentials: "include", cache: "no-store" })
-      .then(async response => {
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || result.ok === false) throw new Error(result.error || "Chưa kiểm tra được gói.");
-        if (selectedAsset?.id !== asset.id) return;
-        membershipAccess = result;
-        if (!result.authenticated) {
-          memberDownloadButton.disabled = false;
-          memberDownloadButton.textContent = "Đăng nhập / xem gói";
-          membershipDownloadHelp.textContent = "Một tài khoản dùng chung cho các trang FG Assets.";
-        } else if (result.reason === "rights_unverified") {
-          memberDownloadButton.textContent = "Tải chưa mở";
-          membershipDownloadHelp.textContent = "Tài nguyên đang chờ xác nhận quyền phân phối.";
-        } else if (result.reason === "tier_locked") {
-          memberDownloadButton.disabled = false;
-          memberDownloadButton.textContent = "Xem gói phù hợp";
-          membershipDownloadHelp.textContent = "Tài nguyên này cần hạng " + result.asset.requiredTier + ". Gói hiện tại: hạng " + result.subscription.accessTier + ".";
-        } else if (result.reason === "quota_exceeded") {
-          memberDownloadButton.disabled = false;
-          memberDownloadButton.textContent = "Xem gói dung lượng cao hơn";
-          membershipDownloadHelp.textContent = "Gói hiện tại không còn đủ dung lượng cho tệp " + formatBytes(result.asset.sizeBytes) + ".";
-        } else if (result.reason === "no_active_plan") {
-          memberDownloadButton.disabled = false;
-          memberDownloadButton.textContent = "Xem gói thành viên";
-          membershipDownloadHelp.textContent = "Bạn đã đăng nhập nhưng chưa có gói còn hiệu lực.";
-        } else {
-          memberDownloadButton.disabled = !ready;
-          memberDownloadButton.textContent = ready ? "Tải bằng gói thành viên" : "Tệp đang được chuẩn bị";
-          membershipDownloadHelp.textContent = result.subscription.plan + " · còn " + formatBytes(result.subscription.remainingBytes) + " · tối đa " + formatBytes(result.subscription.speedBytesPerSecond) + "/giây.";
-        }
-      })
-      .catch(error => {
-        if (selectedAsset?.id !== asset.id) return;
-        memberDownloadButton.disabled = false;
-        memberDownloadButton.textContent = "Mở tài khoản";
-        membershipDownloadHelp.textContent = error.message;
+    memberDownloadButton.textContent = button;
+    memberDownloadButton.disabled = Boolean(disabled);
+    memberDownloadButton.dataset.action = action;
+  }
+
+  function applyMembershipState(metadata, result) {
+    const ready = available.has(selectedAsset.id);
+    showAssetMetadata(metadata);
+    detailFileStatus.textContent = ready ? "Tệp đã sẵn sàng" : "Đang cập nhật tệp";
+    if (!ready) {
+      setDownloadState({
+        heading: "Tệp chưa sẵn sàng",
+        help: "Tệp sẽ xuất hiện ở đây sau khi được đồng bộ vào thư viện.",
+        button: "Đang cập nhật tệp",
+        disabled: true,
+        action: "disabled"
       });
+      return;
+    }
+    if (metadata?.distributionStatus && metadata.distributionStatus !== "allowed") {
+      detailFileStatus.textContent = "Chưa mở phân phối";
+      setDownloadState({
+        heading: "Tệp đang được kiểm tra",
+        help: "Tệp chưa thể tải cho đến khi quyền phân phối được xác nhận.",
+        button: "Chưa thể tải",
+        disabled: true,
+        action: "disabled"
+      });
+      return;
+    }
+    if (!result?.authenticated) {
+      setDownloadState({
+        heading: "Đăng nhập để chọn gói",
+        help: "Một tài khoản FG Assets dùng chung. Gói sẽ hiện rõ giá, thời hạn và hạn mức trước khi thanh toán.",
+        button: "Đăng nhập để chọn gói",
+        disabled: false,
+        action: "account"
+      });
+      return;
+    }
+    if (result.reason === "no_active_plan") {
+      setDownloadState({
+        heading: "Chọn gói thành viên",
+        help: "Tài khoản đã đăng nhập nhưng chưa có gói còn hiệu lực.",
+        button: "Xem các gói",
+        disabled: false,
+        action: "account"
+      });
+      return;
+    }
+    if (result.reason === "rights_unverified") {
+      detailFileStatus.textContent = "Chưa mở phân phối";
+      setDownloadState({
+        heading: "Tệp đang được kiểm tra",
+        help: "Tệp chưa thể tải cho đến khi quyền phân phối được xác nhận.",
+        button: "Chưa thể tải",
+        disabled: true,
+        action: "disabled"
+      });
+      return;
+    }
+    if (result.reason === "tier_locked") {
+      setDownloadState({
+        heading: "Gói hiện tại chưa đủ hạng",
+        help: "Tài nguyên cần " + tierName(metadata?.requiredTier) + ". Gói hiện tại: hạng " + result.subscription?.accessTier + ".",
+        button: "Tìm gói phù hợp",
+        disabled: false,
+        action: "account"
+      });
+      return;
+    }
+    if (result.reason === "quota_exceeded") {
+      setDownloadState({
+        heading: "Không đủ dung lượng còn lại",
+        help: "Tệp " + formatBytes(metadata?.sizeBytes) + " lớn hơn dung lượng còn lại của gói.",
+        button: "Xem các gói",
+        disabled: false,
+        action: "account"
+      });
+      return;
+    }
+    if (result.reason === "concurrency_limit") {
+      setDownloadState({
+        heading: "Đang dùng hết lượt tải đồng thời",
+        help: "Chờ một lượt tải đang chạy kết thúc rồi thử lại.",
+        button: "Tải đang bận",
+        disabled: true,
+        action: "disabled"
+      });
+      return;
+    }
+    setDownloadState({
+      heading: "Gói của bạn đáp ứng yêu cầu",
+      help: result.subscription?.plan + " · còn " + formatBytes(result.subscription?.remainingBytes) +
+        " · tốc độ tối đa " + formatBytes(result.subscription?.speedBytesPerSecond) + "/giây.",
+      button: "Tải xuống · " + formatBytes(metadata?.sizeBytes),
+      disabled: false,
+      action: "download"
+    });
+  }
+
+  async function openDetails(asset) {
+    selectedAsset = asset;
+    const requestId = ++detailRequestId;
+    membershipAccess = null;
+    detailTitle.textContent = asset.name;
+    detailPackage.textContent = asset.packageName || "Gói tải được quản lý trong tài khoản FG Assets";
+    detailTags.replaceChildren(...(asset.tags || []).map(makeTag));
+    detailSource.href = asset.sourceUrl;
+    detailTier.textContent = "Đang kiểm tra";
+    detailSize.textContent = "Đang kiểm tra";
+    detailFileStatus.textContent = available.has(asset.id) ? "Tệp đã sẵn sàng" : "Đang cập nhật tệp";
+    detailPlan.textContent = "Đang kiểm tra gói";
+    const initialMetadata = accessMetadata.get(String(asset.id));
+    if (initialMetadata) showAssetMetadata(initialMetadata);
+    setDownloadState({
+      heading: "Đang kiểm tra gói",
+      help: "Đang lấy hạng, dung lượng và quyền truy cập hiện tại.",
+      button: "Đang kiểm tra quyền tải…",
+      disabled: true,
+      action: "disabled"
+    });
+    setGalleryMedia(asset.imageUrl ? [{ type: "image", url: asset.imageUrl }] : []);
+    detailDialog.showModal();
+
+    try {
+      const response = await fetch("https://accounts.fgassets.id.vn/api/platform/asset-access?assetId=" + encodeURIComponent(asset.id), {
+        credentials: "include",
+        cache: "no-store"
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.ok === false) throw new Error(result.error || "Chưa kiểm tra được gói.");
+      if (requestId !== detailRequestId || selectedAsset?.id !== asset.id) return;
+      membershipAccess = result;
+      if (result.asset) accessMetadata.set(String(asset.id), result.asset);
+      applyMembershipState(result.asset || initialMetadata, result);
+    } catch {
+      if (requestId !== detailRequestId || selectedAsset?.id !== asset.id) return;
+      applyMembershipState(initialMetadata, null);
+      if (initialMetadata) {
+        setDownloadState({
+          heading: "Chưa kiểm tra được tài khoản",
+          help: "Thông tin hạng và dung lượng vẫn ở trên. Hãy thử lại sau khi kết nối tài khoản FG Assets.",
+          button: "Mở trang tài khoản",
+          disabled: false,
+          action: "account"
+        });
+      } else {
+        setDownloadState({
+          heading: "Chưa có thông tin tệp",
+          help: "Hãy thử lại sau khi dữ liệu tài nguyên được cập nhật.",
+          button: "Mở trang tài khoản",
+          disabled: false,
+          action: "account"
+        });
+      }
+    }
+
     fetchJson("/source-images?assetId=" + encodeURIComponent(asset.id)).then(result => {
-      if (selectedAsset?.id !== asset.id) return;
+      if (requestId !== detailRequestId || selectedAsset?.id !== asset.id) return;
       const fetchedMedia = Array.isArray(result.media)
         ? result.media
         : (Array.isArray(result.imageUrls) ? result.imageUrls.map(url => ({ type: "image", url })) : []);
@@ -338,7 +491,7 @@ function startCatalog() {
     imageWrap.className = "asset-card-image-wrap";
     const image = document.createElement("img");
     image.className = "asset-card-image";
-    image.src = asset.imageUrl;
+    image.src = asset.imageUrl || "";
     image.alt = "";
     image.loading = "lazy";
     image.decoding = "async";
@@ -349,20 +502,27 @@ function startCatalog() {
     body.className = "asset-card-body";
     const tags = document.createElement("span");
     tags.className = "card-tag-row";
-    for (const tag of asset.tags.slice(0, 3)) tags.append(makeTag(tag));
+    for (const tag of (asset.tags || []).slice(0, 3)) tags.append(makeTag(tag));
     const title = document.createElement("strong");
     title.className = "asset-card-title";
     title.textContent = asset.name;
-    const subtitle = document.createElement("span");
-    subtitle.className = "asset-card-subtitle";
-    subtitle.textContent = asset.sourceTitle.includes("Unity Asset Store") ? "Unity Asset Store" : "Trang nguồn chính thức";
     body.append(tags, title);
+    const metadata = accessMetadata.get(String(asset.id));
+    const spec = document.createElement("span");
+    spec.className = "asset-card-spec";
+    spec.textContent = metadata && Number(metadata.sizeBytes) > 0
+      ? "Hạng " + Number(metadata.requiredTier) + " · " + formatBytes(metadata.sizeBytes)
+      : "Xem hạng và dung lượng";
+    body.append(spec);
     if (asset.contributor) {
       const contributor = document.createElement("span");
       contributor.className = "asset-card-contributor";
       contributor.textContent = asset.contributor + " đóng góp";
       body.append(contributor);
     }
+    const subtitle = document.createElement("span");
+    subtitle.className = "asset-card-subtitle";
+    subtitle.textContent = asset.sourceTitle?.includes("Unity Asset Store") ? "Unity Asset Store" : "Trang nguồn chính thức";
     body.append(subtitle);
     open.append(imageWrap, body);
     open.addEventListener("click", () => openDetails(asset));
@@ -372,7 +532,7 @@ function startCatalog() {
     const ready = available.has(asset.id);
     const availability = document.createElement("span");
     availability.className = "availability-label" + (ready ? " is-ready" : "");
-    availability.textContent = ready ? "Có tệp tải" : "Gửi yêu cầu";
+    availability.textContent = ready ? "Tệp sẵn sàng" : "Đang cập nhật tệp";
     const details = document.createElement("span");
     details.className = "card-open-label";
     details.textContent = "Xem chi tiết";
@@ -399,8 +559,8 @@ function startCatalog() {
       pagination.append(button);
     };
     addButton("Trước", Math.max(1, currentPage - 1), currentPage === 1);
-    const start = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
-    for (let page = start; page <= Math.min(pageCount, start + 4); page += 1) {
+    const startPage = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
+    for (let page = startPage; page <= Math.min(pageCount, startPage + 4); page += 1) {
       addButton(String(page), page, false, page === currentPage);
     }
     addButton("Sau", Math.min(pageCount, currentPage + 1), currentPage === pageCount);
@@ -417,189 +577,80 @@ function startCatalog() {
     renderPagination(pageCount);
   }
 
+  function updateAccountLink() {
+    fetch("https://accounts.fgassets.id.vn/api/platform/me", { credentials: "include", cache: "no-store" })
+      .then(response => response.ok ? response.json() : null)
+      .then(result => {
+        if (!result || !accountLink) return;
+        const loggedIn = result.authenticated === true;
+        accountLink.href = accountUrl();
+        accountLink.setAttribute("aria-label", loggedIn ? "Mở tài khoản FG Assets" : "Đăng nhập tài khoản FG Assets");
+        accountLink.querySelector("span").textContent = loggedIn ? "Tài khoản" : "Đăng nhập";
+      })
+      .catch(() => {});
+  }
+
+  function loadAccessCatalog() {
+    return fetch("https://accounts.fgassets.id.vn/api/platform/asset-catalog", { credentials: "include", cache: "no-store" })
+      .then(async response => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.ok === false) throw new Error(result.error || "Chưa tải được hạng và dung lượng.");
+        for (const asset of result.assets || []) accessMetadata.set(String(asset.id), asset);
+      })
+      .catch(() => {});
+  }
+
+  async function loadPlans() {
+    try {
+      const response = await fetch("https://accounts.fgassets.id.vn/api/platform/plans", { credentials: "include", cache: "no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.ok && Array.isArray(result.plans)) plans = result.plans;
+    } catch {}
+  }
+
   document.querySelectorAll("[data-close-dialog]").forEach(button => {
     button.addEventListener("click", () => button.closest("dialog").close());
   });
   detailDialog.addEventListener("click", event => {
     if (event.target === detailDialog) detailDialog.close();
   });
+  detailDialog.addEventListener("close", () => {
+    detailRequestId += 1;
+    selectedAsset = null;
+    membershipAccess = null;
+  });
   document.querySelector("#gallery-prev").addEventListener("click", () => showGalleryMedia(galleryIndex - 1));
   document.querySelector("#gallery-next").addEventListener("click", () => showGalleryMedia(galleryIndex + 1));
-  requestDialog.addEventListener("click", event => {
-    if (event.target === requestDialog) requestDialog.close();
-  });
-  downloadDialog.addEventListener("click", event => {
-    if (event.target === downloadDialog) downloadDialog.close();
-  });
-
-  document.querySelector("#detail-request").addEventListener("click", () => {
-    if (!selectedAsset) return;
-    requestDialog.querySelector("#request-asset-name").textContent = selectedAsset.name;
-    requestForm.reset();
-    clearRequestErrors();
-    requestForm.hidden = false;
-    requestSuccess.hidden = true;
-    requestMessage.hidden = false;
-    requestSuccessAsset.textContent = "";
-    setMessage(requestMessage, "");
-    detailDialog.close();
-    requestDialog.showModal();
-  });
-
-  let requestValidationStarted = false;
-  function validateRequestForm(focusFirst = false) {
-    const values = new FormData(requestForm);
-    const reasonLength = String(values.get("reason") || "").trim().length;
-    const email = String(values.get("email") || "").trim();
-    const errors = {
-      name: String(values.get("name") || "").trim() ? "" : "Nhập họ tên của bạn.",
-      email: !email ? "Nhập email liên hệ." : /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email) ? "" : "Email chưa đúng định dạng. Kiểm tra lại địa chỉ đã nhập.",
-      project: String(values.get("project") || "").trim() ? "" : "Nhập tên dự án hoặc nhóm.",
-      usage: values.get("usage") ? "" : "Chọn mục đích sử dụng.",
-      reason: reasonLength >= 20 ? "" : "Lý do cần ít nhất 20 ký tự. Hiện có " + reasonLength + ".",
-      accepted: values.get("accepted") === "on" ? "" : "Xác nhận bạn sẽ tuân thủ điều khoản sử dụng."
-    };
-    let firstInvalid = null;
-    for (const [name, message] of Object.entries(errors)) {
-      const field = requestForm.elements.namedItem(name);
-      const error = document.querySelector("#" + name + "-error");
-      if (error) error.textContent = message;
-      field?.setAttribute("aria-invalid", String(Boolean(message)));
-      if (message && !firstInvalid) firstInvalid = field;
-    }
-    const counter = document.querySelector("#reason-counter");
-    if (counter) counter.textContent = reasonLength + "/20 ký tự tối thiểu";
-    if (focusFirst && firstInvalid) firstInvalid.focus();
-    return !firstInvalid;
-  }
-  function clearRequestErrors() {
-    requestValidationStarted = false;
-    for (const name of ["name", "email", "project", "usage", "reason", "accepted"]) {
-      const field = requestForm.elements.namedItem(name);
-      const error = document.querySelector("#" + name + "-error");
-      if (error) error.textContent = "";
-      field?.setAttribute("aria-invalid", "false");
-    }
-    document.querySelector("#reason-counter").textContent = "Tối thiểu 20 ký tự";
-  }
-  requestForm.addEventListener("input", () => {
-    const length = String(new FormData(requestForm).get("reason") || "").trim().length;
-    document.querySelector("#reason-counter").textContent = length + "/20 ký tự tối thiểu";
-    if (requestValidationStarted) validateRequestForm();
-  });
-  requestForm.addEventListener("change", () => {
-    if (requestValidationStarted) validateRequestForm();
-  });
-  downloadButton.addEventListener("click", () => {
-    if (!selectedAsset || !available.has(selectedAsset.id)) return;
-    downloadForm.reset();
-    setMessage(downloadMessage, "");
-    downloadDialog.showModal();
-  });
-
-  requestForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    if (!selectedAsset) return;
-    requestValidationStarted = true;
-    if (!validateRequestForm(true)) return;
-    const submit = requestForm.querySelector("button[type=submit]");
-    submit.disabled = true;
-    setMessage(requestMessage, "Đang gửi yêu cầu…");
-    const form = new FormData(requestForm);
-    try {
-      await fetchJson("/requests", {
-        method: "POST",
-        body: JSON.stringify({
-          assetId: selectedAsset.id,
-          name: form.get("name"),
-          email: form.get("email"),
-          project: form.get("project"),
-          usage: form.get("usage"),
-          reason: form.get("reason"),
-          accepted: form.get("accepted") === "on"
-        })
-      });
-      requestForm.reset();
-      clearRequestErrors();
-      requestForm.hidden = true;
-      requestMessage.hidden = true;
-      requestSuccessAsset.textContent = selectedAsset.name;
-      requestSuccess.hidden = false;
-      requestSuccess.focus();
-    } catch (error) {
-      setMessage(requestMessage, error.message, "error");
-    } finally {
-      submit.disabled = false;
-    }
-  });
-
-  downloadForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    if (!selectedAsset) return;
-    const submit = downloadForm.querySelector("button[type=submit]");
-    const form = new FormData(downloadForm);
-    const email = String(form.get("email") || "").trim();
-    const password = String(form.get("password") || "").trim();
-    if (!email || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) {
-      setMessage(downloadMessage, "Nhập email hợp lệ đã dùng trong đơn.", "error");
-      downloadForm.elements.email.focus();
-      return;
-    }
-    if (!password) {
-      setMessage(downloadMessage, "Nhập mã tải bạn đã nhận qua email.", "error");
-      downloadForm.elements.password.focus();
-      return;
-    }
-    if (!/^[0-9]{6}$/.test(password) && !/^[A-Za-z0-9_-]{20,100}$/.test(password)) {
-      setMessage(downloadMessage, "Mã tải mới gồm 6 chữ số.", "error");
-      downloadForm.elements.password.focus();
-      return;
-    }
-    submit.disabled = true;
-    setMessage(downloadMessage, "Đang xác thực mã tải…");
-    try {
-      await fetchJson("/download-ticket", {
-        method: "POST",
-        body: JSON.stringify({
-          assetId: selectedAsset.id,
-          email,
-          password
-        })
-      });
-      setMessage(downloadMessage, "Đang chuẩn bị tệp tải xuống.", "success");
-      const target = "/api/game-assets/download/" + encodeURIComponent(selectedAsset.id);
-      window.location.assign(target);
-    } catch (error) {
-      setMessage(downloadMessage, error.message, "error");
-      submit.disabled = false;
-    }
-  });
 
   memberDownloadButton.addEventListener("click", async () => {
-    if (!selectedAsset) return;
-    if (!membershipAccess?.authenticated || !membershipAccess?.eligible) {
-      const target = "https://accounts.fgassets.id.vn/?next=" + encodeURIComponent(window.location.href);
-      window.location.assign(target);
+    if (!selectedAsset || memberDownloadButton.disabled) return;
+    if (memberDownloadButton.dataset.action !== "download") {
+      window.location.assign(accountUrl(selectedAsset.id));
       return;
     }
+    const assetId = selectedAsset.id;
     memberDownloadButton.disabled = true;
     memberDownloadButton.textContent = "Đang chuẩn bị tệp…";
     try {
       const response = await fetch("https://accounts.fgassets.id.vn/api/platform/download-ticket", {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assetId: selectedAsset.id })
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assetId })
       });
       const ticket = await response.json().catch(() => ({}));
       if (!response.ok || !ticket.ok || !ticket.ticket) throw new Error(ticket.error || "Chưa cấp được lượt tải.");
       const cookieResponse = await fetchJson("/plan-ticket", {
-        method: "POST", body: JSON.stringify({ assetId: selectedAsset.id, ticket: ticket.ticket })
+        method: "POST",
+        body: JSON.stringify({ assetId, ticket: ticket.ticket })
       });
       if (!cookieResponse.ok) throw new Error(cookieResponse.error || "Không thể mở lượt tải.");
-      window.location.assign("/api/game-assets/download/" + encodeURIComponent(selectedAsset.id));
+      window.location.assign("/api/game-assets/download/" + encodeURIComponent(assetId));
     } catch (error) {
       membershipDownloadHelp.textContent = error.message;
       memberDownloadButton.disabled = false;
       memberDownloadButton.textContent = "Thử tải lại";
+      memberDownloadButton.dataset.action = "download";
     }
   });
 
@@ -614,13 +665,16 @@ function startCatalog() {
 
   Promise.all([
     fetchJson("/catalog"),
-    fetchJson("/availability").catch(() => ({ assets: [] }))
+    fetchJson("/availability").catch(() => ({ assets: [] })),
+    loadAccessCatalog(),
+    loadPlans()
   ]).then(([data, availability]) => {
     catalog = Array.isArray(data.assets) ? data.assets : [];
     available = new Set((availability.assets || []).filter(item => item.ready).map(item => item.id));
     document.querySelector("#asset-count").textContent = String(catalog.length);
     renderFilters();
     renderAssets();
+    updateAccountLink();
     const requestedAssetId = new URLSearchParams(location.search).get("asset");
     if (requestedAssetId) {
       const requestedAsset = catalog.find(asset => String(asset.id) === requestedAssetId);
@@ -635,49 +689,29 @@ function startCatalog() {
 async function startAdmin() {
   const loginPanel = document.querySelector("#admin-login-panel");
   const dashboard = document.querySelector("#admin-dashboard");
+  const setupNotes = document.querySelector("#admin-setup-notes");
   const loginForm = document.querySelector("#admin-login-form");
   const loginMessage = document.querySelector("#admin-login-message");
   const adminMessage = document.querySelector("#admin-message");
-  const requestsTarget = document.querySelector("#admin-requests");
   const fileStatusTarget = document.querySelector("#admin-file-status");
-  const oneTimeCodes = new Map();
 
   function setLoggedIn(loggedIn) {
     loginPanel.hidden = loggedIn;
     dashboard.hidden = !loggedIn;
-    document.querySelector("#admin-setup-notes").hidden = loggedIn;
-  }
-
-  function dateLabel(value) {
-    if (!value) return "Chưa có";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "Chưa có";
-    return new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(date);
-  }
-
-  function addRequestMeta(target, label, value) {
-    const item = document.createElement("span");
-    item.textContent = label + ": " + (value || "—");
-    target.append(item);
+    setupNotes.hidden = loggedIn;
   }
 
   async function loadAdminData() {
-    const [requestData, fileData] = await Promise.all([
-      fetchJson("/admin/requests"),
-      fetchJson("/admin/files")
-    ]);
-    const requests = requestData.requests || [];
-    const files = fileData.files || [];
-    requestsTarget.replaceChildren();
-    if (!requests.length) {
+    const data = await fetchJson("/admin/files");
+    const files = data.files || [];
+    fileStatusTarget.replaceChildren();
+    if (!files.length) {
       const empty = document.createElement("p");
       empty.className = "privacy-note";
-      empty.textContent = "Chưa có đơn xin sử dụng.";
-      requestsTarget.append(empty);
+      empty.textContent = "Chưa có tệp nào trong lần đồng bộ gần nhất.";
+      fileStatusTarget.append(empty);
+      return;
     }
-    for (const request of requests) requestsTarget.append(makeRequestRow(request));
-
-    fileStatusTarget.replaceChildren();
     for (const file of files) {
       const row = document.createElement("div");
       row.className = "file-status-row";
@@ -685,190 +719,9 @@ async function startAdmin() {
       name.textContent = file.name;
       const state = document.createElement("span");
       state.className = file.configured ? "file-status-ready" : "file-status-missing";
-      state.textContent = file.configured ? "Sẵn sàng tải" : "Chưa có gói tải";
+      state.textContent = file.configured ? "Sẵn sàng" : "Chưa có tệp tải";
       row.append(name, state);
       fileStatusTarget.append(row);
-    }
-  }
-
-  function makeRequestRow(request) {
-    const row = document.createElement("article");
-    row.className = "request-row";
-    row.dataset.requestId = request.id;
-    const content = document.createElement("div");
-    const title = document.createElement("h4");
-    title.textContent = request.assetName;
-    const meta = document.createElement("div");
-    meta.className = "request-meta";
-    addRequestMeta(meta, "Người xin", request.applicantName);
-    addRequestMeta(meta, "Email", request.email);
-    addRequestMeta(meta, "Dự án", request.project);
-    addRequestMeta(meta, "Mục đích", usageLabels[request.usage] || request.usage);
-    addRequestMeta(meta, "Gửi lúc", dateLabel(request.createdAt));
-    const reason = document.createElement("p");
-    reason.className = "request-reason";
-    reason.textContent = request.reason;
-    const status = document.createElement("span");
-    status.className = "request-status status-" + request.status;
-    status.textContent = request.status === "pending" ? "Chờ duyệt"
-      : request.status === "approved" ? "Đã duyệt · hết hạn " + dateLabel(request.expiresAt)
-      : request.status === "revoked" ? "Đã thu hồi"
-      : "Đã từ chối";
-    content.append(title, meta, reason, status);
-    if (oneTimeCodes.has(request.id)) content.append(makeOneTimeCode(request, oneTimeCodes.get(request.id)));
-
-    const actions = document.createElement("div");
-    actions.className = "request-actions";
-    if (request.status === "pending") {
-      actions.append(actionButton("Duyệt và tạo mã", "button-primary", () => reviewRequest(request.id, "approve")));
-      actions.append(actionButton("Từ chối", "button-danger", () => reviewRequest(request.id, "reject")));
-    } else if (request.status === "approved") {
-      actions.append(actionButton("Cấp mã mới", "button-quiet", () => reviewRequest(request.id, "approve")));
-      actions.append(actionButton("Thu hồi mã", "button-danger", () => reviewRequest(request.id, "revoke")));
-    } else if (request.status === "rejected") {
-      actions.append(gmailButton(request.email, "FG Assets | Kết quả yêu cầu sử dụng tài nguyên", [
-        "FG ASSETS",
-        "THƯ VIỆN TÀI NGUYÊN GAME",
-        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
-        "THÔNG BÁO KẾT QUẢ YÊU CẦU SỬ DỤNG",
-        "",
-        "Kính gửi " + request.applicantName + ",",
-        "",
-        "Cảm ơn bạn đã gửi yêu cầu. Sau khi xem xét, FG Assets hiện chưa thể chấp thuận việc sử dụng tài nguyên dưới đây.",
-        "",
-        "THÔNG TIN YÊU CẦU",
-        "Tài nguyên: " + request.assetName,
-        "Mã yêu cầu: " + request.id,
-        "",
-        "Bạn có thể gửi lại đơn nếu có thêm thông tin phù hợp về dự án, phạm vi sử dụng hoặc quyền sử dụng tài nguyên.",
-        "Nếu cần làm rõ kết quả, hãy trả lời email này.",
-        "",
-        "Trân trọng,",
-        "Bộ phận FG Assets",
-        "https://assets.fgassets.id.vn/"
-      ].join("\n"), "Mở Gmail để phản hồi"));
-    }
-    actions.append(actionButton("Xóa đơn", "button-quiet", () => deleteRequest(request.id)));
-    row.append(content, actions);
-    return row;
-  }
-
-  function actionButton(label, style, action) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "button " + style;
-    button.textContent = label;
-    button.addEventListener("click", action);
-    return button;
-  }
-
-  function gmailButton(to, subject, body, label) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "button button-quiet";
-    button.textContent = label;
-    button.addEventListener("click", () => {
-      const compose = new URL("https://mail.google.com/mail/u/0/");
-      compose.searchParams.set("view", "cm");
-      compose.searchParams.set("fs", "1");
-      compose.searchParams.set("to", to);
-      compose.searchParams.set("su", subject);
-      compose.searchParams.set("body", body);
-      window.open(compose.href, "_blank", "noopener,noreferrer");
-    });
-    return button;
-  }
-
-  function makeOneTimeCode(request, details) {
-    const box = document.createElement("div");
-    box.className = "one-time-code";
-    const label = document.createElement("strong");
-    const message = document.createElement("span");
-    label.textContent = details.emailSent ? "Đã gửi thư duyệt HTML" : "Mã mới — chỉ hiển thị lần này";
-    message.textContent = details.emailSent
-      ? "Đã gửi tới " + request.email + "."
-      : (details.emailError ? "Chưa gửi được thư: " + details.emailError : "Email chưa được gửi.");
-    box.append(label, message);
-    if (details.emailSent || !details.password) return box;
-
-    const code = document.createElement("code");
-    code.textContent = details.password;
-    const expires = document.createElement("span");
-    expires.textContent = "Hết hạn: " + dateLabel(details.expiresAt);
-    const copyCode = document.createElement("button");
-    copyCode.type = "button";
-    copyCode.className = "button button-quiet";
-    copyCode.textContent = "Sao chép mã";
-    copyCode.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(details.password);
-        setMessage(adminMessage, "Đã sao chép mã tải.", "success");
-      } catch {
-        setMessage(adminMessage, "Không thể sao chép tự động. Hãy chọn mã trong khung này.", "error");
-      }
-    });
-    const sendEmail = document.createElement("button");
-    sendEmail.type = "button";
-    sendEmail.className = "button button-primary";
-    sendEmail.textContent = "Gửi email HTML";
-    sendEmail.addEventListener("click", async () => {
-      sendEmail.disabled = true;
-      sendEmail.textContent = "Đang gửi…";
-      try {
-        await fetchJson("/admin/requests/" + encodeURIComponent(request.id) + "/send-email", {
-          method: "POST",
-          body: JSON.stringify({ password: details.password })
-        });
-        oneTimeCodes.set(request.id, { emailSent: true, expiresAt: details.expiresAt });
-        await loadAdminData();
-        setMessage(adminMessage, "Đã gửi email HTML tới Gmail trong đơn.", "success");
-      } catch (error) {
-        details.emailError = error.message;
-        message.textContent = "Chưa gửi được thư: " + error.message;
-        setMessage(adminMessage, error.message, "error");
-      } finally {
-        sendEmail.disabled = false;
-        sendEmail.textContent = "Gửi email HTML";
-      }
-    });
-    box.append(code, expires, document.createElement("br"), copyCode, sendEmail);
-    return box;
-  }
-
-  async function reviewRequest(id, action) {
-    const label = action === "approve" ? "duyệt đơn và tạo mã" : action === "revoke" ? "thu hồi mã" : "từ chối đơn";
-    if (!window.confirm("Xác nhận " + label + "?")) return;
-    try {
-      const result = await fetchJson("/admin/requests/" + encodeURIComponent(id) + "/" + action, {
-        method: "POST",
-        body: JSON.stringify({})
-      });
-      if (action === "approve" && result.emailSent) {
-        oneTimeCodes.set(id, { emailSent: true, expiresAt: result.expiresAt });
-      } else if (action === "approve" && result.password) {
-        oneTimeCodes.set(id, { password: result.password, expiresAt: result.expiresAt, emailSent: false, emailError: result.emailError || "" });
-      } else {
-        oneTimeCodes.delete(id);
-      }
-      const successMessage = action === "approve"
-        ? (result.emailSent ? "Đã duyệt và gửi thư HTML tới Gmail trong đơn." : "Đã duyệt, nhưng chưa gửi được email. Mã đang hiển thị trong danh sách để bạn thử gửi lại.")
-        : "Đã cập nhật trạng thái đơn.";
-      setMessage(adminMessage, successMessage, action === "approve" && !result.emailSent ? "error" : "success");
-      await loadAdminData();
-    } catch (error) {
-      setMessage(adminMessage, error.message, "error");
-    }
-  }
-
-  async function deleteRequest(id) {
-    if (!window.confirm("Xóa đơn này và thu hồi mã tải liên quan nếu còn hiệu lực?")) return;
-    try {
-      await fetchJson("/admin/requests/" + encodeURIComponent(id), { method: "DELETE" });
-      oneTimeCodes.delete(id);
-      setMessage(adminMessage, "Đã xóa đơn.", "success");
-      await loadAdminData();
-    } catch (error) {
-      setMessage(adminMessage, error.message, "error");
     }
   }
 
@@ -897,8 +750,7 @@ async function startAdmin() {
   });
 
   document.querySelector("#admin-logout").addEventListener("click", async () => {
-    try { await fetchJson("/admin/session", { method: "DELETE" }); } catch { /* Clearing the interface is still safe. */ }
-    oneTimeCodes.clear();
+    try { await fetchJson("/admin/session", { method: "DELETE" }); } catch {}
     setLoggedIn(false);
     setMessage(loginMessage, "Đã đăng xuất.", "success");
   });
@@ -908,9 +760,10 @@ async function startAdmin() {
       setMessage(adminMessage, "Danh sách đã được làm mới.", "success");
     } catch (error) {
       setMessage(adminMessage, error.message, "error");
-      setLoggedIn(false);
+      if (error.message.includes("quản trị")) setLoggedIn(false);
     }
   });
+
   try {
     const session = await fetchJson("/admin/session");
     setLoggedIn(session.ok === true);

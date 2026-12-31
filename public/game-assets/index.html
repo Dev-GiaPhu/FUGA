@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#191919">
-  <meta name="description" content="Khám phá tài nguyên phát triển game, xem ảnh và gửi yêu cầu sử dụng trong hệ sinh thái FG Assets.">
+  <meta name="description" content="Khám phá tài nguyên phát triển game, xem hạng và dung lượng trước khi chọn gói tải phù hợp.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="FG Assets — Thư viện tài nguyên game">
   <meta property="og:description" content="Tìm tài nguyên phù hợp cho dự án game của bạn.">
@@ -32,7 +32,7 @@
   </div>
   <header class="header asset-header">
     <div class="wrap header-inner">
-      <a class="brand" href="https://fgassets.id.vn/" aria-label="FreeGames, trang hệ sinh thái">
+      <a class="brand" href="https://fgassets.id.vn/" aria-label="FreeGames, trang chủ">
         <img class="brand-logo" src="/logo.png" alt="Logo FreeGames" decoding="async" loading="eager">
         <span class="brand-mark">FG.</span>
         <span class="brand-name">Free<strong>Games</strong><small>GAME • ASSET • ƯU ĐÃI</small></span>
@@ -42,8 +42,8 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></svg>
           <span>Trang chủ</span>
         </a>
-        <a class="fg-ecosystem-link" href="https://accounts.fgassets.id.vn/" aria-label="Tài khoản FG Assets">
-          <span>Tài khoản</span>
+        <a id="account-link" class="fg-ecosystem-link" href="https://accounts.fgassets.id.vn/" aria-label="Đăng nhập tài khoản FG Assets">
+          <span>Đăng nhập</span>
         </a>
         <label class="header-search asset-inline-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/></svg>
@@ -68,15 +68,21 @@
         <div class="hero-copy">
           <span class="eyebrow">FREEGAMES / GAME / ASSET</span>
           <h1>Khám phá tài nguyên.<br><em>Kiến tạo trò chơi.</em></h1>
-          <p class="hero-description">Mô hình, giao diện, hiệu ứng và công cụ từ các trang nguồn. Xem bộ ảnh, kiểm tra thông tin sản phẩm, gửi yêu cầu và tải tệp tại đây sau khi được duyệt.</p>
+          <p class="hero-description">Mô hình, giao diện, hiệu ứng và công cụ từ các trang nguồn. Xem hình ảnh, kiểm tra hạng tài nguyên và dung lượng tệp. Đăng nhập để chọn gói phù hợp và tải trực tiếp trong thư viện.</p>
           <div class="hero-actions">
             <a class="hero-cta" href="#asset-library">Khám phá tài nguyên
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
             </a>
-            <span class="hero-secondary"><span class="hero-status-dot" aria-hidden="true"></span><span><strong id="asset-count">51</strong> tài nguyên · xét duyệt trước khi tải</span></span>
+            <span class="hero-secondary"><span class="hero-status-dot" aria-hidden="true"></span><span><strong id="asset-count">51</strong> tài nguyên · xem hạng và dung lượng trước khi chọn gói</span></span>
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="download-flow" aria-label="Cách tải tài nguyên">
+      <div class="download-flow-step"><span>01</span><div><strong>Chọn tài nguyên</strong><small>Xem ảnh và trang nguồn</small></div></div>
+      <div class="download-flow-step"><span>02</span><div><strong>Kiểm tra yêu cầu</strong><small>Hạng và dung lượng tệp</small></div></div>
+      <div class="download-flow-step"><span>03</span><div><strong>Đăng nhập, chọn gói</strong><small>Tải trong hạn mức gói</small></div></div>
     </section>
 
     <section id="asset-library" class="library-section" aria-labelledby="library-heading">
@@ -93,21 +99,17 @@
       <nav id="pagination" class="pagination" aria-label="Trang danh sách tài nguyên"></nav>
     </section>
 
-    <section class="access-note">
-      <div class="access-note-icon" aria-hidden="true">i</div>
-      <div><strong>Yêu cầu sử dụng</strong><p>Gửi email và mục đích sử dụng để chúng tôi xem xét. Nếu được chấp thuận, bạn sẽ nhận mã tải dùng một lần, có hiệu lực tối đa 24 giờ.</p></div>
-    </section>
   </main>
 
   <main id="admin-app" hidden>
     <section class="admin-hero">
       <p class="eyebrow">FG ASSETS · QUẢN LÝ</p>
       <h1>Quản lý thư viện</h1>
-      <p>Cập nhật tài nguyên, xem ảnh từ trang nguồn và xử lý yêu cầu sử dụng.</p>
+      <p>Theo dõi tệp đã đồng bộ và mở cấu hình gói thành viên.</p>
       <a class="back-link" href="/">← Về thư viện</a>
     </section>
     <section id="admin-login-panel" class="admin-card">
-      <h2>Đăng nhập</h2>
+      <h2>Đăng nhập quản trị</h2>
       <p>Nhập mã quản lý để tiếp tục.</p>
       <form id="admin-login-form" class="stack-form" novalidate>
         <label>Mã quản lý<input name="key" type="password" autocomplete="current-password" required maxlength="512"></label>
@@ -116,30 +118,27 @@
       <p id="admin-login-message" class="form-message" role="status"></p>
     </section>
     <section id="admin-setup-notes" class="admin-card setup-notes">
-      <h2>Thiết lập lần đầu</h2>
-      <p><strong>Mã quản lý:</strong> Trong Cloudflare, mở <strong>Workers &amp; Pages → free-games-messenger → Settings → Variables and Secrets</strong>, tạo secret <code>GAME_ASSETS_ADMIN_KEY</code> rồi đăng nhập bằng mã đó.</p>
-      <p><a class="button button-quiet" href="/email-preview">Xem trước thư email HTML</a></p>
-      <p><strong>Cập nhật tài nguyên:</strong> dùng tab <strong>Assets Game</strong> trong bảng dữ liệu riêng. Dán liên kết Drive vào cột <strong>LINK DOWLOAD</strong>; Apps Script tự điền thông tin tìm được. Khi sẵn sàng, bấm ô <strong>ĐỒNG BỘ ASSET</strong> trên sheet để gửi dữ liệu lên thư viện. Trang quản lý không có mục thêm tài nguyên thủ công.</p>
-      <p><strong>Tải trực tiếp:</strong> Bật Google Drive API trong Google Cloud Console, tạo Service Account riêng, rồi thêm <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_EMAIL</code> và secret <code>GOOGLE_DRIVE_SERVICE_ACCOUNT_PRIVATE_KEY</code> trong Cloudflare. Chia sẻ riêng thư mục gói cho email Service Account ở quyền <strong>Người xem</strong>. Mỗi liên kết tệp trong sheet sẽ được nối với tài nguyên qua cầu nối Apps Script; khách truy cập chỉ tải qua trang sau khi được duyệt.</p>
-      <p><strong>Email duyệt:</strong> Cập nhật <a href="https://github.com/Dev-GiaPhu/FUGA/blob/main/apps/game-assets-drive-bridge/Code.gs" target="_blank" rel="noopener noreferrer">Code.gs</a> và <a href="https://github.com/Dev-GiaPhu/FUGA/blob/main/apps/game-assets-drive-bridge/appsscript.json" target="_blank" rel="noopener noreferrer">appsscript.json</a> từ kho FGUA. Trong Apps Script, chạy <code>authorizeMailSending</code> một lần để Google hiện yêu cầu cho phép gửi thư từ tài khoản chạy script; sau đó tạo phiên bản triển khai Web app mới. Website tự gửi thư HTML tới Gmail đã lưu trong đơn được duyệt, không nhận địa chỉ người nhận do trình duyệt tự chọn.</p>
-      <p>Người xin không được cấp quyền Drive. Khi bạn duyệt, website tạo mã tải ngẫu nhiên có hạn tối đa 24 giờ. Mã chỉ mở một phiên tải; cùng phiên có thể tiếp tục trong 2 phút để hoàn tất. Muốn tải lại, người xin cần được cấp mã mới. Thu hồi mã sẽ chặn các lượt tải tiếp theo. Mã và khóa Service Account không được đăng công khai.</p>
+      <h2>Cấu hình và đồng bộ</h2>
+      <p><strong>Quản lý gói:</strong> mở trang quản trị tài khoản để chỉnh giá, thời hạn, dung lượng, tốc độ và hạng của từng gói.</p>
+      <p><a class="button button-quiet" href="https://accounts.fgassets.id.vn/quanli" >Mở quản lý gói thành viên ↗</a></p>
+      <p><strong>Cập nhật tài nguyên:</strong> dán liên kết Drive vào tab <strong>Assets Game</strong> trong bảng dữ liệu riêng, rồi bấm <strong>ĐỒNG BỘ ASSET</strong>. Tên, hình ảnh, loại tài nguyên và liên kết nguồn được lấy từ bảng; trang này chỉ theo dõi tình trạng tệp tải.</p>
+      <p><strong>Quyền tải:</strong> khách cần đăng nhập và có gói còn hiệu lực. Hạng, dung lượng, tốc độ và lượt tải đồng thời được kiểm tra lại ở máy chủ trước khi mở tệp.</p>
     </section>
     <section id="admin-dashboard" hidden>
-      <div class="admin-dashboard-head"><div><p class="eyebrow">QUẢN LÝ THƯ VIỆN</p><h2>Yêu cầu sử dụng</h2></div><button id="admin-logout" class="button button-quiet" type="button">Đăng xuất</button></div>
+      <div class="admin-dashboard-head">
+        <div><p class="eyebrow">QUẢN LÝ THƯ VIỆN</p><h2>Tình trạng tệp</h2></div>
+        <div class="admin-dashboard-actions">
+          <a class="button button-quiet" href="https://accounts.fgassets.id.vn/quanli" >Cấu hình gói ↗</a>
+          <button id="admin-logout" class="button button-quiet" type="button">Đăng xuất</button>
+        </div>
+      </div>
       <p id="admin-message" class="form-message" role="status"></p>
-      <section class="admin-card">
-        <div class="admin-section-heading"><div><h3>Đơn xin sử dụng</h3><p>Mã tải chỉ hiện một lần sau khi duyệt. Gửi mã cho người xin qua email.</p></div><button id="admin-refresh" class="button button-quiet" type="button">Làm mới</button></div>
-        <div id="admin-requests" class="request-list"></div>
-      </section>
       <section class="admin-card file-manager">
-        <div class="admin-section-heading"><div><h3>Tệp tải xuống</h3><p>Trạng thái gói tải được lấy từ dữ liệu đã đồng bộ trong sheet.</p></div></div>
-        <p class="privacy-note">Để cập nhật thư viện, dán liên kết Drive vào sheet và bấm ô “ĐỒNG BỘ ASSET” tại đó. Tệp chỉ tải được sau khi đơn được duyệt và người xin nhập đúng Gmail cùng mã tải.</p>
+        <div class="admin-section-heading"><div><h3>Tệp tải xuống</h3><p>Danh sách lấy từ lần đồng bộ gần nhất.</p></div><button id="admin-refresh" class="button button-quiet" type="button">Làm mới</button></div>
         <div id="admin-file-status" class="file-status-list"></div>
       </section>
-      <p class="admin-retention">Thông tin đơn chỉ hiển thị trong khu vực quản lý. Mã tải và liên kết tệp không được đưa vào danh sách công khai.</p>
     </section>
   </main>
-
   <dialog id="detail-dialog" class="asset-dialog" aria-labelledby="detail-title">
     <button class="dialog-close" type="button" data-close-dialog aria-label="Đóng">×</button>
     <div class="detail-layout">
@@ -147,81 +146,36 @@
         <div class="detail-cover-wrap"><img id="detail-image" class="detail-cover" src="" alt=""><div id="detail-video" class="detail-video" hidden></div><button id="gallery-prev" class="gallery-arrow gallery-prev" type="button" aria-label="Mục trước">‹</button><button id="gallery-next" class="gallery-arrow gallery-next" type="button" aria-label="Mục tiếp theo">›</button></div>
         <div id="detail-thumbnails" class="detail-thumbnails" aria-label="Ảnh và video tài nguyên"></div>
       </div>
-      <div class="detail-copy"><p class="eyebrow">CHI TIẾT TÀI NGUYÊN</p><h2 id="detail-title"></h2><div id="detail-tags" class="tag-row"></div><p id="detail-package" class="package-name"></p><p class="detail-copy-note">Xem trang chính thức để biết thêm hình ảnh, thông tin và điều khoản sử dụng.</p>
-        <div class="detail-actions"><a id="detail-source" class="button button-quiet" href="" target="_blank" rel="noopener noreferrer">Xem trang nguồn chính thức</a><button id="detail-request" class="button button-primary" type="button">Gửi đơn xin sử dụng</button></div>
+      <div class="detail-copy">
+        <p class="eyebrow">CHI TIẾT TÀI NGUYÊN</p>
+        <h2 id="detail-title"></h2>
+        <div id="detail-tags" class="tag-row"></div>
+        <p id="detail-package" class="package-name"></p>
+        <dl class="asset-access-spec">
+          <div><dt>Hạng yêu cầu</dt><dd id="detail-tier">Đang kiểm tra</dd></div>
+          <div><dt>Dung lượng tệp</dt><dd id="detail-size">Đang kiểm tra</dd></div>
+          <div><dt>Tình trạng</dt><dd id="detail-file-status">Đang kiểm tra</dd></div>
+        </dl>
+        <div class="asset-plan-match"><span>Gói phù hợp</span><strong id="detail-plan">Đang kiểm tra gói</strong></div>
+        <p class="detail-copy-note">Gói cần đủ hạng và dung lượng. Mỗi lần tải, kể cả tải lại, đều trừ dung lượng theo dữ liệu thực gửi.</p>
+        <div class="detail-actions"><a id="detail-source" class="button button-quiet" href="" target="_blank" rel="noopener noreferrer">Xem trang nguồn chính thức ↗</a></div>
+        <section class="download-box">
+          <div><p class="eyebrow">TẢI TÀI NGUYÊN</p><h3 id="download-heading">Đăng nhập để tiếp tục</h3><p id="download-help">Chọn gói còn hiệu lực đáp ứng hạng và dung lượng của tệp.</p><p id="membership-download-help" class="membership-download-help" aria-live="polite"></p></div>
+          <div class="download-options"><button id="member-download" class="button button-primary" type="button" disabled>Đang kiểm tra quyền tải…</button></div>
+        </section>
       </div>
-      <section class="download-box"><div><p class="eyebrow">TẢI TÀI NGUYÊN</p><h3>Tệp tải xuống</h3><p id="download-help">Đăng nhập để xem gói và quyền tải của bạn. Tệp chỉ mở khi tài nguyên được xác nhận quyền phân phối.</p><p id="membership-download-help" class="membership-download-help" aria-live="polite"></p></div><div class="download-options"><button id="member-download" class="button button-primary" type="button">Đăng nhập / xem gói</button><button id="open-download" class="button button-quiet" type="button">Nhập mã đã duyệt</button></div></section>
     </div>
   </dialog>
-
-  <dialog id="request-dialog" class="form-dialog" aria-labelledby="request-title">
-    <button class="dialog-close" type="button" data-close-dialog aria-label="Đóng">×</button>
-    <div class="form-dialog-inner"><p class="eyebrow">YÊU CẦU TRUY CẬP</p><h2 id="request-title">Gửi đơn xin sử dụng</h2><p id="request-asset-name" class="request-asset-name"></p>
-      <form id="request-form" class="stack-form" novalidate>
-        <label>Họ tên<input name="name" autocomplete="name" maxlength="100" aria-describedby="name-error"></label><span id="name-error" class="field-error" role="alert"></span>
-        <label>Email tài khoản Google (Gmail)<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="ban@example.com" aria-describedby="email-error"></label><span id="email-error" class="field-error" role="alert"></span>
-        <label>Tên dự án hoặc nhóm<input name="project" maxlength="140" placeholder="Ví dụ: game 2D đang làm" aria-describedby="project-error"></label><span id="project-error" class="field-error" role="alert"></span>
-        <label>Mục đích sử dụng<select name="usage" aria-describedby="usage-error"><option value="" disabled selected>Chọn mục đích sử dụng</option><option value="student">Học tập / bài tập</option><option value="personal">Dự án cá nhân</option><option value="commercial">Dự án thương mại</option><option value="other">Khác</option></select></label><span id="usage-error" class="field-error" role="alert"></span>
-        <label>Lý do xin sử dụng<textarea name="reason" maxlength="1500" rows="4" placeholder="Bạn định dùng tài nguyên này ở đâu và trong phần nào của dự án?" aria-describedby="reason-error reason-counter"></textarea></label><span id="reason-error" class="field-error" role="alert"></span><small id="reason-counter" class="reason-counter">Tối thiểu 20 ký tự</small>
-        <label class="check-row"><input name="accepted" type="checkbox" aria-describedby="accepted-error"><span>Tôi đã đọc <a href="#legal-terms">điều khoản và thông báo quyền riêng tư</a>; đồng ý để FG Assets xử lý thông tin trong đơn cho việc xét duyệt, phản hồi và quản lý quyền tải theo thời hạn đã nêu; đồng thời cam kết dùng tài nguyên đúng giấy phép và không chia sẻ lại tệp hoặc mã tải.</span></label><span id="accepted-error" class="field-error" role="alert"></span>
-        <p class="privacy-note">Thông tin bạn cung cấp được dùng để xét duyệt, phản hồi và quản lý quyền tải theo thông báo quyền riêng tư ở cuối trang.</p>
-        <button class="button button-primary" type="submit">Gửi yêu cầu</button>
-      </form>
-      <p id="request-message" class="form-message" role="status"></p>
-      <section id="request-success" class="request-success" hidden role="status" aria-live="polite" tabindex="-1">
-        <div class="request-success-mark" aria-hidden="true">✓</div>
-        <h3>Đã gửi yêu cầu thành công</h3>
-        <p>Yêu cầu sử dụng <strong id="request-success-asset"></strong> đã được ghi nhận.</p>
-        <p>Kết quả sẽ được gửi đến Gmail trong đơn. Nếu được duyệt, mã tải sẽ được gửi riêng qua email.</p>
-        <button class="button button-primary" type="button" data-close-dialog>Đóng</button>
-      </section>
-    </div>
-  </dialog>
-
-  <dialog id="download-dialog" class="form-dialog" aria-labelledby="download-title">
-    <button class="dialog-close" type="button" data-close-dialog aria-label="Đóng">×</button>
-    <div class="form-dialog-inner"><p class="eyebrow">MÃ TẢI 24 GIỜ</p><h2 id="download-title">Mở lượt tải</h2><p class="privacy-note">Tệp chỉ tải khi Gmail trùng với đơn đã duyệt và mã còn hiệu lực. Không chia sẻ mã hoặc Gmail cùng mã với người khác.</p>
-      <form id="download-form" class="stack-form" novalidate>
-        <label>Gmail đã dùng trong đơn<input name="email" type="email" autocomplete="email" maxlength="254"></label>
-        <label>Mã tải<input name="password" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="100" placeholder="Nhập 6 chữ số"></label>
-        <button class="button button-primary" type="submit">Xác thực và tải</button>
-      </form>
-      <p id="download-message" class="form-message" role="status"></p>
-    </div>
-  </dialog>
-
   <details id="legal-terms" class="legal-disclosure">
     <summary>Điều khoản sử dụng, quyền riêng tư và miễn trừ trách nhiệm</summary>
     <div class="legal-content">
-      <p class="legal-updated">Cập nhật ngày 30/12/2026 · Áp dụng cho FG Assets Game Library</p>
-      <section>
-        <h2>1. Phạm vi dịch vụ</h2>
-        <p>FG Assets Game Library là thư viện giới thiệu tài nguyên phát triển game, hiển thị thông tin và hình ảnh xem trước, tiếp nhận yêu cầu sử dụng và cung cấp quyền tải có thời hạn sau khi quản trị viên xét duyệt. Việc gửi đơn không bảo đảm được chấp thuận; quản trị viên có thể từ chối hoặc thu hồi quyền khi cần thiết.</p>
-      </section>
-      <section>
-        <h2>2. Quyền đối với tài nguyên</h2>
-        <p>Tên sản phẩm, hình ảnh, nhãn hiệu và tệp của bên thứ ba thuộc về nhà phát hành hoặc chủ sở hữu tương ứng. FG Assets không đại diện hay được các nhà phát hành bảo chứng, trừ khi có thông báo rõ ràng. Người xin sử dụng phải đọc và tuân thủ giấy phép áp dụng cho từng sản phẩm.</p>
-        <p>Việc duyệt đơn, cấp mã hoặc cho phép tải qua FG Assets không chuyển nhượng quyền sở hữu, không tạo giấy phép mới và không mở rộng phạm vi giấy phép của nhà phát hành. Chỉ tải hoặc sử dụng tài nguyên khi bạn có quyền hợp lệ; không sao chép, bán, cho thuê, phân phối lại, chia sẻ tệp hoặc mã, hay cho phép trích xuất tài nguyên nếu giấy phép không cho phép. Các gói Asset Store có thể bị cấm phân phối riêng; trang này chỉ được cung cấp tệp khi chủ sở hữu/nhà phát hành cho phép việc đó.</p>
-      </section>
-      <section>
-        <h2>3. Mã tải và cách sử dụng</h2>
-        <p>Mã tải được tạo ngẫu nhiên sau khi đơn được duyệt, gắn với Gmail trong đơn, chỉ mở một phiên tải, có hiệu lực tối đa 24 giờ và có thể bị quản trị viên thu hồi bất cứ lúc nào. Cùng phiên tải có thể tiếp tục trong 2 phút để trình duyệt hoàn tất; sau đó hoặc khi cần tải lại, hãy liên hệ quản trị viên để được cấp mã mới. Không chuyển mã cho người khác. Việc nhập đúng Gmail và mã chỉ xác thực quyền truy cập tạm thời của đơn đã duyệt; mã không phải giấy phép sử dụng tài nguyên.</p>
-      </section>
-      <section>
-        <h2>4. Thông báo quyền riêng tư</h2>
-        <p>Khi gửi đơn, bạn cung cấp họ tên, Gmail, tên dự án/nhóm, mục đích và lý do xin sử dụng. FG Assets xử lý các thông tin này để xem xét đơn, phản hồi, cấp hoặc thu hồi quyền tải, bảo vệ hệ thống và xử lý tranh chấp liên quan đến yêu cầu. Chỉ người quản trị được phân quyền mới có thể xem đơn.</p>
-        <p>Đơn được lưu tối đa 180 ngày kể từ ngày gửi, trừ khi bị xóa sớm hoặc cần lưu lâu hơn theo nghĩa vụ pháp luật. Mã tải và quyền truy cập hết hạn sau tối đa 24 giờ; nhật ký kỹ thuật có thể được lưu riêng trong thời gian cần thiết để bảo vệ dịch vụ. Hạ tầng lưu trữ và thư điện tử của các nhà cung cấp dịch vụ (bao gồm Cloudflare và Google khi được dùng cho lưu trữ/tải hoặc gửi thư) có thể xử lý dữ liệu trên máy chủ ngoài Việt Nam. FG Assets không dùng thông tin đơn để gửi quảng cáo.</p>
-        <p>Bạn có thể yêu cầu xem, sửa, rút lại sự đồng ý hoặc xóa thông tin, và yêu cầu thu hồi mã còn hiệu lực bằng cách trả lời email phản hồi của FG Assets về đơn đó. Việc rút lại không ảnh hưởng đến xử lý đã thực hiện hợp pháp trước thời điểm rút lại; một số dữ liệu có thể cần được giữ nếu pháp luật yêu cầu.</p>
-      </section>
-      <section>
-        <h2>5. Miễn trừ và giới hạn trách nhiệm</h2>
-        <p>Liên kết ngoài, thông tin sản phẩm, tình trạng tệp, khả năng tương thích và thời gian hoạt động phụ thuộc nhà phát hành, nhà cung cấp hạ tầng và cấu hình của người dùng; FG Assets không cam kết mọi tài nguyên luôn sẵn có hoặc phù hợp với mọi dự án. FG Assets sẽ xử lý yêu cầu hợp lý khi phát hiện sai thông tin, lỗi truy cập hoặc dấu hiệu sử dụng tài nguyên không đúng quyền.</p>
-        <p>Điều khoản này không loại trừ hoặc hạn chế trách nhiệm, quyền lợi hay biện pháp bảo vệ mà pháp luật Việt Nam không cho phép từ bỏ hoặc giới hạn. Nếu một nội dung không phù hợp với quy định bắt buộc, quy định pháp luật hiện hành được ưu tiên áp dụng.</p>
-      </section>
-      <section>
-        <h2>6. Cơ sở pháp lý tham khảo</h2>
-        <p>Điều khoản được xây dựng để áp dụng cùng quy định hiện hành của Việt Nam, bao gồm <a href="https://vanban.chinhphu.vn/default.aspx?classid=1&amp;docid=214590&amp;pageid=27160&amp;typegroupid=3" target="_blank" rel="noopener noreferrer">Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15</a>, <a href="https://vanban.chinhphu.vn/?docid=216387&amp;pageid=27160" target="_blank" rel="noopener noreferrer">Nghị định 356/2025/NĐ-CP hướng dẫn thi hành Luật Bảo vệ dữ liệu cá nhân</a>, <a href="https://vanban.chinhphu.vn/?classid=0&amp;docid=220779&amp;pageid=27160" target="_blank" rel="noopener noreferrer">Văn bản hợp nhất 184/2026/VBHN-LQ-VPQH về Luật Sở hữu trí tuệ</a> và <a href="https://vanban.chinhphu.vn/?docid=220710&amp;orggroupid=1&amp;pageid=27160" target="_blank" rel="noopener noreferrer">Văn bản hợp nhất 180/2026/VBHN-LQ-VPQH về Luật Bảo vệ quyền lợi người tiêu dùng</a>. Nếu website cung cấp hoạt động thuộc phạm vi thương mại điện tử, các quy định tương ứng của pháp luật cũng được áp dụng.</p>
-      </section>
+      <p class="legal-updated">Cập nhật ngày 31/12/2026 · Áp dụng cho Thư viện tài nguyên FG Assets</p>
+      <section><h2>1. Dịch vụ và tài khoản</h2><p>Thư viện giúp người dùng tìm kiếm, xem trước và tải tài nguyên phát triển game khi đáp ứng điều kiện của gói thành viên. Bạn cần đăng nhập tài khoản FG Assets và chọn gói còn hiệu lực trước khi tải. Giá, thời hạn, hạn mức và quyền truy cập được hiển thị tại trang tài khoản trước khi thanh toán.</p></section>
+      <section><h2>2. Hạng và dung lượng tải</h2><p>Mỗi tài nguyên có hạng yêu cầu và dung lượng tệp. Gói chỉ tải được tài nguyên không vượt hạng và còn đủ dung lượng. Tốc độ và số lượt tải đồng thời tuân theo gói đang dùng. Mỗi lần tải lại đều được tính vào hạn mức theo lượng dữ liệu thực tế được gửi; dung lượng có thể được giữ tạm thời trong lúc tải để ngăn vượt hạn mức.</p></section>
+      <section><h2>3. Quyền đối với tài nguyên</h2><p>Tên, hình ảnh, nhãn hiệu và nội dung của bên thứ ba thuộc về nhà phát hành hoặc chủ sở hữu tương ứng. FG Assets không đại diện hay được các nhà phát hành bảo chứng, trừ khi có thông báo rõ ràng. Người dùng cần đọc và tuân thủ giấy phép của từng sản phẩm.</p><p>Gói thành viên và quyền truy cập trên FG Assets không chuyển nhượng quyền sở hữu, không tạo giấy phép mới và không mở rộng giấy phép của nhà phát hành. Chỉ tải hoặc sử dụng tài nguyên khi bạn có quyền hợp lệ. Không sao chép, bán, cho thuê, phân phối lại hoặc cho phép trích xuất nội dung nếu giấy phép không cho phép. Tệp chỉ được cung cấp khi trạng thái phân phối đã được xác nhận.</p></section>
+      <section><h2>4. Quyền riêng tư và thanh toán</h2><p>Đăng nhập, quản lý gói, giao dịch và lịch sử tải được xử lý tại trang Tài khoản FG Assets. Thông tin tài khoản và giao dịch được dùng để xác thực, thực hiện quyền lợi gói, hỗ trợ khách hàng, đối soát thanh toán và bảo vệ dịch vụ theo thông báo quyền riêng tư tại trang tài khoản. Thư viện không yêu cầu người dùng gửi đơn hoặc nhập mã tải.</p><p>Thanh toán chỉ được thực hiện trên luồng được hệ thống xác nhận. Hãy kiểm tra tên gói, giá, thời hạn và hạn mức trước khi xác nhận thanh toán; gói không tự gia hạn nếu trang tài khoản không nêu khác. Yêu cầu hỗ trợ hoặc quyền dữ liệu có thể gửi qua thông tin liên hệ công bố tại trang FG Assets.</p></section>
+      <section><h2>5. Miễn trừ và giới hạn trách nhiệm</h2><p>Liên kết ngoài, thông tin sản phẩm, tình trạng tệp, khả năng tương thích và thời gian hoạt động có thể phụ thuộc nhà phát hành, nhà cung cấp hạ tầng và cấu hình thiết bị. FG Assets không bảo đảm mọi tài nguyên luôn sẵn có hoặc phù hợp với mọi dự án. Chúng tôi sẽ xử lý yêu cầu hợp lý khi phát hiện thông tin sai, lỗi truy cập hoặc dấu hiệu sử dụng không đúng quyền.</p><p>Điều khoản này không loại trừ quyền lợi, biện pháp bảo vệ hoặc trách nhiệm mà pháp luật Việt Nam không cho phép từ bỏ hay giới hạn. Nếu nội dung nào không phù hợp quy định bắt buộc, quy định pháp luật hiện hành được ưu tiên áp dụng.</p></section>
+      <section><h2>6. Cơ sở pháp lý tham khảo</h2><p>Điều khoản được xây dựng để áp dụng cùng quy định hiện hành của Việt Nam, bao gồm <a href="https://vanban.chinhphu.vn/default.aspx?classid=1&amp;docid=214590&amp;pageid=27160&amp;typegroupid=3" target="_blank" rel="noopener noreferrer">Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15</a>, <a href="https://vanban.chinhphu.vn/?docid=216387&amp;pageid=27160" target="_blank" rel="noopener noreferrer">Nghị định 356/2025/NĐ-CP</a> và quy định hiện hành về sở hữu trí tuệ, giao dịch điện tử, thương mại điện tử, bảo vệ người tiêu dùng. Điều khoản không thay thế tư vấn pháp lý theo tình huống cụ thể.</p></section>
     </div>
   </details>
   <footer class="asset-footer"><a href="https://fgassets.id.vn/">FG Assets</a><span>Thư viện tài nguyên game</span><span class="footer-separator">·</span><span>Vui lòng kiểm tra điều khoản tại trang chính thức</span><span class="footer-version">FG&amp;UA <strong>V__FG_ASSET_VERSION__</strong></span></footer>
