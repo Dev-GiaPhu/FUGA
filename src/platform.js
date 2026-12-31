@@ -266,13 +266,35 @@ async function oauthCallback(request, env) {
     headers
   });
 }
+const LIVE_GAME_ASSET_CATALOG_URL = "https://assets.fgassets.id.vn/api/game-assets/catalog";
+async function getCatalogAssets(env) {
+  try {
+    const response = await fetch(LIVE_GAME_ASSET_CATALOG_URL, {
+      headers: { Accept: "application/json" },
+      cache: "no-store"
+    });
+    if (response.ok) {
+      const result = await response.json();
+      if (result?.ok === true && Array.isArray(result.assets)) {
+        return result.assets.slice(0, 500);
+      }
+    }
+  } catch {
+    // Fall back to the deploy-time catalog if the live library is temporarily unavailable.
+  }
+  if (!env.ASSETS?.fetch) return [];
+  try {
+    const response = await env.ASSETS.fetch("https://accounts.fgassets.id.vn/game-assets/catalog.json");
+    if (!response.ok) return [];
+    const items = await response.json();
+    return Array.isArray(items) ? items.slice(0, 500) : [];
+  } catch {
+    return [];
+  }
+}
 async function getCatalogAsset(env, assetId) {
-  if (!env.ASSETS?.fetch) return null;
-  const url = "https://accounts.fgassets.id.vn/game-assets/catalog.json";
-  const response = await env.ASSETS.fetch(url);
-  if (!response.ok) return null;
-  const items = await response.json();
-  return Array.isArray(items) ? items.find(x => String(x.id) === String(assetId)) || null : null;
+  const items = await getCatalogAssets(env);
+  return items.find(item => String(item?.id) === String(assetId)) || null;
 }
 function categoryFromCatalog(asset) {
   const tags = Array.isArray(asset?.tags) ? asset.tags.map(x => String(x).toLowerCase()) : [];
@@ -575,9 +597,8 @@ async function adminRoute(request, env, user, path) {
     return json({ ok: true });
   }
   if (request.method === "GET" && path === "/admin/assets") {
-    const catalogResponse = await env.ASSETS.fetch("https://accounts.fgassets.id.vn/game-assets/catalog.json");
-    if (!catalogResponse.ok) return json({ ok: false, error: "Chưa tải được danh mục tài nguyên. Hãy thử lại sau." }, 503);
-    const catalog = await catalogResponse.json();
+    const catalog = await getCatalogAssets(env);
+    if (!Array.isArray(catalog) || !catalog.length) return json({ ok: false, error: "Chưa tải được danh mục tài nguyên. Hãy thử lại sau." }, 503);
     const now = nowSec();
     const inserts = [];
     for (const asset of Array.isArray(catalog) ? catalog : []) {
@@ -828,12 +849,9 @@ export async function platformRoute(request, env, ctx) {
   if (request.method === "GET" && path === API + "/asset-catalog") {
     const bucket = await clientBucket(request, env, "asset-catalog");
     if (!await rateAllowed(db, bucket, 30, 60)) return withCors(json({ ok: false, error: "Bạn tải danh sách quá nhanh. Hãy thử lại sau." }, 429), request);
-    if (!env.ASSETS?.fetch) return withCors(json({ ok: false, error: "Danh sách tài nguyên chưa sẵn sàng." }, 503), request);
     try {
-      const response = await env.ASSETS.fetch("https://accounts.fgassets.id.vn/game-assets/catalog.json");
-      if (!response.ok) return withCors(json({ ok: false, error: "Chưa lấy được danh sách tài nguyên." }, 503), request);
-      const catalog = await response.json();
-      if (!Array.isArray(catalog)) return withCors(json({ ok: false, error: "Danh sách tài nguyên không hợp lệ." }, 503), request);
+      const catalog = await getCatalogAssets(env);
+      if (!Array.isArray(catalog) || !catalog.length) return withCors(json({ ok: false, error: "Danh sách tài nguyên chưa sẵn sàng." }, 503), request);
       const items = catalog.slice(0, 500).filter(item => /^(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(String(item?.id || "")));
       if (!items.length) return withCors(json({ ok: true, assets: [] }), request);
       const ids = items.map(item => String(item.id));
