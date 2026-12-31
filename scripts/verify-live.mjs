@@ -276,7 +276,11 @@ assert.match(assetHTML,/id="theme-toggle"/,"Asset library is missing the ecosyst
 assert.match(assetHTML,/id="coffee-open"/,"Asset library is missing the coffee support button");
 assert.match(assetHTML,/id="gallery-prev"/,"Asset detail is missing image navigation");
 assert.match(assetHTML,/id="gallery-next"/,"Asset detail is missing image navigation");
-assert.match(assetHTML,/id="request-form"[^>]*novalidate/,"Request form must use Vietnamese validation");
+assert.match(assetHTML,/id="account-link"/,"Asset library is missing the account entry point");
+assert.match(assetHTML,/id="detail-tier"/,"Asset detail is missing the required tier");
+assert.match(assetHTML,/id="detail-size"/,"Asset detail is missing the file size");
+assert.match(assetHTML,/class="download-box"/,"Asset detail is missing its member download panel");
+assert.doesNotMatch(assetHTML,/id="request-form"|Gửi đơn xin sử dụng|Nhập mã tải/,"Legacy request and access-code flows must stay removed");
 assert.doesNotMatch(assetHTML,/href=["']\/quanli/,"Public page must not link to management");
 const assetCatalogResponse=await fetch(assetOrigin+"/api/game-assets/catalog",{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
 assert.equal(assetCatalogResponse.status,200,"Asset catalog API did not return HTTP 200");
@@ -291,8 +295,6 @@ const canonicalSources=new Set(assetCatalog.assets.map(asset=>{
   return source.hostname+source.pathname+source.search;
 }));
 assert.equal(canonicalSources.size,assetCatalog.assets.length,"Asset catalog must not repeat source pages");
-const requestFormMarkup=assetHTML.match(/<form id="request-form"[^>]*>([\s\S]*?)<\/form>/)?.[1]||"";
-assert.doesNotMatch(requestFormMarkup,/\brequired\b|\bminlength=/i,"Request form must use the page's Vietnamese validation without browser tooltips");
 const sourceAsset=assetCatalog.assets.find(asset=>asset.sourceUrl.includes("/gui-neon-38123"))||assetCatalog.assets[0];
 const sourceImagesResponse=await fetch(assetOrigin+"/api/game-assets/source-images?assetId="+encodeURIComponent(sourceAsset.id),{signal:AbortSignal.timeout(15000),headers:{"Cache-Control":"no-cache"}});
 assert.equal(sourceImagesResponse.status,200,"Source image refresh must fall back to the product cover when unavailable");
@@ -308,7 +310,7 @@ assert.ok(sourceImages.imageUrls.every(imageUrl=>{
 const assetAdminResponse=await fetch(assetOrigin+"/quanli",{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
 assert.equal(assetAdminResponse.status,200,"Management page is unavailable");
 assert.match(await assetAdminResponse.text(),/id="admin-login-form"/,"Management login form is missing");
-console.log("ASSET_LIBRARY_OK",assetCatalog.assets.length,"unique items, source-matched gallery and Vietnamese form");
+console.log("ASSET_LIBRARY_OK",assetCatalog.assets.length,"unique items, source-matched gallery and member download flow");
 
 
 // Regression for the exact duplicate shown in the FG&UA screenshot.
