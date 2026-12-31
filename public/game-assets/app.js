@@ -736,7 +736,8 @@ function startCatalog() {
   ]).then(([data, availability]) => {
     catalog = Array.isArray(data.assets) ? data.assets : [];
     available = new Set((availability.assets || []).filter(item => item.ready).map(item => item.id));
-    document.querySelector("#asset-count").textContent = String(catalog.length);
+    const assetCount = document.querySelector("#asset-count");
+    if (assetCount) assetCount.textContent = String(catalog.length);
     renderFilters();
     renderAssets();
     updateAccountLink();
