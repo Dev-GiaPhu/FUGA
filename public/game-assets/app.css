@@ -958,7 +958,7 @@ html[data-theme="dark"] .asset-card-spec { color: #ff9a6e; }
 }
 .detail-copy h2 { overflow-wrap: anywhere; }
 .asset-access-spec {
-  margin: 20px 0 0;
+  margin: 12px 12px 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 9px;
@@ -986,7 +986,7 @@ html[data-theme="dark"] .asset-card-spec { color: #ff9a6e; }
   overflow-wrap: anywhere;
 }
 .asset-plan-match {
-  margin-top: 11px;
+  margin: 8px 12px 12px;
   padding: 12px 14px;
   display: grid;
   gap: 3px;
