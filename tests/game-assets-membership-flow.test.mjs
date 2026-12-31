@@ -92,7 +92,8 @@ test("the stream endpoint rechecks quota and concurrent reservation atomically",
 test("detail gallery fills its image frame and explains when packages are not on sale", async () => {
   const css = await readFile(new URL("../public/game-assets/app.css", import.meta.url), "utf8");
   const app = await readFile(new URL("../public/game-assets/app.js", import.meta.url), "utf8");
-  assert.match(css, /\.detail-cover\s*\{\s*object-fit:\s*cover;\s*\}/);
+  assert.match(css, /\.detail-cover\s*\{\s*object-fit:\s*contain;\s*\}/);
+  assert.match(app, /detailCoverWrap\.style\.aspectRatio = detailImage\.naturalWidth \+ " \/ " \+ detailImage\.naturalHeight;/);
   assert.match(app, /detailPlan\.textContent = plans\.length \? "Các gói chưa mở bán" : "Chưa có gói phù hợp";/);
   assert.match(app, /detailThumbnails\.scrollTo\(\{ left:/);
 });
