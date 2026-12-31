@@ -122,13 +122,21 @@ function startCatalog() {
 
   function filteredAssets() {
     const query = searchInput.value.trim().toLocaleLowerCase("vi");
-    return catalog.filter(asset => {
+    const catalogOrder = new Map(catalog.map((asset, index) => [asset.id, index]));
+    const matches = catalog.filter(asset => {
       const typeMatches = selectedType === "Tất cả" || asset.tags.includes(selectedType);
       const searchMatches = !query || [asset.name, asset.type, asset.packageName].join(" ").toLocaleLowerCase("vi").includes(query);
       return typeMatches && searchMatches;
-    }).sort((left, right) => sortSelect.value === "newest"
-      ? Number(right.id) - Number(left.id)
-      : left.name.localeCompare(right.name, "vi", { sensitivity: "base" }));
+    });
+    return matches.sort((left, right) => {
+      const mode = sortSelect.value;
+      if (mode === "newest" || mode === "oldest") {
+        const order = catalogOrder.get(right.id) - catalogOrder.get(left.id);
+        return mode === "newest" ? order : -order;
+      }
+      const order = left.name.localeCompare(right.name, "vi", { sensitivity: "base" });
+      return mode === "name-desc" ? -order : order;
+    });
   }
 
   function renderFilters() {
