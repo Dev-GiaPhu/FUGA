@@ -70,6 +70,10 @@ test("public asset pages no longer offer application forms or code entry", async
   assert.match(app, /asset-catalog/);
   assert.match(app, /dataset\.action = "download"/);
   assert.ok(app.includes('availability.textContent = ready ? "Đã đồng bộ tệp" : "Đang cập nhật tệp";'));
+  assert.ok(app.includes('if (metadata.distributionStatus !== "allowed")'));
+  assert.ok(app.includes('heading: "Chưa thể chọn gói"'));
+  assert.ok(app.includes('button: "Chưa đủ thông tin"'));
+  assert.ok(app.includes('"Đang cập nhật hạng và dung lượng"'));
 });
 
 test("the stream endpoint rechecks quota and concurrent reservation atomically", async () => {
