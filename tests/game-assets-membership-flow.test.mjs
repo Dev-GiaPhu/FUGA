@@ -73,7 +73,12 @@ test("public asset pages no longer offer application forms or code entry", async
   assert.ok(app.includes('if (metadata.distributionStatus !== "allowed")'));
   assert.ok(app.includes('heading: "Chưa thể chọn gói"'));
   assert.ok(app.includes('button: "Chưa đủ thông tin"'));
-  assert.ok(app.includes('"Đang cập nhật hạng và dung lượng"'));
+  assert.ok(app.includes('accessCatalogState === "unavailable"'));
+  assert.ok(app.includes('plansCatalogState !== "loaded"'));
+  assert.ok(app.includes('"Chưa đủ thông tin tải"'));
+  assert.match(html, /class="hero-secondary hero-login-link"/);
+  assert.equal((html.match(/id="asset-search"/g) || []).length, 1);
+  assert.doesNotMatch(html, /id="download-form"|request-form/);
 });
 
 test("the stream endpoint rechecks quota and concurrent reservation atomically", async () => {
