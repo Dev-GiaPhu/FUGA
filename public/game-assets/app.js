@@ -289,18 +289,16 @@ function startCatalog() {
   }
 
   function showAssetMetadata(metadata) {
-    if (!metadata) {
-      detailTier.textContent = "Chưa được đồng bộ";
-      detailSize.textContent = "Chưa được đồng bộ";
-      detailPlan.textContent = "Chưa thể chọn gói";
-      return;
-    }
-    detailTier.textContent = tierName(metadata.requiredTier);
-    detailSize.textContent = Number(metadata.sizeBytes) > 0 ? formatBytes(metadata.sizeBytes) : "Chưa có số liệu";
-    const plan = recommendedPlan(metadata);
+    const requiredTier = Number(metadata?.requiredTier);
+    const sizeBytes = Number(metadata?.sizeBytes);
+    const tierReady = Number.isInteger(requiredTier) && requiredTier >= 1 && requiredTier <= 4;
+    const sizeReady = Number.isSafeInteger(sizeBytes) && sizeBytes > 0;
+    detailTier.textContent = tierReady ? tierName(requiredTier) : "Chưa được đồng bộ";
+    detailSize.textContent = sizeReady ? formatBytes(sizeBytes) : "Chưa được đồng bộ";
+    const plan = tierReady && sizeReady ? recommendedPlan(metadata) : null;
     detailPlan.textContent = plan
       ? String(plan.name) + " · " + new Intl.NumberFormat("vi-VN").format(Number(plan.price_vnd)) + " ₫"
-      : (Number(metadata.sizeBytes) > 0 ? "Chưa có gói phù hợp đang mở bán" : "Đang chờ cập nhật dung lượng");
+      : (tierReady && sizeReady ? "Chưa có gói phù hợp đang mở bán" : "Chưa thể xác định gói");
   }
 
   function setDownloadState({ heading, help, button, disabled, action = "account" }) {
@@ -522,8 +520,11 @@ function startCatalog() {
     const metadata = accessMetadata.get(String(asset.id));
     const spec = document.createElement("span");
     spec.className = "asset-card-spec";
-    spec.textContent = metadata && Number(metadata.sizeBytes) > 0
-      ? "Hạng " + Number(metadata.requiredTier) + " · " + formatBytes(metadata.sizeBytes)
+    const requiredTier = Number(metadata?.requiredTier);
+    const sizeBytes = Number(metadata?.sizeBytes);
+    spec.textContent = Number.isInteger(requiredTier) && requiredTier >= 1 && requiredTier <= 4 &&
+      Number.isSafeInteger(sizeBytes) && sizeBytes > 0
+      ? "Hạng " + requiredTier + " · " + formatBytes(sizeBytes)
       : "Đang cập nhật hạng và dung lượng";
     body.append(spec);
     if (asset.contributor) {
