@@ -422,6 +422,18 @@ function startCatalog() {
       });
       return;
     }
+    if (result.reason === "daily_limit") {
+      const today = Number(result.subscription?.downloadsToday || 0);
+      const limit = Number(result.subscription?.dailyDownloadLimit || 0);
+      setDownloadState({
+        heading: "Đã hết lượt tải hôm nay",
+        help: "Bạn đã dùng " + today + "/" + limit + " lượt. Hạn mức làm mới lúc 00:00 (giờ Việt Nam).",
+        button: "Đã hết lượt hôm nay",
+        disabled: true,
+        action: "disabled"
+      });
+      return;
+    }
     if (result.reason === "quota_exceeded") {
       setDownloadState({
         heading: "Không đủ dung lượng còn lại",
@@ -445,6 +457,7 @@ function startCatalog() {
     setDownloadState({
       heading: "Gói của bạn đáp ứng yêu cầu",
       help: result.subscription?.plan + " · còn " + formatBytes(result.subscription?.remainingBytes) +
+        " · đã dùng " + Number(result.subscription?.downloadsToday || 0) + "/" + Number(result.subscription?.dailyDownloadLimit || 0) + " lượt hôm nay" +
         " · tốc độ tối đa " + formatBytes(result.subscription?.speedBytesPerSecond) + "/giây.",
       button: "Tải xuống · " + formatBytes(metadata?.sizeBytes),
       disabled: false,

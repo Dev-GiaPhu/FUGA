@@ -74,8 +74,8 @@ function planCard(plan, index) {
   kicker.append(node("span", "", plan.enabled ? "ĐANG MỞ" : "CHƯA MỞ BÁN"));
   card.append(kicker);
   card.append(node("h3", "", plan.name));
-  const price = node("p", "plan-price", plan.enabled ? money(plan.price_vnd) : "Giá sẽ được công bố sau");
-  if (plan.enabled && plan.price_vnd) price.append(node("small", "", " / " + duration(plan.duration_seconds)));
+  const price = node("p", "plan-price", plan.enabled ? money(plan.price_vnd) : (plan.price_vnd ? "Dự kiến " + money(plan.price_vnd) : "Giá đang cập nhật"));
+  if (plan.price_vnd) price.append(node("small", "", " / " + duration(plan.duration_seconds)));
   card.append(price);
   card.append(node("p", "plan-description", plan.description));
   const list = node("ul", "plan-details");
@@ -83,6 +83,7 @@ function planCard(plan, index) {
     ["Dung lượng", bytes(plan.quota_bytes)],
     ["Tốc độ tối đa", speed(plan.speed_bytes_per_second)],
     ["Tài nguyên", tierName(plan.access_tier)],
+    ["Lượt tải mỗi ngày", Number(plan.daily_download_limit) + " lượt"],
     ["Tải đồng thời", plan.max_concurrent + " lượt"]
   ];
   for (const [label, value] of details) {
@@ -128,10 +129,11 @@ function renderMembership() {
       const remaining = Math.max(0, Number(current.quota_bytes) - Number(current.used_bytes) - Number(current.reserved_bytes || 0));
       const line1 = node("strong", "", current.plan_name + " · còn " + bytes(remaining));
       const line2 = node("div", "", bytes(current.used_bytes) + " / " + bytes(current.quota_bytes) + " đã tải");
-      const line3 = node("div", "", "Hết hạn " + date(current.ends_at));
+      const line3 = node("div", "", Number(current.downloads_today || 0) + " / " + Number(current.daily_download_limit || 0) + " lượt tải hôm nay");
+      const line4 = node("div", "", "Hết hạn " + date(current.ends_at));
       $("#active-plan").append(line1, line2);
       if (Number(current.reserved_bytes) > 0) $("#active-plan").append(node("div", "", bytes(current.reserved_bytes) + " đang dành cho lượt tải đang chạy"));
-      $("#active-plan").append(line3);
+      $("#active-plan").append(line3, line4);
     } else {
       $("#active-plan").append(node("strong", "", "Chưa có gói đang hoạt động"));
       const next = (state.subscriptions || []).find(x => x.status === "scheduled");
@@ -178,7 +180,7 @@ function choosePlan(plan) {
   state.selectedPlan = plan;
   state.selectedRequestKey = checkoutRequestKey(plan.plan_id);
   $("#checkout-title").textContent = plan.name + " · " + money(plan.price_vnd);
-  $("#checkout-description").textContent = duration(plan.duration_seconds) + ", " + bytes(plan.quota_bytes) + " dung lượng, tốc độ tối đa " + speed(plan.speed_bytes_per_second) + ", " + tierName(plan.access_tier) + ". Nếu bạn đang có gói, gói này sẽ bắt đầu sau gói hiện tại.";
+  $("#checkout-description").textContent = duration(plan.duration_seconds) + ", " + Number(plan.daily_download_limit) + " lượt tải mỗi ngày, " + bytes(plan.quota_bytes) + " tổng dung lượng, tốc độ tối đa " + speed(plan.speed_bytes_per_second) + ", " + tierName(plan.access_tier) + ". Nếu bạn đang có gói, gói này sẽ bắt đầu sau gói hiện tại.";
   $("#terms-accepted").checked = false;
   $("#checkout-message").textContent = "";
   $("#checkout-dialog").showModal();
@@ -353,6 +355,7 @@ function renderAdminPlans(plans) {
     const speedInput = inputField("Tốc độ MiB/s", (Number(plan.speed_bytes_per_second) / 1024 ** 2).toFixed(1), "number", "0.1");
     const tier = selectField("Hạng cao nhất", [1,2,3,4].map(x => ({ value: x, label: "Hạng " + x })), plan.access_tier);
     const parallel = inputField("Lượt đồng thời", plan.max_concurrent, "number", "1");
+    const dailyLimit = inputField("Lượt tải mỗi ngày", plan.daily_download_limit, "number", "1");
     const active = document.createElement("label");
     active.className = "checkbox-label";
     const activeInput = document.createElement("input");
@@ -360,7 +363,7 @@ function renderAdminPlans(plans) {
     activeInput.checked = Number(plan.enabled) === 1;
     active.append(activeInput, node("span", "", "Mở bán"));
     description.label.className = "plan-description-field";
-    row.append(name.label, durationDays.label, price.label, quota.label, speedInput.label, tier.label, parallel.label, active, description.label);
+    row.append(name.label, durationDays.label, price.label, quota.label, speedInput.label, tier.label, parallel.label, dailyLimit.label, active, description.label);
     const reason = inputField("Lý do cập nhật", "Cấu hình gói thành viên");
     reason.label.className = "plan-reason";
     const save = node("button", "quiet-button", "Lưu");
@@ -379,6 +382,7 @@ function renderAdminPlans(plans) {
             speedBytesPerSecond: Math.round(Number(speedInput.input.value) * 1024 ** 2),
             accessTier: Number(tier.input.value),
             maxConcurrent: Number(parallel.input.value),
+            dailyDownloadLimit: Number(dailyLimit.input.value),
             enabled: activeInput.checked,
             reason: reason.input.value
           })
@@ -399,7 +403,14 @@ function renderAdminAssets(assets, categories) {
     const row = node("form", "admin-asset-row");
     row.addEventListener("submit", event => event.preventDefault());
     const name = node("div", "admin-asset-name");
-    name.append(node("strong", "", item?.name || "Tài nguyên " + asset.asset_id), node("small", "", "Mã " + asset.asset_id));
+    name.append(node("strong", "", item?.name || asset.catalog_name || asset.package_name || "Tài nguyên " + asset.asset_id), node("small", "", "Mã " + asset.asset_id));
+    const visibility = document.createElement("label");
+    visibility.className = "checkbox-label asset-visible-toggle";
+    const visibilityInput = document.createElement("input");
+    visibilityInput.type = "checkbox";
+    visibilityInput.checked = Number(asset.catalog_visible) !== 0;
+    visibility.append(visibilityInput, node("span", "", "Hiển thị trên thư viện"));
+    name.append(visibility);
     const category = selectField("Loại", (categories || []).map(x => ({ value: x, label: x })), asset.category);
     const tier = selectField("Hạng", [1,2,3,4].map(x => ({ value: x, label: "Hạng " + x })), asset.required_tier);
     const status = selectField("Quyền phân phối", [
@@ -431,6 +442,7 @@ function renderAdminAssets(assets, categories) {
             distributionStatus: status.input.value,
             sizeBytes: Math.round(Number(size.input.value) * 1024 ** 3),
             autoSize: autoSizeInput.checked,
+            catalogVisible: visibilityInput.checked,
             rightsReference: rights.input.value,
             reason: reason.input.value
           })

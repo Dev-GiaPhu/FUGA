@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { gameAssetsRoute } from "../src/game-assets.js";
-import { checkSubscriptionDownloadCapacity } from "../src/platform.js";
+import { checkDailyDownloadLimit, checkSubscriptionDownloadCapacity, googleConfigProblems, vietnamDayBounds } from "../src/platform.js";
 
 function env() {
   return { FG_CATALOG: { async get() { return null; } } };
@@ -58,6 +58,43 @@ test("simultaneous downloads stop at the plan limit", () => {
   assert.deepEqual(result, { ok: false, reason: "concurrency_limit" });
 });
 
+test("daily transfer caps reject the next download and accept it after reset", () => {
+  assert.deepEqual(checkDailyDownloadLimit({ downloadsToday: 1, dailyDownloadLimit: 1 }), {
+    ok: false, reason: "daily_limit", remaining: 0
+  });
+  assert.deepEqual(checkDailyDownloadLimit({ downloadsToday: 2, dailyDownloadLimit: 3 }), {
+    ok: true, remaining: 1
+  });
+  assert.deepEqual(checkDailyDownloadLimit({ downloadsToday: 0, dailyDownloadLimit: 0 }), {
+    ok: false, reason: "invalid_limits", remaining: 0
+  });
+});
+
+test("daily caps reset on Vietnam midnight", () => {
+  const beforeMidnight = Date.parse("2027-01-01T16:59:59Z") / 1000;
+  assert.deepEqual(vietnamDayBounds(beforeMidnight), {
+    start: Date.parse("2026-12-31T17:00:00Z") / 1000,
+    end: Date.parse("2027-01-01T17:00:00Z") / 1000
+  });
+  const atMidnight = Date.parse("2027-01-01T17:00:00Z") / 1000;
+  assert.deepEqual(vietnamDayBounds(atMidnight), {
+    start: atMidnight,
+    end: atMidnight + 86400
+  });
+});
+
+test("OAuth setup errors name missing settings but never return secret values", () => {
+  assert.deepEqual(googleConfigProblems({}), [
+    "GOOGLE_OAUTH_CLIENT_ID",
+    "GOOGLE_OAUTH_CLIENT_SECRET",
+    "FG_PLATFORM_SECRET hoặc GOOGLE_OAUTH_CLIENT_SECRET (bí mật ứng dụng hợp lệ)"
+  ]);
+  assert.deepEqual(googleConfigProblems({
+    GOOGLE_OAUTH_CLIENT_ID: "configured-client-id",
+    GOOGLE_OAUTH_CLIENT_SECRET: "a-secret-that-is-long-enough"
+  }), []);
+});
+
 test("public asset pages no longer offer application forms or code entry", async () => {
   const html = await readFile(new URL("../public/game-assets/index.html", import.meta.url), "utf8");
   const app = await readFile(new URL("../public/game-assets/app.js", import.meta.url), "utf8");
@@ -78,6 +115,7 @@ test("public asset pages no longer offer application forms or code entry", async
   assert.ok(app.includes('plansCatalogState !== "loaded"'));
   assert.ok(app.includes('"Chưa đủ thông tin tải"'));
   assert.match(html, /class="hero-secondary hero-login-link"/);
+  assert.match(html, /<option value="newest" selected>Mới thêm trước<\/option>/);
   assert.equal((html.match(/id="asset-search"/g) || []).length, 1);
   assert.doesNotMatch(html, /id="download-form"|request-form/);
 });
@@ -86,6 +124,30 @@ test("the stream endpoint rechecks quota and concurrent reservation atomically",
   const source = await readFile(new URL("../src/platform.js", import.meta.url), "utf8");
   assert.match(source, /a\.size_bytes<=s\.quota_bytes/);
   assert.match(source, /<s\.max_concurrent/);
+  assert.match(source, /<s\.daily_download_limit/);
+  assert.match(source, /a\.catalog_visible=1/);
+  assert.match(source, /catalogVisible/);
+});
+
+test("membership UI exposes daily use and administrator controls", async () => {
+  const app = await readFile(new URL("../public/account/app.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../public/account/index.html", import.meta.url), "utf8");
+  assert.match(app, /Lượt tải mỗi ngày/);
+  assert.match(app, /dailyDownloadLimit: Number\(dailyLimit\.input\.value\)/);
+  assert.match(app, /catalogVisible: visibilityInput\.checked/);
+  assert.match(app, /Hiển thị trên thư viện/);
+  assert.match(html, /lượt tải mỗi ngày/i);
+  assert.match(html, /Hạn mức ngày làm mới lúc 00:00 giờ Việt Nam/);
+});
+
+test("hidden assets are filtered from every public catalog route", async () => {
+  const worker = await readFile(new URL("../src/game-assets.js", import.meta.url), "utf8");
+  const index = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /async function visibleCatalog\(env, catalog\)/);
+  assert.match(worker, /SELECT asset_id FROM platform_assets WHERE catalog_visible=0/);
+  assert.match(worker, /visibleCatalog\(env, await loadCatalog\(env, url\)\)/);
+  assert.match(index, /visibleGameAssetCatalogResponse\(request, env\)/);
+  assert.doesNotMatch(index, /"\/catalog\.json": "\/game-assets\/catalog\.json"/);
 });
 
 
