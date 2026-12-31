@@ -1015,10 +1015,12 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
     sizeCandidates.push({ id, fileId });
   }
   let measured = 0;
-  if (sizeCandidates.length && googleDriveProxyConfigured(env)) {
+  let sizeLookupFailed = false;
+  const sizeLookupConfigured = googleDriveProxyConfigured(env);
+  if (sizeCandidates.length && sizeLookupConfigured) {
     try {
       const accessToken = await googleDriveAccessToken(env);
-      const candidates = sizeCandidates.slice(0, 40);
+      const candidates = sizeCandidates;
       for (let offset = 0; offset < candidates.length; offset += 5) {
         const batch = candidates.slice(offset, offset + 5);
         const results = await Promise.all(batch.map(async candidate => {
@@ -1052,6 +1054,7 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
       }
     } catch {
       // Keep the item visible, but do not publish an estimated file size.
+      sizeLookupFailed = true;
     }
   }
   if(changed) await writeJson(store,PREFIX+"catalog",next);
@@ -1075,7 +1078,27 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
     const asset = assetById.get(String(id));
     return Number.isSafeInteger(Number(asset?.sizeBytes)) && Number(asset.sizeBytes) > 0;
   }).length;
-  return {ok:true,configured:assignments.size,updated,created,blocked:blocked.size,measured:measuredAssets,sizePending:Math.max(0,assignments.size-measuredAssets),unmatched:unmatched.slice(0,100)};
+  const sizePending = Math.max(0, assignments.size - measuredAssets);
+  const sizeLookupStatus = sizeLookupFailed
+    ? "unavailable"
+    : !sizeLookupConfigured && sizePending > 0
+      ? "not_configured"
+      : sizePending > 0
+        ? "partial"
+        : "complete";
+  return {
+    ok: true,
+    configured: assignments.size,
+    updated,
+    created,
+    blocked: blocked.size,
+    measured: measuredAssets,
+    sizePending,
+    sizeLookupStatus,
+    sizeLookupChecked: sizeCandidates.length,
+    sizeLookupUpdated: measured,
+    unmatched: unmatched.slice(0, 100)
+  };
 }
 export async function gameAssetsRoute(request, env) {
   const url = new URL(request.url);
