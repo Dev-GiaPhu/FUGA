@@ -886,47 +886,6 @@ async function fetchGoogleDriveFile(env,fileId,request) {
   });
 }
 
-async function listDriveFolderEntries(env) {
-  const folderId = String(env.GAME_ASSETS_DRIVE_FOLDER_ID || "").trim();
-  if (!/^[A-Za-z0-9_-]{10,200}$/.test(folderId)) {
-    throw new Error("Chưa cấu hình thư mục Google Drive riêng cho gói tải.");
-  }
-  const accessToken = await googleDriveAccessToken(env);
-  const entries = [];
-  let pageToken = "";
-  do {
-    const params = new URLSearchParams({
-      q: "'" + folderId + "' in parents and trashed = false",
-      pageSize: "100",
-      supportsAllDrives: "true",
-      includeItemsFromAllDrives: "true",
-      fields: "nextPageToken,files(id,name,mimeType,shortcutDetails(targetId))"
-    });
-    if (pageToken) params.set("pageToken", pageToken);
-    const response = await fetch("https://www.googleapis.com/drive/v3/files?" + params.toString(), {
-      method: "GET",
-      headers: { Authorization: "Bearer " + accessToken },
-      cache: "no-store"
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(cleanText(result.error?.message, 180) || "Google Drive không trả được danh sách gói.");
-    }
-    for (const file of Array.isArray(result.files) ? result.files : []) {
-      const fileName = cleanText(file?.name, 180);
-      const fileId = file?.mimeType === "application/vnd.google-apps.shortcut"
-        ? String(file?.shortcutDetails?.targetId || "")
-        : String(file?.id || "");
-      if (!fileName || !fileId || !/\.(?:unitypackage|zip|rar|7z)$/i.test(fileName)) continue;
-      entries.push({ fileId, fileName, packageName: fileName });
-      if (entries.length > 300) {
-        throw new Error("Thư mục Drive có hơn 300 gói; hãy chia gói thành các thư mục riêng.");
-      }
-    }
-    pageToken = String(result.nextPageToken || "");
-  } while (pageToken);
-  return entries;
-}
 async function driveBridgeRequest(env, action, payload = {}) {
   const endpoint = String(env.GAME_ASSETS_DRIVE_BRIDGE_URL || "").trim();
   const token = String(env.GAME_ASSETS_DRIVE_BRIDGE_KEY || "");
@@ -1060,30 +1019,6 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
   }));
   return {ok:true,configured:assignments.size,updated,created,blocked:blocked.size,unmatched:unmatched.slice(0,100)};
 }
-async function syncDriveFolderEntries(env,requestUrl) {
-  const entries=await listDriveFolderEntries(env);
-  const synced=await syncDriveEntries(entries,env,requestUrl,[]);
-  return {...synced,discovered:entries.length};
-}
-async function maybeAutoSyncDriveFolder(env,requestUrl) {
-  const store=getStore(env);
-  const catalog=await loadCatalog(env,requestUrl);
-  let needsFile=false;
-  for(const asset of catalog) {
-    if(!await readJson(store,PREFIX+"file:"+asset.id)) { needsFile=true; break; }
-  }
-  if(!needsFile) return;
-  const key=PREFIX+"drive-folder-auto-sync", now=Date.now();
-  const previous=await readJson(store,key);
-  if(Number(previous?.until||0)>now) return;
-  await writeJson(store,key,{state:"running",until:now+15*60*1000},15*60);
-  try {
-    const result=await syncDriveFolderEntries(env,requestUrl);
-    await writeJson(store,key,{state:"ok",until:Date.now()+6*60*60*1000,configured:result.configured},6*60*60);
-  } catch(error) {
-    await writeJson(store,key,{state:"error",until:Date.now()+60*60*1000,message:cleanText(error?.message,180)},60*60);
-  }
-}
 export async function gameAssetsRoute(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/game-assets/, "") || "/";
@@ -1103,7 +1038,6 @@ export async function gameAssetsRoute(request, env) {
     }
 
     if (request.method === "GET" && path === "/catalog") {
-      await maybeAutoSyncDriveFolder(env,url);
       const catalog = await loadCatalog(env, url);
       return responseJson({ ok: true, assets: catalog });
     }
@@ -1267,74 +1201,6 @@ export async function gameAssetsRoute(request, env) {
     if (path.startsWith("/admin/")) {
       if (!await validAdminSession(request, env)) return responseJson({ ok: false, error: "Cần đăng nhập quản trị" }, 401);
 
-      if (request.method === "GET" && path === "/admin/catalog") {
-        return responseJson({ ok: true, assets: await loadCatalog(env, url) });
-      }
-
-      if (request.method === "POST" && path === "/admin/assets/preview") {
-        if (!sameOrigin(request, url)) return responseJson({ ok: false, error: "Yêu cầu không hợp lệ" }, 403);
-        const body = await readBody(request, 4096);
-        if (body.error) return responseJson({ ok: false, error: body.error }, body.status);
-        try {
-          const sourceUrl = allowedSourceUrl(body.value.sourceUrl);
-          if (!sourceUrl) return responseJson({ ok: false, error: "Nguồn này chưa được hỗ trợ" }, 400);
-          const preview = await fetchSourcePage(sourceUrl.href);
-          return responseJson({ ok: true, sourceUrl: sourceUrl.href, sourceTitle: sourceUrl.hostname, ...preview });
-        } catch (error) {
-          return responseJson({ ok: false, error: cleanText(error.message, 180) || "Không đọc được trang nguồn" }, 422);
-        }
-      }
-
-      if (request.method === "POST" && path === "/admin/catalog") {
-        if (!sameOrigin(request, url)) return responseJson({ ok: false, error: "Yêu cầu không hợp lệ" }, 403);
-        const body = await readBody(request, 24000);
-        if (body.error) return responseJson({ ok: false, error: body.error }, body.status);
-        const input = body.value.asset || {};
-        const sourceUrl = allowedSourceUrl(input.sourceUrl);
-        const name = cleanText(input.name, 180);
-        const tags = Array.isArray(input.tags) ? input.tags.map(tag => cleanText(tag, 28)).filter(Boolean).slice(0, 12) : [];
-        const imageUrls = Array.isArray(input.imageUrls)
-          ? [...new Set(input.imageUrls.map(image => sourceImageUrl(image, sourceUrl?.href || "https://assetstore.unity.com/")).filter(Boolean))].slice(0, 12)
-          : [];
-        if (!sourceUrl || !name || !tags.length || !imageUrls.length) {
-          return responseJson({ ok: false, error: "Hãy nhập tên, loại, trang nguồn và chọn ít nhất một ảnh" }, 400);
-        }
-        const catalog = await loadCatalog(env, url);
-        const requestedId = String(input.id || "");
-        if (requestedId && !/^(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(requestedId)) {
-          return responseJson({ ok: false, error: "Mã tài nguyên không hợp lệ" }, 400);
-        }
-        const existing = requestedId ? catalog.find(item => item.id === requestedId) : null;
-        if (requestedId && !existing) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên cần cập nhật" }, 404);
-        const duplicate = catalog.find(item => item.id !== requestedId &&
-          (canonicalSourceKey(item.sourceUrl) === canonicalSourceKey(sourceUrl.href) ||
-           packageLookupKey(item.packageName || item.name) === packageLookupKey(input.packageName || name)));
-        if (duplicate) return responseJson({ ok: false, error: "Tài nguyên này đã có trong thư viện. Hãy chọn tài nguyên đó trong danh sách để cập nhật." }, 409);
-        const id = existing?.id || "a_" + randomToken(9);
-        if (!existing && catalog.some(item => item.id === id)) return responseJson({ ok: false, error: "Mã tài nguyên bị trùng" }, 409);
-        const asset = normalizePublicAsset({
-          id,
-          name,
-          type: cleanText(input.type, 60) || tags[0],
-          tags,
-          sourceTitle: cleanText(input.sourceTitle, 100) || sourceUrl.hostname,
-          sourceUrl: sourceUrl.href,
-          imageUrl: imageUrls[0],
-          imageUrls,
-          packageName: cleanText(input.packageName, 180) || name
-        });
-        const updatedCatalog = existing
-          ? catalog.map(item => item.id === id ? asset : item)
-          : [...catalog, asset];
-        await writeJson(store, PREFIX + "catalog", updatedCatalog);
-        await store.delete(PREFIX+"drive-folder-auto-sync");
-        await maybeAutoSyncDriveFolder(env,url);
-        await store.delete(PREFIX + "source-images:v3:" + id);
-        await store.delete(PREFIX + "source-images:v2:" + id);
-        await store.delete(PREFIX + "source-images:" + id);
-        return responseJson({ ok: true, asset });
-      }
-
       if (request.method === "GET" && path === "/admin/requests") {
         const keys = await listByPrefix(store, PREFIX + "request:");
         const records = await Promise.all(keys.slice(0, 1000).map(key => readJson(store, key.name)));
@@ -1351,14 +1217,6 @@ export async function gameAssetsRoute(request, env) {
           configured: Boolean(await readJson(store, PREFIX + "file:" + asset.id))
         })));
         return responseJson({ ok: true, files });
-      }
-
-      if (request.method === "POST" && path === "/admin/files/sync") {
-        if(!sameOrigin(request,url)) return responseJson({ok:false,error:"Yêu cầu không hợp lệ"},403);
-        try{
-          const synced=await syncDriveFolderEntries(env,url);
-          return responseJson(synced);
-        }catch(error){return responseJson({ok:false,error:cleanText(error.message,220)||"Không thể đồng bộ Google Drive."},502);}
       }
 
       const emailMatch = path.match(/^\/admin\/requests\/([A-Za-z0-9_-]{8,64})\/send-email$/);

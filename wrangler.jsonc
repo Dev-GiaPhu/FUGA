@@ -9,9 +9,6 @@
     { "pattern": "accounts.fgassets.id.vn", "custom_domain": true }
   ],
   "keep_vars": true,
-  "vars": {
-    "GAME_ASSETS_DRIVE_FOLDER_ID": "1ek83cMNxVAXXn10OgWvwr3p6DQymb6Dh"
-  },
   "compatibility_date": "2026-11-15",
   "assets": {
     "directory": "./public/",
@@ -67,5 +64,6 @@
         "max_concurrency": 6
       }
     ]
-  }
+  },
+  "previews": {}
 }

@@ -638,22 +638,9 @@ async function startAdmin() {
   const loginForm = document.querySelector("#admin-login-form");
   const loginMessage = document.querySelector("#admin-login-message");
   const adminMessage = document.querySelector("#admin-message");
-  const fileMessage = document.querySelector("#admin-file-message");
   const requestsTarget = document.querySelector("#admin-requests");
   const fileStatusTarget = document.querySelector("#admin-file-status");
-  const sourceForm = document.querySelector("#admin-asset-form");
-  const sourceAssetSelect = document.querySelector("#source-asset-select");
-  const sourceUrlInput = document.querySelector("#source-url");
-  const sourceNameInput = document.querySelector("#source-name");
-  const sourceTypeInput = document.querySelector("#source-type");
-  const sourceTagsInput = document.querySelector("#source-tags");
-  const sourcePackageInput = document.querySelector("#source-package");
-  const sourceImagesTarget = document.querySelector("#source-image-options");
-  const sourceManualImages = document.querySelector("#source-manual-images");
-  const sourceMessage = document.querySelector("#source-message");
   const oneTimeCodes = new Map();
-  let adminCatalog = [];
-  let sourceTitle = "";
 
   function setLoggedIn(loggedIn) {
     loginPanel.hidden = loggedIn;
@@ -675,14 +662,12 @@ async function startAdmin() {
   }
 
   async function loadAdminData() {
-    const [requestData, fileData, catalogData] = await Promise.all([
+    const [requestData, fileData] = await Promise.all([
       fetchJson("/admin/requests"),
-      fetchJson("/admin/files"),
-      fetchJson("/admin/catalog")
+      fetchJson("/admin/files")
     ]);
     const requests = requestData.requests || [];
     const files = fileData.files || [];
-    adminCatalog = catalogData.assets || [];
     requestsTarget.replaceChildren();
     if (!requests.length) {
       const empty = document.createElement("p");
@@ -692,18 +677,7 @@ async function startAdmin() {
     }
     for (const request of requests) requestsTarget.append(makeRequestRow(request));
 
-    sourceAssetSelect.replaceChildren();
-    const createOption = document.createElement("option");
-    createOption.value = "";
-    createOption.textContent = "Thêm tài nguyên mới";
-    sourceAssetSelect.append(createOption);
     fileStatusTarget.replaceChildren();
-    for (const asset of adminCatalog) {
-      const option = document.createElement("option");
-      option.value = asset.id;
-      option.textContent = asset.name;
-      sourceAssetSelect.append(option);
-    }
     for (const file of files) {
       const row = document.createElement("div");
       row.className = "file-status-row";
@@ -711,44 +685,10 @@ async function startAdmin() {
       name.textContent = file.name;
       const state = document.createElement("span");
       state.className = file.configured ? "file-status-ready" : "file-status-missing";
-      state.textContent = file.configured ? "Sẵn sàng tải" : "Chưa có gói trên Drive";
+      state.textContent = file.configured ? "Sẵn sàng tải" : "Chưa có gói tải";
       row.append(name, state);
       fileStatusTarget.append(row);
     }
-    fillSourceForm(adminCatalog.find(asset => asset.id === sourceAssetSelect.value) || null);
-  }
-
-  function renderSourceImages(urls, selected = []) {
-    sourceImagesTarget.replaceChildren();
-    const unique = [...new Set(urls.filter(Boolean))].slice(0, 24);
-    for (const [index, imageUrl] of unique.entries()) {
-      const label = document.createElement("label");
-      label.className = "source-image-option";
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.value = imageUrl;
-      checkbox.checked = selected.length ? selected.includes(imageUrl) : index < 8;
-      const image = document.createElement("img");
-      image.src = imageUrl;
-      image.alt = "";
-      image.loading = "lazy";
-      image.referrerPolicy = "no-referrer";
-      label.append(checkbox, image);
-      sourceImagesTarget.append(label);
-    }
-  }
-
-  function fillSourceForm(asset) {
-    sourceForm.elements.id.value = asset?.id || "";
-    sourceUrlInput.value = asset?.sourceUrl || "";
-    sourceNameInput.value = asset?.name || "";
-    sourceTypeInput.value = asset?.type || "";
-    sourceTagsInput.value = (asset?.tags || []).join(", ");
-    sourcePackageInput.value = asset?.packageName || "";
-    sourceManualImages.value = (asset?.imageUrls || (asset?.imageUrl ? [asset.imageUrl] : [])).join("\n");
-    sourceTitle = asset?.sourceTitle || "";
-    renderSourceImages(asset?.imageUrls?.length ? asset.imageUrls : asset?.imageUrl ? [asset.imageUrl] : [], asset?.imageUrls || (asset?.imageUrl ? [asset.imageUrl] : []));
-    setMessage(sourceMessage, "");
   }
 
   function makeRequestRow(request) {
@@ -971,94 +911,6 @@ async function startAdmin() {
       setLoggedIn(false);
     }
   });
-  sourceAssetSelect.addEventListener("change", () => {
-    fillSourceForm(adminCatalog.find(asset => asset.id === sourceAssetSelect.value) || null);
-  });
-
-  document.querySelector("#source-preview").addEventListener("click", async event => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    setMessage(sourceMessage, "Đang tìm thông tin và ảnh…");
-    try {
-      const result = await fetchJson("/admin/assets/preview", {
-        method: "POST",
-        body: JSON.stringify({ sourceUrl: sourceUrlInput.value })
-      });
-      sourceTitle = result.sourceTitle || "";
-      if (!sourceNameInput.value || !sourceAssetSelect.value) sourceNameInput.value = result.title || "";
-      renderSourceImages(result.imageUrls || []);
-      sourceManualImages.value = (result.imageUrls || []).join("\n");
-      setMessage(sourceMessage, result.imageUrls?.length
-        ? "Đã tìm thấy " + result.imageUrls.length + " ảnh. Bỏ chọn ảnh không cần dùng rồi lưu."
-        : "Đã mở trang nguồn nhưng chưa tìm thấy ảnh để hiển thị.", result.imageUrls?.length ? "success" : "error");
-    } catch (error) {
-      setMessage(sourceMessage, error.message + " Nếu trang nguồn chặn tự lấy ảnh, hãy dán liên kết ảnh bên dưới.", "error");
-    } finally {
-      button.disabled = false;
-    }
-  });
-
-  sourceForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    const submit = sourceForm.querySelector("button[type=submit]");
-    const selectedImages = [...new Set([
-      ...[...sourceImagesTarget.querySelectorAll("input:checked")].map(input => input.value),
-      ...sourceManualImages.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean)
-    ])].slice(0, 12);
-    if (!sourceNameInput.value.trim() || !sourceTypeInput.value.trim() || !sourceTagsInput.value.trim() || !sourceUrlInput.value.trim()) {
-      setMessage(sourceMessage, "Nhập tên, loại, nhãn và địa chỉ trang nguồn.", "error");
-      return;
-    }
-    if (!selectedImages.length) {
-      setMessage(sourceMessage, "Chọn ảnh hoặc dán ít nhất một liên kết ảnh hợp lệ.", "error");
-      return;
-    }
-    submit.disabled = true;
-    setMessage(sourceMessage, "Đang lưu tài nguyên…");
-    try {
-      const result = await fetchJson("/admin/catalog", {
-        method: "POST",
-        body: JSON.stringify({ asset: {
-          id: sourceForm.elements.id.value,
-          name: sourceNameInput.value,
-          type: sourceTypeInput.value,
-          tags: sourceTagsInput.value.split(",").map(tag => tag.trim()).filter(Boolean),
-          packageName: sourcePackageInput.value || sourceNameInput.value,
-          sourceTitle,
-          sourceUrl: sourceUrlInput.value,
-          imageUrls: selectedImages
-        } })
-      });
-      await loadAdminData();
-      sourceAssetSelect.value = result.asset.id;
-      fillSourceForm(result.asset);
-      setMessage(sourceMessage, "Đã lưu. Ảnh sẽ được làm mới từ trang nguồn khi người xem mở chi tiết.", "success");
-    } catch (error) {
-      setMessage(sourceMessage, error.message, "error");
-    } finally {
-      submit.disabled = false;
-    }
-  });
-
-  document.querySelector("#admin-sync-drive").addEventListener("click", async event => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    setMessage(fileMessage, "Đang dò gói tải trong thư mục Drive riêng…");
-    try {
-      const result = await fetchJson("/admin/files/sync", { method:"POST", body:JSON.stringify({}) });
-      await loadAdminData();
-      const extra = result.unmatched?.length ? " " + result.unmatched.length + " gói chưa có thông tin trong thư viện." : "";
-      setMessage(fileMessage,"Đã tìm thấy " + (result.discovered ?? result.configured) + " gói trong Drive; nối " + result.configured + " tệp với tài nguyên." + extra,result.unmatched?.length ? "error" : "success");
-    } catch (error) {
-      const message = /KV put\(\) limit exceeded for the day/i.test(error.message)
-        ? "Hệ thống lưu trữ đã hết lượt cập nhật trong hôm nay. Hệ thống sẽ tự thử lại khi lượt được làm mới."
-        : error.message;
-      setMessage(fileMessage,message,"error");
-    } finally {
-      button.disabled = false;
-    }
-  });
-
   try {
     const session = await fetchJson("/admin/session");
     setLoggedIn(session.ok === true);
