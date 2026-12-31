@@ -66,6 +66,11 @@ function constantEqual(a, b) {
 }
 function dbFor(env) { return env.FG_ASSET_DB?.prepare ? env.FG_ASSET_DB : null; }
 function nowSec() { return Math.floor(Date.now() / 1000); }
+export function vietnamDayBounds(now = nowSec()) {
+  const offsetSeconds = 7 * 60 * 60;
+  const start = Math.floor((Number(now) + offsetSeconds) / 86400) * 86400 - offsetSeconds;
+  return { start, end: start + 86400 };
+}
 function originAllowed(request) {
   const origin = request.headers.get("Origin");
   return origin && ORIGINS.has(origin);
@@ -121,11 +126,25 @@ async function rateAllowed(db, bucket, limit, windowSeconds) {
 }
 async function clientBucket(request, env, suffix) {
   const ip = String(request.headers.get("CF-Connecting-IP") || "unknown").slice(0, 80);
-  return sha256(String(env.FG_PLATFORM_SECRET || "fg-platform-local") + ":" + ip + ":" + suffix);
+  return sha256((platformSigningSecret(env) || "fg-platform-unconfigured") + ":" + ip + ":" + suffix);
+}
+function platformSigningSecret(env) {
+  const configured = String(env.FG_PLATFORM_SECRET || "").trim();
+  if (configured.length >= 32) return configured;
+  // The Google client secret is already a high-entropy Worker secret. Use it as
+  // a safe fallback so OAuth is not blocked by a missing optional app secret.
+  const googleSecret = String(env.GOOGLE_OAUTH_CLIENT_SECRET || "").trim();
+  return googleSecret.length >= 16 ? googleSecret : "";
+}
+export function googleConfigProblems(env) {
+  const problems = [];
+  if (!String(env.GOOGLE_OAUTH_CLIENT_ID || "").trim()) problems.push("GOOGLE_OAUTH_CLIENT_ID");
+  if (!String(env.GOOGLE_OAUTH_CLIENT_SECRET || "").trim()) problems.push("GOOGLE_OAUTH_CLIENT_SECRET");
+  if (!platformSigningSecret(env)) problems.push("FG_PLATFORM_SECRET hoặc GOOGLE_OAUTH_CLIENT_SECRET (bí mật ứng dụng hợp lệ)");
+  return problems;
 }
 function googleReady(env) {
-  return Boolean(env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET &&
-    String(env.FG_PLATFORM_SECRET || "").length >= 32);
+  return googleConfigProblems(env).length === 0;
 }
 function callbackUrl() { return "https://accounts.fgassets.id.vn/api/platform/oauth/callback"; }
 function safeReturnTo(value) {
@@ -163,7 +182,8 @@ async function readOAuthState(value, secret) {
   } catch { return null; }
 }
 async function oauthStart(request, env) {
-  if (!googleReady(env)) return json({ ok: false, error: "Đăng nhập Google chưa được cấu hình." }, 503);
+  const configProblems = googleConfigProblems(env);
+  if (configProblems.length) return json({ ok: false, error: "Đăng nhập Google chưa sẵn sàng. Cần cấu hình: " + configProblems.join(", ") + "." }, 503);
   const db = dbFor(env);
   if (!db) return json({ ok: false, error: "Tài khoản đang được thiết lập. Vui lòng quay lại sau." }, 503);
   const bucket = await clientBucket(request, env, "oauth-start");
@@ -175,7 +195,7 @@ async function oauthStart(request, env) {
   const transaction = await signedOAuthState({
     state, verifier, next: safeReturnTo(url.searchParams.get("next")),
     expiresAt: Date.now() + 10 * 60 * 1000
-  }, env.FG_PLATFORM_SECRET);
+  }, platformSigningSecret(env));
   const google = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   google.search = new URLSearchParams({
     client_id: env.GOOGLE_OAUTH_CLIENT_ID,
@@ -200,7 +220,7 @@ async function oauthCallback(request, env) {
   const db = dbFor(env);
   if (!db || !googleReady(env)) return Response.redirect("https://accounts.fgassets.id.vn/?login=setup", 303);
   const url = new URL(request.url);
-  const transaction = await readOAuthState(cookie(request, OAUTH_COOKIE), env.FG_PLATFORM_SECRET);
+  const transaction = await readOAuthState(cookie(request, OAUTH_COOKIE), platformSigningSecret(env));
   const state = url.searchParams.get("state") || "";
   const code = url.searchParams.get("code") || "";
   const denied = url.searchParams.has("error");
@@ -338,15 +358,16 @@ async function ensureAssetRow(db, env, assetId, catalogAsset = null) {
   return db.prepare("SELECT * FROM platform_assets WHERE asset_id=?").bind(assetId).first();
 }
 async function activeSubscription(db, userId, now = nowSec()) {
+  const day = vietnamDayBounds(now);
   return db.prepare(
-    "SELECT s.subscription_id,s.plan_id,s.starts_at,s.ends_at,s.quota_bytes,s.used_bytes,s.plan_name,s.access_tier,s.speed_bytes_per_second,s.max_concurrent,COALESCE((SELECT SUM(d.reserved_bytes) FROM platform_active_downloads d WHERE d.subscription_id=s.subscription_id AND d.expires_at>?),0) AS reserved_bytes,(SELECT COUNT(*) FROM platform_active_downloads d WHERE d.subscription_id=s.subscription_id AND d.expires_at>?) AS active_downloads FROM platform_subscriptions s WHERE s.user_id=? AND s.status IN ('active','scheduled') AND s.starts_at<=? AND s.ends_at>? ORDER BY s.ends_at DESC LIMIT 1"
-  ).bind(now, now, userId, now, now).first();
+    "SELECT s.subscription_id,s.plan_id,s.starts_at,s.ends_at,s.quota_bytes,s.used_bytes,s.plan_name,s.access_tier,s.speed_bytes_per_second,s.max_concurrent,s.daily_download_limit,(SELECT COUNT(*) FROM platform_download_events e WHERE e.subscription_id=s.subscription_id AND e.started_at>=? AND e.started_at<? AND (e.outcome='active' OR e.bytes_sent>0)) AS downloads_today,COALESCE((SELECT SUM(d.reserved_bytes) FROM platform_active_downloads d WHERE d.subscription_id=s.subscription_id AND d.expires_at>?),0) AS reserved_bytes,(SELECT COUNT(*) FROM platform_active_downloads d WHERE d.subscription_id=s.subscription_id AND d.expires_at>?) AS active_downloads FROM platform_subscriptions s WHERE s.user_id=? AND s.status IN ('active','scheduled') AND s.starts_at<=? AND s.ends_at>? ORDER BY s.ends_at DESC LIMIT 1"
+  ).bind(day.start, day.end, now, now, userId, now, now).first();
 }
 async function assetAccess(request, env, assetId) {
   const db = dbFor(env);
   if (!db) return json({ ok: false, error: "Hệ thống tài khoản đang thiết lập." }, 503);
   const asset = await ensureAssetRow(db, env, assetId);
-  if (!asset) return json({ ok: false, error: "Chưa có thông tin dung lượng chính xác cho tài nguyên này." }, 404);
+  if (!asset || Number(asset.catalog_visible) === 0) return json({ ok: false, error: "Tài nguyên hiện không có trong thư viện." }, 404);
   const user = await sessionUser(request, env);
   if (!user) return json({ ok: true, authenticated: false, asset: publicAsset(asset) });
   const sub = await activeSubscription(db, user.id);
@@ -355,15 +376,18 @@ async function assetAccess(request, env, assetId) {
   const reservedBytes = Number(sub.reserved_bytes) || 0;
   const remainingBytes = Math.max(0, Number(sub.quota_bytes) - usedBytes - reservedBytes);
   const fits = Number(asset.size_bytes) <= remainingBytes;
+  const dailyLimit = Number(sub.daily_download_limit) || 0;
+  const downloadsToday = Number(sub.downloads_today) || 0;
   let reason = "";
   if (asset.distribution_status !== "allowed") reason = "rights_unverified";
   else if (Number(asset.required_tier) > Number(sub.access_tier)) reason = "tier_locked";
+  else if (downloadsToday >= dailyLimit) reason = "daily_limit";
   else if (!fits) reason = "quota_exceeded";
   else if (Number(sub.active_downloads || 0) >= Number(sub.max_concurrent || 1)) reason = "concurrency_limit";
   return json({
     ok: true, authenticated: true, eligible: !reason, reason,
     asset: publicAsset(asset),
-    subscription: { id: sub.subscription_id, plan: sub.plan_name, endsAt: sub.ends_at, quotaBytes: sub.quota_bytes, usedBytes, reservedBytes, remainingBytes, accessTier: sub.access_tier, speedBytesPerSecond: sub.speed_bytes_per_second, activeDownloads: Number(sub.active_downloads || 0), maxConcurrent: Number(sub.max_concurrent || 1) }
+    subscription: { id: sub.subscription_id, plan: sub.plan_name, endsAt: sub.ends_at, quotaBytes: sub.quota_bytes, usedBytes, reservedBytes, remainingBytes, accessTier: sub.access_tier, speedBytesPerSecond: sub.speed_bytes_per_second, activeDownloads: Number(sub.active_downloads || 0), maxConcurrent: Number(sub.max_concurrent || 1), dailyDownloadLimit: dailyLimit, downloadsToday }
   });
 }
 function publicAsset(row) {
@@ -387,6 +411,14 @@ export function checkSubscriptionDownloadCapacity({ usedBytes, reservedBytes, si
   if (used + reserved + size > quota) return { ok: false, reason: "quota_exceeded" };
   return { ok: true, remainingBytes: quota - used - reserved - size };
 }
+export function checkDailyDownloadLimit({ downloadsToday, dailyDownloadLimit }) {
+  const used = Number(downloadsToday);
+  const limit = Number(dailyDownloadLimit);
+  if (!Number.isInteger(used) || !Number.isInteger(limit) || used < 0 || limit < 1 || limit > 100)
+    return { ok: false, reason: "invalid_limits", remaining: 0 };
+  if (used >= limit) return { ok: false, reason: "daily_limit", remaining: 0 };
+  return { ok: true, remaining: limit - used };
+}
 
 async function newDownloadTicket(request, env, assetId) {
   const db = dbFor(env);
@@ -397,11 +429,13 @@ async function newDownloadTicket(request, env, assetId) {
   const bucket = await clientBucket(request, env, "download-ticket-" + user.id);
   if (!await rateAllowed(db, bucket, 20, 900)) return json({ ok: false, error: "Bạn tạo quá nhiều lượt tải. Hãy chờ một lúc." }, 429);
   const asset = await ensureAssetRow(db, env, assetId);
-  if (!asset) return json({ ok: false, error: "Chưa có dung lượng chính xác cho tài nguyên này." }, 404);
+  if (!asset || Number(asset.catalog_visible) === 0) return json({ ok: false, error: "Tài nguyên hiện không có trong thư viện." }, 404);
   if (asset.distribution_status !== "allowed") return json({ ok: false, error: "Tài nguyên này chưa được xác nhận quyền phân phối." }, 403);
   const sub = await activeSubscription(db, user.id);
   if (!sub) return json({ ok: false, error: "Hãy chọn gói thành viên còn hiệu lực." }, 403);
   if (Number(asset.required_tier) > Number(sub.access_tier)) return json({ ok: false, error: "Tài nguyên này thuộc hạng cao hơn gói hiện tại." }, 403);
+  const dailyCapacity = checkDailyDownloadLimit({ downloadsToday: sub.downloads_today, dailyDownloadLimit: sub.daily_download_limit });
+  if (!dailyCapacity.ok) return json({ ok: false, error: "Bạn đã dùng hết " + Number(sub.daily_download_limit) + " lượt tải của hôm nay. Hạn mức sẽ làm mới lúc 00:00 (giờ Việt Nam)." }, 429);
   const reservations = await db.prepare("SELECT COALESCE(SUM(reserved_bytes),0) AS bytes,COUNT(*) AS active_count FROM platform_active_downloads WHERE subscription_id=? AND expires_at>?")
     .bind(sub.subscription_id, nowSec()).first();
   const capacity = checkSubscriptionDownloadCapacity({
@@ -466,8 +500,8 @@ async function createPaymentOrder(request, env) {
   const desc = "FG" + randomToken(6).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
   const returnUrl = "https://accounts.fgassets.id.vn/?payment=return&orderCode=" + orderCode;
   const cancelUrl = "https://accounts.fgassets.id.vn/?payment=cancel&orderCode=" + orderCode;
-  await db.prepare("INSERT INTO platform_subscription_orders(order_id,request_key,order_code,user_id,plan_id,plan_name,duration_seconds,quota_bytes,speed_bytes_per_second,access_tier,max_concurrent,amount_vnd,terms_version,terms_accepted_at,status,provider,created_at,expires_at,paid_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending','payos',?,?,NULL,?)")
-    .bind(orderId, requestKey, orderCode, user.id, planId, plan.name, plan.duration_seconds, plan.quota_bytes, plan.speed_bytes_per_second, plan.access_tier, plan.max_concurrent, amount, TERMS_VERSION, now, now, expiresAt, now).run();
+  await db.prepare("INSERT INTO platform_subscription_orders(order_id,request_key,order_code,user_id,plan_id,plan_name,duration_seconds,quota_bytes,speed_bytes_per_second,access_tier,max_concurrent,daily_download_limit,amount_vnd,terms_version,terms_accepted_at,status,provider,created_at,expires_at,paid_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending','payos',?,?,NULL,?)")
+    .bind(orderId, requestKey, orderCode, user.id, planId, plan.name, plan.duration_seconds, plan.quota_bytes, plan.speed_bytes_per_second, plan.access_tier, plan.max_concurrent, plan.daily_download_limit, amount, TERMS_VERSION, now, now, expiresAt, now).run();
   const signedText = "amount=" + amount + "&cancelUrl=" + cancelUrl + "&description=" + desc + "&orderCode=" + orderCode + "&returnUrl=" + returnUrl;
   const signature = [...await hmac(signedText, env.PAYOS_CHECKSUM_KEY)].map(x => x.toString(16).padStart(2, "0")).join("");
   let response;
@@ -529,7 +563,7 @@ async function paymentWebhook(request, env) {
     await db.batch([
       db.prepare("UPDATE platform_subscription_orders SET status='paid',provider_reference=?,paid_at=?,updated_at=? WHERE order_code=? AND amount_vnd=? AND status IN ('pending','expired')").bind(providerRef, now, now, orderCode, amount),
       db.prepare("INSERT OR IGNORE INTO platform_subscription_transactions(transaction_id,order_id,user_id,kind,amount_vnd,provider_reference,created_at,note) SELECT ?,order_id,user_id,'payment',amount_vnd,?, ?, 'Thanh toán PayOS đã xác minh' FROM platform_subscription_orders WHERE order_code=? AND status='paid' AND amount_vnd=?").bind(transactionId, providerRef, now, orderCode, amount),
-      db.prepare("WITH pending AS (SELECT o.user_id,o.plan_id,o.order_id,o.plan_name,o.quota_bytes,o.duration_seconds,o.speed_bytes_per_second,o.access_tier,o.max_concurrent,MAX(?,COALESCE((SELECT MAX(s.ends_at) FROM platform_subscriptions s WHERE s.user_id=o.user_id AND s.status IN ('active','scheduled') AND s.ends_at>? ),?)) AS starts_at FROM platform_subscription_orders o WHERE o.order_code=? AND o.status='paid' AND o.amount_vnd=?) INSERT OR IGNORE INTO platform_subscriptions(subscription_id,user_id,plan_id,order_id,plan_name,status,starts_at,ends_at,quota_bytes,used_bytes,speed_bytes_per_second,access_tier,max_concurrent,created_at,revoked_at) SELECT ?,user_id,plan_id,order_id,plan_name,CASE WHEN starts_at>? THEN 'scheduled' ELSE 'active' END,starts_at,starts_at+duration_seconds,quota_bytes,0,speed_bytes_per_second,access_tier,max_concurrent,?,NULL FROM pending").bind(now, now, now, orderCode, amount, subscriptionId, now, now),
+      db.prepare("WITH pending AS (SELECT o.user_id,o.plan_id,o.order_id,o.plan_name,o.quota_bytes,o.duration_seconds,o.speed_bytes_per_second,o.access_tier,o.max_concurrent,o.daily_download_limit,MAX(?,COALESCE((SELECT MAX(s.ends_at) FROM platform_subscriptions s WHERE s.user_id=o.user_id AND s.status IN ('active','scheduled') AND s.ends_at>? ),?)) AS starts_at FROM platform_subscription_orders o WHERE o.order_code=? AND o.status='paid' AND o.amount_vnd=?) INSERT OR IGNORE INTO platform_subscriptions(subscription_id,user_id,plan_id,order_id,plan_name,status,starts_at,ends_at,quota_bytes,used_bytes,speed_bytes_per_second,access_tier,max_concurrent,daily_download_limit,created_at,revoked_at) SELECT ?,user_id,plan_id,order_id,plan_name,CASE WHEN starts_at>? THEN 'scheduled' ELSE 'active' END,starts_at,starts_at+duration_seconds,quota_bytes,0,speed_bytes_per_second,access_tier,max_concurrent,daily_download_limit,?,NULL FROM pending").bind(now, now, now, orderCode, amount, subscriptionId, now, now),
       db.prepare("INSERT OR IGNORE INTO platform_subscription_webhook_receipts(receipt_id,order_code,provider_reference,signature_valid,matched_order_id,outcome,received_at) VALUES(?,?,?,1,?,'processed',?)").bind("w_" + randomToken(12), orderCode, providerRef, order.order_id, now)
     ]);
   } catch (error) {
@@ -579,22 +613,24 @@ async function adminRoute(request, env, user, path) {
     const speed = Number(v.speedBytesPerSecond);
     const tier = Number(v.accessTier);
     const parallel = Number(v.maxConcurrent);
+    const dailyLimit = Number(v.dailyDownloadLimit);
     if (name.length < 2 || !description || !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 365 ||
         !cleanText(v.reason, 500) || !Number.isSafeInteger(price) || price < 1000 || price > 100000000 ||
         !Number.isSafeInteger(quota) || quota < 1 || quota > 1024 ** 4 ||
         !Number.isSafeInteger(speed) || speed < 128 * 1024 || speed > 512 * 1024 * 1024 ||
-        !Number.isInteger(tier) || tier < 1 || tier > 4 || !Number.isInteger(parallel) || parallel < 1 || parallel > 8)
+        !Number.isInteger(tier) || tier < 1 || tier > 4 || !Number.isInteger(parallel) || parallel < 1 || parallel > 8 ||
+        !Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 100)
       return json({ ok: false, error: "Tên, thời hạn, giá hoặc giới hạn gói chưa hợp lệ; hãy kiểm tra các trường và nhập lý do." }, 400);
     if (v.enabled === true) {
-      const eligible = await db.prepare("SELECT COUNT(*) AS n FROM platform_assets WHERE distribution_status='allowed' AND required_tier<=?").bind(tier).first();
+      const eligible = await db.prepare("SELECT COUNT(*) AS n FROM platform_assets WHERE catalog_visible=1 AND distribution_status='allowed' AND required_tier<=?").bind(tier).first();
       if (!Number(eligible?.n || 0)) return json({ ok: false, error: "Chưa thể mở gói: cần có ít nhất một tài nguyên đã xác minh quyền phân phối trong phạm vi hạng này." }, 409);
     }
     const exists = await db.prepare("SELECT 1 AS yes FROM platform_subscription_plans WHERE plan_id=?").bind(planMatch[1]).first();
     if (!exists) return json({ ok: false, error: "Không tìm thấy gói." }, 404);
     await db.batch([
-      db.prepare("UPDATE platform_subscription_plans SET name=?,description=?,duration_seconds=?,price_vnd=?,quota_bytes=?,speed_bytes_per_second=?,access_tier=?,max_concurrent=?,enabled=?,updated_at=? WHERE plan_id=?")
-        .bind(name, description, durationSeconds, price, quota, speed, tier, parallel, v.enabled === true ? 1 : 0, nowSec(), planMatch[1]),
-      adminAuditStatement(db, user, "plan.updated", "plan", planMatch[1], v.reason, { name, description, durationSeconds, price, quota, speed, tier, parallel, enabled: v.enabled === true })
+      db.prepare("UPDATE platform_subscription_plans SET name=?,description=?,duration_seconds=?,price_vnd=?,quota_bytes=?,speed_bytes_per_second=?,access_tier=?,max_concurrent=?,daily_download_limit=?,enabled=?,updated_at=? WHERE plan_id=?")
+        .bind(name, description, durationSeconds, price, quota, speed, tier, parallel, dailyLimit, v.enabled === true ? 1 : 0, nowSec(), planMatch[1]),
+      adminAuditStatement(db, user, "plan.updated", "plan", planMatch[1], v.reason, { name, description, durationSeconds, price, quota, speed, tier, parallel, dailyLimit, enabled: v.enabled === true })
     ]);
     return json({ ok: true });
   }
@@ -622,7 +658,12 @@ async function adminRoute(request, env, user, path) {
     }
     if (sizeUpdates.length) await db.batch(sizeUpdates);
     const result = await db.prepare("SELECT * FROM platform_assets ORDER BY category,asset_id").all();
-    return json({ ok: true, categories: ASSET_CATEGORIES, assets: result.results || [] });
+    const catalogById = new Map(catalog.map(asset => [String(asset?.id || ""), asset]));
+    const assets = (result.results || []).map(row => {
+      const item = catalogById.get(String(row.asset_id));
+      return { ...row, catalog_name: cleanText(item?.name, 180), package_name: cleanText(item?.packageName, 180) };
+    });
+    return json({ ok: true, categories: ASSET_CATEGORIES, assets });
   }
   const assetMatch = path.match(/^\/admin\/assets\/([0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/);
   if (request.method === "POST" && assetMatch) {
@@ -633,20 +674,22 @@ async function adminRoute(request, env, user, path) {
     const tier = Number(v.requiredTier);
     const rights = cleanText(v.rightsReference, 500);
     const status = String(v.distributionStatus || "");
+    const catalogVisible = typeof v.catalogVisible === "boolean" ? (v.catalogVisible ? 1 : 0) : null;
     const autoSize = v.autoSize === true;
     const catalogAsset = autoSize ? await getCatalogAsset(env, assetMatch[1]) : null;
     const size = autoSize ? Number(catalogAsset?.sizeBytes || 0) : Number(v.sizeBytes);
     if (!ASSET_CATEGORIES.includes(category) || !Number.isInteger(tier) || tier < 1 || tier > 4 ||
         !Number.isSafeInteger(size) || size <= 0 || !cleanText(v.reason, 500) ||
+        (v.catalogVisible !== undefined && typeof v.catalogVisible !== "boolean") ||
         !["unverified", "allowed", "blocked"].includes(status) || (status === "allowed" && !rights))
       return json({ ok: false, error: "Cần chọn loại, hạng, dung lượng và lý do. Tài nguyên được phép phân phối phải có ghi chú quyền." }, 400);
     const exists = await db.prepare("SELECT 1 AS yes FROM platform_assets WHERE asset_id=?").bind(assetMatch[1]).first();
     if (!exists) return json({ ok: false, error: "Không tìm thấy tài nguyên." }, 404);
     const now = nowSec();
     await db.batch([
-      db.prepare("UPDATE platform_assets SET category=?,required_tier=?,size_bytes=?,size_override=?,distribution_status=?,rights_reference=?,checked_by=?,checked_at=?,updated_at=? WHERE asset_id=?")
-        .bind(category, tier, size, autoSize ? 0 : 1, status, rights, user.id, now, now, assetMatch[1]),
-      adminAuditStatement(db, user, "asset.access.updated", "asset", assetMatch[1], v.reason, { category, tier, size, autoSize, status })
+      db.prepare("UPDATE platform_assets SET category=?,required_tier=?,size_bytes=?,size_override=?,distribution_status=?,rights_reference=?,catalog_visible=COALESCE(?,catalog_visible),checked_by=?,checked_at=?,updated_at=? WHERE asset_id=?")
+        .bind(category, tier, size, autoSize ? 0 : 1, status, rights, catalogVisible, user.id, now, now, assetMatch[1]),
+      adminAuditStatement(db, user, "asset.access.updated", "asset", assetMatch[1], v.reason, { category, tier, size, autoSize, status, catalogVisible })
     ]);
     return json({ ok: true });
   }
@@ -722,10 +765,11 @@ export async function consumeSubscriptionDownloadTicket(db, token, assetId) {
   if (!db?.prepare || !token || String(token).length > 160) return null;
   const hash = await sha256(token);
   const now = nowSec();
+  const day = vietnamDayBounds(now);
   const downloadId = "d_" + randomToken(12);
   try {
     await db.batch([
-      db.prepare("UPDATE platform_download_tickets SET used_at=?,download_id=? WHERE ticket_hash=? AND asset_id=? AND used_at IS NULL AND expires_at>? AND EXISTS(SELECT 1 FROM platform_subscriptions s JOIN platform_assets a ON a.asset_id=platform_download_tickets.asset_id WHERE s.subscription_id=platform_download_tickets.subscription_id AND s.user_id=platform_download_tickets.user_id AND s.status IN ('active','scheduled') AND s.starts_at<=? AND s.ends_at>? AND s.access_tier>=a.required_tier AND a.distribution_status='allowed' AND s.used_bytes+COALESCE((SELECT SUM(d.reserved_bytes) FROM platform_active_downloads d WHERE d.subscription_id=s.subscription_id AND d.expires_at>?),0)+a.size_bytes<=s.quota_bytes AND (SELECT COUNT(*) FROM platform_active_downloads d WHERE d.subscription_id=s.subscription_id AND d.expires_at>?)<s.max_concurrent)").bind(now, downloadId, hash, String(assetId), now, now, now, now, now),
+      db.prepare("UPDATE platform_download_tickets SET used_at=?,download_id=? WHERE ticket_hash=? AND asset_id=? AND used_at IS NULL AND expires_at>? AND EXISTS(SELECT 1 FROM platform_subscriptions s JOIN platform_assets a ON a.asset_id=platform_download_tickets.asset_id WHERE s.subscription_id=platform_download_tickets.subscription_id AND s.user_id=platform_download_tickets.user_id AND s.status IN ('active','scheduled') AND s.starts_at<=? AND s.ends_at>? AND s.access_tier>=a.required_tier AND a.catalog_visible=1 AND a.distribution_status='allowed' AND s.used_bytes+COALESCE((SELECT SUM(d.reserved_bytes) FROM platform_active_downloads d WHERE d.subscription_id=s.subscription_id AND d.expires_at>?),0)+a.size_bytes<=s.quota_bytes AND (SELECT COUNT(*) FROM platform_active_downloads d WHERE d.subscription_id=s.subscription_id AND d.expires_at>?)<s.max_concurrent AND (SELECT COUNT(*) FROM platform_download_events e WHERE e.subscription_id=s.subscription_id AND e.started_at>=? AND e.started_at<? AND (e.outcome='active' OR e.bytes_sent>0))<s.daily_download_limit)").bind(now, downloadId, hash, String(assetId), now, now, now, now, now, day.start, day.end),
       db.prepare("INSERT OR IGNORE INTO platform_download_events(download_id,user_id,subscription_id,asset_id,bytes_sent,started_at,finished_at,outcome) SELECT ?,user_id,subscription_id,asset_id,0,?,NULL,'active' FROM platform_download_tickets WHERE ticket_hash=? AND download_id=?").bind(downloadId, now, hash, downloadId),
       db.prepare("INSERT INTO platform_active_downloads(download_id,user_id,subscription_id,reserved_bytes,expires_at) SELECT ?,t.user_id,t.subscription_id,a.size_bytes,? FROM platform_download_tickets t JOIN platform_assets a ON a.asset_id=t.asset_id WHERE t.ticket_hash=? AND t.download_id=?").bind(downloadId, now + 2 * 60 * 60, hash, downloadId)
     ]);
@@ -845,7 +889,7 @@ export async function platformRoute(request, env, ctx) {
   if (!db) return withCors(json({ ok: false, error: "Hệ thống tài khoản đang thiết lập." }, 503), request);
   if (request.method === "POST" && !requireOrigin(request)) return withCors(json({ ok: false, error: "Yêu cầu không hợp lệ." }, 403), request);
   if (request.method === "GET" && path === API + "/plans") {
-    const result = await db.prepare("SELECT p.plan_id,p.name,p.description,p.duration_seconds,p.price_vnd,p.quota_bytes,p.speed_bytes_per_second,p.access_tier,p.max_concurrent,p.enabled,p.display_order,(SELECT COUNT(*) FROM platform_assets a WHERE a.distribution_status='allowed' AND a.required_tier<=p.access_tier) AS available_assets FROM platform_subscription_plans p ORDER BY p.display_order").all();
+    const result = await db.prepare("SELECT p.plan_id,p.name,p.description,p.duration_seconds,p.price_vnd,p.quota_bytes,p.speed_bytes_per_second,p.access_tier,p.max_concurrent,p.daily_download_limit,p.enabled,p.display_order,(SELECT COUNT(*) FROM platform_assets a WHERE a.catalog_visible=1 AND a.distribution_status='allowed' AND a.required_tier<=p.access_tier) AS available_assets FROM platform_subscription_plans p ORDER BY p.display_order").all();
     return withCors(json({ ok: true, plans: result.results || [] }), request);
   }
   if (request.method === "GET" && path === API + "/asset-catalog") {
@@ -857,13 +901,14 @@ export async function platformRoute(request, env, ctx) {
       const items = catalog.slice(0, 500).filter(item => /^(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(String(item?.id || "")));
       if (!items.length) return withCors(json({ ok: true, assets: [] }), request);
       const ids = items.map(item => String(item.id));
-      const rows = await db.prepare("SELECT asset_id,category,required_tier,size_bytes,size_override,distribution_status FROM platform_assets WHERE asset_id IN (" + ids.map(() => "?").join(",") + ")")
+      const rows = await db.prepare("SELECT asset_id,category,required_tier,size_bytes,size_override,distribution_status,catalog_visible FROM platform_assets WHERE asset_id IN (" + ids.map(() => "?").join(",") + ")")
         .bind(...ids).all();
       const saved = new Map((rows.results || []).map(row => [String(row.asset_id), row]));
       const sizeUpdates = [];
       const assets = items.map(item => {
         const id = String(item.id);
         const row = saved.get(id);
+        if (row && Number(row.catalog_visible) === 0) return null;
         const syncedSize = Number(item.sizeBytes);
         if (row) {
           // The Sheet sync owns the file size unless an administrator explicitly
@@ -888,7 +933,7 @@ export async function platformRoute(request, env, ctx) {
         };
       });
       if (sizeUpdates.length) await db.batch(sizeUpdates);
-      return withCors(json({ ok: true, assets }), request);
+      return withCors(json({ ok: true, assets: assets.filter(Boolean) }), request);
     } catch {
       return withCors(json({ ok: false, error: "Chưa lấy được hạng và dung lượng tài nguyên." }, 503), request);
     }
@@ -896,8 +941,10 @@ export async function platformRoute(request, env, ctx) {
   if (request.method === "GET" && path === API + "/me") {
     const user = await sessionUser(request, env);
     if (!user) return withCors(json({ ok: true, authenticated: false }), request);
+    const now = nowSec();
+    const day = vietnamDayBounds(now);
     const [subscription, orders, downloads] = await Promise.all([
-      db.prepare("SELECT s.subscription_id,s.plan_id,s.plan_name,CASE WHEN s.starts_at<=? THEN 'active' ELSE 'scheduled' END AS status,s.starts_at,s.ends_at,s.quota_bytes,s.used_bytes,s.access_tier,s.speed_bytes_per_second,s.max_concurrent,COALESCE((SELECT SUM(d.reserved_bytes) FROM platform_active_downloads d WHERE d.subscription_id=s.subscription_id AND d.expires_at>?),0) AS reserved_bytes FROM platform_subscriptions s WHERE s.user_id=? AND s.status IN ('active','scheduled') AND s.ends_at>? ORDER BY s.starts_at LIMIT 10").bind(nowSec(), nowSec(), user.id, nowSec()).all(),
+      db.prepare("SELECT s.subscription_id,s.plan_id,s.plan_name,CASE WHEN s.starts_at<=? THEN 'active' ELSE 'scheduled' END AS status,s.starts_at,s.ends_at,s.quota_bytes,s.used_bytes,s.access_tier,s.speed_bytes_per_second,s.max_concurrent,s.daily_download_limit,(SELECT COUNT(*) FROM platform_download_events e WHERE e.subscription_id=s.subscription_id AND e.started_at>=? AND e.started_at<? AND (e.outcome='active' OR e.bytes_sent>0)) AS downloads_today,COALESCE((SELECT SUM(d.reserved_bytes) FROM platform_active_downloads d WHERE d.subscription_id=s.subscription_id AND d.expires_at>?),0) AS reserved_bytes FROM platform_subscriptions s WHERE s.user_id=? AND s.status IN ('active','scheduled') AND s.ends_at>? ORDER BY s.starts_at LIMIT 10").bind(now, day.start, day.end, now, user.id, now).all(),
       userOrders(db, user.id),
       db.prepare("SELECT asset_id,bytes_sent,started_at,finished_at,outcome FROM platform_download_events WHERE user_id=? ORDER BY started_at DESC LIMIT 20").bind(user.id).all()
     ]);
@@ -917,7 +964,8 @@ export async function platformRoute(request, env, ctx) {
     return withCors(json({ ok: true, authenticated: true, user: { email: user.email, name: user.name }, subscription: subscription ? {
       plan: subscription.plan_name, endsAt: subscription.ends_at, quotaBytes: subscription.quota_bytes,
       usedBytes: subscription.used_bytes, reservedBytes: subscription.reserved_bytes, remainingBytes: Math.max(0, Number(subscription.quota_bytes) - Number(subscription.used_bytes) - Number(subscription.reserved_bytes || 0)), accessTier: subscription.access_tier,
-      speedBytesPerSecond: subscription.speed_bytes_per_second, maxConcurrent: subscription.max_concurrent
+      speedBytesPerSecond: subscription.speed_bytes_per_second, maxConcurrent: subscription.max_concurrent,
+      dailyDownloadLimit: subscription.daily_download_limit, downloadsToday: subscription.downloads_today
     } : null }), request);
   }
   if (request.method === "POST" && path === API + "/download-ticket") {
