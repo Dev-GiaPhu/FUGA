@@ -472,6 +472,7 @@ async function init() {
     updateThemeButton();
   });
   const params = new URLSearchParams(window.location.search);
+  const loginStatus = params.get("login");
   const loginNext = params.get("next") || window.location.href;
   $("#login").addEventListener("click", () => {
     window.location.assign(API + "/oauth/start?next=" + encodeURIComponent(loginNext));
@@ -503,8 +504,6 @@ async function init() {
     } catch (error) { showNotice(error.message, true); }
     finally { button.disabled = false; }
   });
-  if (params.get("login") === "setup") showNotice("Đăng nhập Google đang chờ cấu hình.");
-  else if (params.get("login")) showNotice("Chưa thể hoàn tất đăng nhập. Hãy thử lại hoặc liên hệ hỗ trợ.", true);
   if (params.get("payment") === "return") showNotice("Đã quay lại từ cổng thanh toán. Hệ thống sẽ cập nhật gói sau khi xác minh giao dịch.");
   if (params.get("payment") === "cancel") showNotice("Bạn đã hủy tại trang thanh toán. Đơn chưa được xác nhận.");
   try {
@@ -523,6 +522,25 @@ async function init() {
       state.subscriptions = me.subscriptions || [];
       state.orders = me.orders || [];
       state.downloads = me.downloads || [];
+    }
+    if (loginStatus) {
+      if (me.authenticated) {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("login");
+        window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      } else {
+        const loginMessage = loginStatus === "setup"
+          ? "Đăng nhập Google đang chờ cấu hình."
+          : loginStatus === "unverified"
+            ? "Google chưa xác nhận địa chỉ email này. Hãy thử tài khoản Gmail đã xác minh."
+            : loginStatus === "blocked"
+              ? "Tài khoản này hiện chưa thể đăng nhập. Vui lòng liên hệ hỗ trợ."
+              : "Chưa thể hoàn tất đăng nhập. Hãy thử lại hoặc liên hệ hỗ trợ.";
+        showNotice(loginMessage, loginStatus !== "setup");
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("login");
+        window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      }
     }
     renderPlans();
     renderMembership();
