@@ -90,7 +90,9 @@ function tierName(value) {
     "Toàn bộ nhóm, gồm mẫu game"
   ];
   const tier = Number(value);
-  return names[tier - 1] || ("Hạng " + (tier || "—"));
+  return tier >= 1 && tier <= names.length
+    ? "Hạng " + tier + " · " + names[tier - 1]
+    : ("Hạng " + (tier || "—"));
 }
 
 function planDurationLabel(plan) {
