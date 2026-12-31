@@ -532,7 +532,7 @@ function startCatalog() {
     const ready = available.has(asset.id);
     const availability = document.createElement("span");
     availability.className = "availability-label" + (ready ? " is-ready" : "");
-    availability.textContent = ready ? "Tệp sẵn sàng" : "Đang cập nhật tệp";
+    availability.textContent = ready ? "Đã đồng bộ tệp" : "Đang cập nhật tệp";
     const details = document.createElement("span");
     details.className = "card-open-label";
     details.textContent = "Xem chi tiết";
