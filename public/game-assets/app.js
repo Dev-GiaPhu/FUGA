@@ -316,6 +316,8 @@ function startCatalog() {
       detailPlan.textContent = "Chưa thể xác định gói";
     } else if (plansCatalogState !== "loaded") {
       detailPlan.textContent = "Chưa tải được danh sách gói";
+    } else if (!plans.some(plan => Number(plan.enabled) === 1)) {
+      detailPlan.textContent = plans.length ? "Các gói chưa mở bán" : "Chưa có gói phù hợp";
     } else {
       detailPlan.textContent = "Chưa có gói đáp ứng hạng và dung lượng";
     }
