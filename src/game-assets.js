@@ -990,6 +990,7 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
         tags:category?[...new Set([...(old.tags||[]),...category.split(/[,|/]/).map(x=>cleanText(x,28)).filter(Boolean)])]:old.tags,
         packageName:old.packageName||packageName,sourceUrl:source?.href||old.sourceUrl,
         sourceTitle:cleanText(entry.sourceTitle,100)||old.sourceTitle,imageUrl:cover||old.imageUrl,imageUrls:images,
+        sizeBytes:Number(entry.sizeBytes)>0?Number(entry.sizeBytes):old.sizeBytes,
         contributor:Object.prototype.hasOwnProperty.call(entry,"contributor")?cleanText(entry.contributor,100):old.contributor});
       if(!asset){unmatched.push(packageName||name);continue;}
       next[index]=asset; changed=changed||JSON.stringify(asset)!==JSON.stringify(old);
@@ -999,6 +1000,7 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
       asset=normalizePublicAsset({id:"a_"+randomToken(9),name,packageName:packageName||name,
         type:tags[0]||"Tài nguyên game",tags:tags.length?tags:["Tài nguyên game"],
         sourceTitle:cleanText(entry.sourceTitle,100)||source.hostname,sourceUrl:source.href,imageUrl:cover,imageUrls:[cover],
+        sizeBytes:Number(entry.sizeBytes)>0?Number(entry.sizeBytes):0,
         contributor:cleanText(entry.contributor,100)});
       if(!asset){unmatched.push(packageName||name);continue;}
       next.push(asset);created++;changed=true;
@@ -1010,8 +1012,7 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
   for (const [id, fileId] of assignments) {
     const asset = assetById.get(String(id));
     if (Number.isSafeInteger(Number(asset?.sizeBytes)) && Number(asset.sizeBytes) > 0) continue;
-    const current = await readJson(store, PREFIX + "file:" + id);
-    if (current?.fileId !== fileId) sizeCandidates.push({ id, fileId });
+    sizeCandidates.push({ id, fileId });
   }
   let measured = 0;
   if (sizeCandidates.length && googleDriveProxyConfigured(env)) {
