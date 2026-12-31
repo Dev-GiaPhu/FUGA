@@ -633,7 +633,7 @@ async function fetchSourcePage(value) {
   }
   return page;
 }
-function normalizePublicAsset(value) {
+export function normalizePublicAsset(value) {
   if (!value || typeof value !== "object") return null;
   const id = String(value.id || "");
   if (!/^(?:[0-9]{1,4}|a_[A-Za-z0-9_-]{8,32})$/.test(id)) return null;
@@ -929,7 +929,7 @@ function canonicalSourceKey(value) {
   for (const [key, value] of query) url.searchParams.append(key, value);
   return url.hostname + url.pathname + url.search;
 }
-async function dedupeCatalog(assets, store) {
+export async function dedupeCatalog(assets, store) {
   const groups = new Map();
   for (const asset of assets) {
     const sourceKey = canonicalSourceKey(asset.sourceUrl);
