@@ -290,11 +290,9 @@ function startCatalog() {
 
   function showAssetMetadata(metadata) {
     if (!metadata) {
-      detailTier.textContent = "Chưa có dữ liệu";
-      detailSize.textContent = "Chưa có số liệu";
-      detailPlan.textContent = plans.some(plan => Number(plan.enabled) === 1 && Number(plan.price_vnd) >= 1000)
-        ? "Chưa thể xác định gói"
-        : "Chưa có gói đang mở bán";
+      detailTier.textContent = "Chưa được đồng bộ";
+      detailSize.textContent = "Chưa được đồng bộ";
+      detailPlan.textContent = "Chưa thể chọn gói";
       return;
     }
     detailTier.textContent = tierName(metadata.requiredTier);
@@ -328,7 +326,21 @@ function startCatalog() {
       });
       return;
     }
-    if (metadata?.distributionStatus && metadata.distributionStatus !== "allowed") {
+    const requiredTier = Number(metadata?.requiredTier);
+    const sizeBytes = Number(metadata?.sizeBytes);
+    if (!Number.isInteger(requiredTier) || requiredTier < 1 || requiredTier > 4 ||
+        !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) {
+      detailFileStatus.textContent = "Thiếu thông tin tải";
+      setDownloadState({
+        heading: "Chưa thể chọn gói",
+        help: "Hạng hoặc dung lượng chưa được đồng bộ đầy đủ. Hãy quay lại sau khi thông tin tài nguyên được cập nhật.",
+        button: "Chưa đủ thông tin",
+        disabled: true,
+        action: "disabled"
+      });
+      return;
+    }
+    if (metadata.distributionStatus !== "allowed") {
       detailFileStatus.textContent = "Chưa mở phân phối";
       setDownloadState({
         heading: "Tệp đang được kiểm tra",
@@ -420,7 +432,7 @@ function startCatalog() {
     detailSource.href = asset.sourceUrl;
     detailTier.textContent = "Đang kiểm tra";
     detailSize.textContent = "Đang kiểm tra";
-    detailFileStatus.textContent = available.has(asset.id) ? "Tệp đã sẵn sàng" : "Đang cập nhật tệp";
+    detailFileStatus.textContent = available.has(asset.id) ? "Đã đồng bộ tệp" : "Đang cập nhật tệp";
     detailPlan.textContent = "Đang kiểm tra gói";
     const initialMetadata = accessMetadata.get(String(asset.id));
     if (initialMetadata) showAssetMetadata(initialMetadata);
@@ -458,11 +470,11 @@ function startCatalog() {
         });
       } else {
         setDownloadState({
-          heading: "Chưa có thông tin tệp",
-          help: "Hãy thử lại sau khi dữ liệu tài nguyên được cập nhật.",
-          button: "Mở trang tài khoản",
-          disabled: false,
-          action: "account"
+          heading: "Đang cập nhật thông tin tài nguyên",
+          help: "Chưa đồng bộ đủ hạng và dung lượng để chọn gói. Hãy thử lại sau khi dữ liệu được cập nhật.",
+          button: "Chưa thể tải",
+          disabled: true,
+          action: "disabled"
         });
       }
     }
@@ -512,7 +524,7 @@ function startCatalog() {
     spec.className = "asset-card-spec";
     spec.textContent = metadata && Number(metadata.sizeBytes) > 0
       ? "Hạng " + Number(metadata.requiredTier) + " · " + formatBytes(metadata.sizeBytes)
-      : "Xem hạng và dung lượng";
+      : "Đang cập nhật hạng và dung lượng";
     body.append(spec);
     if (asset.contributor) {
       const contributor = document.createElement("span");
