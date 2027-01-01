@@ -655,8 +655,11 @@ export function normalizePublicAsset(value) {
   const tags = [...new Set((Array.isArray(value.tags) ? value.tags : [])
     .map(tag => cleanText(tag, 28)).filter(Boolean))].slice(0, 12);
   const sizeBytes = Number(value.sizeBytes);
+  const createdAtMs = Date.parse(String(value.createdAt || ""));
+  const createdAt = Number.isFinite(createdAtMs) ? new Date(createdAtMs).toISOString() : "";
   return {
     id,
+    createdAt,
     sizeBytes: Number.isSafeInteger(sizeBytes) && sizeBytes > 0 ? sizeBytes : 0,
     name: cleanText(value.name, 180) || "Tài nguyên game",
     type: cleanText(value.type, 60) || tags[0] || "Khác",
@@ -1005,7 +1008,7 @@ async function syncDriveEntries(entries,env,requestUrl,blockedFileIds=[]) {
     } else {
       if(!source||!cover){unmatched.push(packageName||name);continue;}
       const tags=[...new Set(category.split(/[,|/]/).map(x=>cleanText(x,28)).filter(Boolean))];
-      asset=normalizePublicAsset({id:"a_"+randomToken(9),name,packageName:packageName||name,
+      asset=normalizePublicAsset({id:"a_"+randomToken(9),createdAt:new Date().toISOString(),name,packageName:packageName||name,
         type:tags[0]||"Tài nguyên game",tags:tags.length?tags:["Tài nguyên game"],
         sourceTitle:cleanText(entry.sourceTitle,100)||source.hostname,sourceUrl:source.href,imageUrl:cover,imageUrls:[cover],
         sizeBytes:Number(entry.sizeBytes)>0?Number(entry.sizeBytes):0,
