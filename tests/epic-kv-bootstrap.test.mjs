@@ -6,11 +6,11 @@ import {buildEpicSnapshot} from "../scripts/bootstrap-epic-kv.mjs";
 const free={id:"EPIC_GIVEAWAY_demo",source:"EPIC",title:"Sample Free Game",
  url:"https://store.epicgames.com/en-US/p/sample-free-game",
  category:"FREE",dealType:"SALE100",price:"Miễn phí",
- oldPrice:"$19.99",discount:100,endsAt:"2027-01-01T00:00:00Z",confidence:"HIGH"};
+ oldPrice:"$19.99",discount:100,endsAt:"2030-01-01T00:00:00Z",confidence:"HIGH"};
 const market={id:"EGDATA_EPIC_demo",source:"EPIC",title:"Sample Sale Game",
  url:"https://store.epicgames.com/en-US/p/sample-sale-game",
  category:"SALE",oldPrice:"₫209,000",price:"₫188,100",
- discount:10,endsAt:"2027-01-01T00:00:00Z",confidence:"REVIEW"};
+ discount:10,endsAt:"2030-01-01T00:00:00Z",confidence:"REVIEW"};
 test("one-time Epic snapshot bootstrap preserves timestamps and independent price provenance",()=>{
  const old={schemaVersion:3,manualRefreshAt:"2026-11-16T10:00:00Z",
    lastScheduledAt:"2026-11-16T17:00:00Z"};
