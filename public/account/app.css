@@ -30,3 +30,25 @@
 }
 
 @media(max-width:720px){.header nav>a#admin-nav{display:inline-flex}}
+
+/* Clear feedback for save actions and a compact, readable asset ranking form. */
+.admin-asset-row{grid-template-columns:repeat(5,minmax(0,1fr))}
+.admin-asset-name{grid-column:1/-1}
+.admin-asset-reason{grid-column:span 2}
+.admin-save-area{display:grid;gap:5px;align-self:end;min-width:100px}
+.admin-save-area>.quiet-button{width:100%}
+.save-status{display:block;min-height:1.2em;color:var(--muted);font-size:10px;line-height:1.3}
+.save-status.is-saving{color:var(--orange2)}
+.save-status.is-success{color:#54c98a}
+.save-status.is-error{color:var(--danger)}
+.admin-save-area .quiet-button.is-saving{cursor:wait;opacity:.8}
+button.quiet-button.is-saving:before,button.primary-button.is-saving:before{content:"";width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fg-save-spin .7s linear infinite}
+.admin-save-area .quiet-button.save-success{border-color:#54c98a;color:#54c98a}
+.admin-save-area .quiet-button.save-error{border-color:var(--danger);color:var(--danger)}
+.tier-recommendation{display:block;width:max-content;max-width:100%;height:auto;min-height:0;margin-top:3px;padding:0;border:0;background:transparent;color:var(--orange2);font-size:10px;font-weight:750;text-align:left;cursor:pointer}
+.tier-recommendation:hover{text-decoration:underline;transform:none;filter:none}
+#admin-refresh+.save-status{margin-left:10px}
+@keyframes fg-save-spin{to{transform:rotate(360deg)}}
+@media(max-width:1060px){.admin-asset-row{grid-template-columns:repeat(3,minmax(120px,1fr))}}
+@media(max-width:720px){.admin-asset-row{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-asset-reason,.admin-save-area{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.admin-save-area .quiet-button.is-saving:before{animation:none}}

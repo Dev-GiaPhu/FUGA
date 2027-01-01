@@ -334,7 +334,7 @@ function categoryFromCatalog(asset) {
 function tierFromCategory(category) {
   if (category === "Mẫu game") return 4;
   if (category === "Hiệu ứng" || category === "Công cụ") return 3;
-  if (category === "3D" || category === "Hoạt ảnh") return 2;
+  if (category === "3D" || category === "Hoạt ảnh" || category === "2D" || category === "Giao diện") return 2;
   return 1;
 }
 async function ensureAssetRow(db, env, assetId, catalogAsset = null) {
@@ -672,6 +672,8 @@ async function adminRoute(request, env, user, path) {
     const v = parsed.value;
     const category = cleanText(v.category, 40);
     const tier = Number(v.requiredTier);
+    const sourcePriceVnd = Number(v.sourcePriceVnd);
+    const valueRating = Number(v.valueRating);
     const rights = cleanText(v.rightsReference, 500);
     const status = String(v.distributionStatus || "");
     const catalogVisible = typeof v.catalogVisible === "boolean" ? (v.catalogVisible ? 1 : 0) : null;
@@ -679,6 +681,8 @@ async function adminRoute(request, env, user, path) {
     const catalogAsset = autoSize ? await getCatalogAsset(env, assetMatch[1]) : null;
     const size = autoSize ? Number(catalogAsset?.sizeBytes || 0) : Number(v.sizeBytes);
     if (!ASSET_CATEGORIES.includes(category) || !Number.isInteger(tier) || tier < 1 || tier > 4 ||
+        !Number.isSafeInteger(sourcePriceVnd) || sourcePriceVnd < 0 || sourcePriceVnd > 1000000000 ||
+        !Number.isInteger(valueRating) || valueRating < 1 || valueRating > 5 ||
         !Number.isSafeInteger(size) || size <= 0 || !cleanText(v.reason, 500) ||
         (v.catalogVisible !== undefined && typeof v.catalogVisible !== "boolean") ||
         !["unverified", "allowed", "blocked"].includes(status))
@@ -687,9 +691,9 @@ async function adminRoute(request, env, user, path) {
     if (!exists) return json({ ok: false, error: "Không tìm thấy tài nguyên." }, 404);
     const now = nowSec();
     await db.batch([
-      db.prepare("UPDATE platform_assets SET category=?,required_tier=?,size_bytes=?,size_override=?,distribution_status=?,rights_reference=?,catalog_visible=COALESCE(?,catalog_visible),checked_by=?,checked_at=?,updated_at=? WHERE asset_id=?")
-        .bind(category, tier, size, autoSize ? 0 : 1, status, rights, catalogVisible, user.id, now, now, assetMatch[1]),
-      adminAuditStatement(db, user, "asset.access.updated", "asset", assetMatch[1], v.reason, { category, tier, size, autoSize, status, catalogVisible })
+      db.prepare("UPDATE platform_assets SET category=?,required_tier=?,size_bytes=?,size_override=?,distribution_status=?,rights_reference=?,source_price_vnd=?,value_rating=?,catalog_visible=COALESCE(?,catalog_visible),checked_by=?,checked_at=?,updated_at=? WHERE asset_id=?")
+        .bind(category, tier, size, autoSize ? 0 : 1, status, rights, sourcePriceVnd, valueRating, catalogVisible, user.id, now, now, assetMatch[1]),
+      adminAuditStatement(db, user, "asset.access.updated", "asset", assetMatch[1], v.reason, { category, tier, size, sourcePriceVnd, valueRating, autoSize, status, catalogVisible })
     ]);
     return json({ ok: true });
   }

@@ -64,6 +64,64 @@ async function call(path, options = {}) {
   if (!response.ok || result.ok === false) throw new Error(result.error || "Chưa thực hiện được. Hãy thử lại.");
   return result;
 }
+function recommendedAssetTier(category, sourcePriceVnd, valueRating) {
+  const price = Math.max(0, Number(sourcePriceVnd) || 0);
+  const rating = Math.min(5, Math.max(1, Number(valueRating) || 1));
+  const categoryTier = category === "Mẫu game" ? 4
+    : category === "Hiệu ứng" || category === "Công cụ" ? 3
+      : category === "3D" || category === "Hoạt ảnh" || category === "2D" || category === "Giao diện" ? 2 : 1;
+  const priceTier = price >= 1500000 ? 4 : price >= 600000 ? 3 : price >= 150000 ? 2 : 1;
+  const valueTier = rating >= 5 ? 4 : rating >= 4 ? 3 : rating >= 3 ? 2 : 1;
+  return Math.max(categoryTier, priceTier, valueTier);
+}
+function saveStatusNode() {
+  const status = node("span", "save-status");
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  return status;
+}
+async function saveWithFeedback(button, status, action, successText = "Đã lưu thay đổi.") {
+  const idleText = button.dataset.idleText || button.textContent || "Lưu";
+  button.dataset.idleText = idleText;
+  if (button._saveResetTimer) clearTimeout(button._saveResetTimer);
+  button.disabled = true;
+  button.dataset.saveState = "saving";
+  button.classList.remove("save-success", "save-error");
+  button.classList.add("is-saving");
+  button.setAttribute("aria-busy", "true");
+  button.textContent = "Đang lưu…";
+  status.className = "save-status is-saving";
+  status.textContent = "Đang lưu thay đổi…";
+  try {
+    await action();
+    button.dataset.saveState = "success";
+    button.classList.remove("is-saving");
+    button.classList.add("save-success");
+    button.textContent = "Đã lưu ✓";
+    status.className = "save-status is-success";
+    status.textContent = successText;
+    showNotice(successText);
+  } catch (error) {
+    button.dataset.saveState = "error";
+    button.classList.remove("is-saving");
+    button.classList.add("save-error");
+    button.textContent = "Thử lại";
+    status.className = "save-status is-error";
+    status.textContent = "Chưa lưu: " + (error?.message || "Hãy thử lại.");
+    showNotice(error?.message || "Chưa lưu được. Hãy thử lại.", true);
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    button._saveResetTimer = setTimeout(() => {
+      if (!button.isConnected || button.dataset.saveState === "saving") return;
+      button.textContent = button.dataset.idleText || idleText;
+      button.classList.remove("is-saving", "save-success", "save-error");
+      delete button.dataset.saveState;
+      status.className = "save-status";
+      status.textContent = "";
+    }, 3500);
+  }
+}
 function catalogItem(id) {
   return Array.isArray(state.catalog)
     ? state.catalog.find(item => String(item.id) === String(id)) || null
@@ -318,7 +376,8 @@ function renderAdminUsers(users) {
   const body = node("tbody");
   for (const user of users || []) {
     const row = node("tr");
-    row.append(node("td", "", user.email), node("td", "", user.display_name || "—"), node("td", "", user.status === "active" ? "Đang hoạt động" : "Đã khóa"), node("td", "", date(user.created_at)));
+    const statusCell = node("td", "", user.status === "active" ? "Đang hoạt động" : "Đã khóa");
+    row.append(node("td", "", user.email), node("td", "", user.display_name || "—"), statusCell, node("td", "", date(user.created_at)));
     const actionCell = node("td", "", "");
     const control = node("div", "user-admin-control");
     const reason = document.createElement("input");
@@ -327,18 +386,20 @@ function renderAdminUsers(users) {
     reason.setAttribute("aria-label", "Lý do thay đổi tài khoản " + user.email);
     const button = node("button", "quiet-button", user.status === "active" ? "Khóa tài khoản" : "Mở khóa");
     button.type = "button";
+    const feedback = saveStatusNode();
     button.addEventListener("click", async () => {
-      if (!reason.value.trim()) { reason.focus(); return; }
-      button.disabled = true;
-      try {
+      if (!reason.value.trim()) { reason.focus(); showNotice("Nhập lý do trước khi lưu.", true); return; }
+      await saveWithFeedback(button, feedback, async () => {
+        const nextStatus = user.status === "active" ? "blocked" : "active";
         await call("/admin/users/" + encodeURIComponent(user.user_id), {
-          method: "POST", body: JSON.stringify({ status: user.status === "active" ? "blocked" : "active", reason: reason.value.trim() })
+          method: "POST", body: JSON.stringify({ status: nextStatus, reason: reason.value.trim() })
         });
-        await loadAdmin();
-      } catch (error) { showNotice(error.message, true); }
-      finally { button.disabled = false; }
+        user.status = nextStatus;
+        statusCell.textContent = nextStatus === "active" ? "Đang hoạt động" : "Đã khóa";
+        button.dataset.idleText = nextStatus === "active" ? "Khóa tài khoản" : "Mở khóa";
+      }, "Trạng thái tài khoản đã được lưu.");
     });
-    control.append(reason, button);
+    control.append(reason, button, feedback);
     actionCell.append(control);
     row.append(actionCell);
     body.append(row);
@@ -397,30 +458,34 @@ function renderAdminPlans(plans) {
     reason.label.className = "plan-reason";
     const save = node("button", "quiet-button", "Lưu");
     save.type = "button";
-    save.addEventListener("click", async () => {
-      save.disabled = true;
-      try {
-        await call("/admin/plans/" + encodeURIComponent(plan.plan_id), {
-          method: "POST",
-          body: JSON.stringify({
-            name: name.input.value,
-            durationDays: Number(durationDays.input.value),
-            description: description.input.value,
-            priceVnd: Number(price.input.value),
-            quotaBytes: Math.round(Number(quota.input.value) * 1024 ** 3),
-            speedBytesPerSecond: Math.round(Number(speedInput.input.value) * 1024 ** 2),
-            accessTier: Number(tier.input.value),
-            maxConcurrent: Number(parallel.input.value),
-            dailyDownloadLimit: Number(dailyLimit.input.value),
-            enabled: activeInput.checked,
-            reason: reason.input.value
-          })
-        });
-        await loadAdmin();
-      } catch (error) { showNotice(error.message, true); }
-      finally { save.disabled = false; }
-    });
-    row.append(reason.label, save);
+    const feedback = node("div", "admin-save-area");
+    const status = saveStatusNode();
+    feedback.append(save, status);
+    save.addEventListener("click", () => saveWithFeedback(save, status, async () => {
+      const payload = {
+        name: name.input.value,
+        durationDays: Number(durationDays.input.value),
+        description: description.input.value,
+        priceVnd: Number(price.input.value),
+        quotaBytes: Math.round(Number(quota.input.value) * 1024 ** 3),
+        speedBytesPerSecond: Math.round(Number(speedInput.input.value) * 1024 ** 2),
+        accessTier: Number(tier.input.value),
+        maxConcurrent: Number(parallel.input.value),
+        dailyDownloadLimit: Number(dailyLimit.input.value),
+        enabled: activeInput.checked,
+        reason: reason.input.value
+      };
+      await call("/admin/plans/" + encodeURIComponent(plan.plan_id), { method: "POST", body: JSON.stringify(payload) });
+      const current = state.plans.find(item => item.plan_id === plan.plan_id);
+      if (current) Object.assign(current, {
+        name: payload.name, description: payload.description, duration_seconds: payload.durationDays * 86400,
+        price_vnd: payload.priceVnd, quota_bytes: payload.quotaBytes, speed_bytes_per_second: payload.speedBytesPerSecond,
+        access_tier: payload.accessTier, max_concurrent: payload.maxConcurrent,
+        daily_download_limit: payload.dailyDownloadLimit, enabled: payload.enabled ? 1 : 0
+      });
+      renderPlans();
+    }, "Cấu hình gói đã được lưu."));
+    row.append(reason.label, feedback);
     root.append(row);
   }
 }
@@ -431,6 +496,13 @@ function renderAdminAssets(assets, categories) {
     root.append(node("p", "empty-state", "Chưa có tài nguyên trong danh mục để phân loại."));
     return;
   }
+  const valueOptions = [
+    { value: 1, label: "1 · Cơ bản" },
+    { value: 2, label: "2 · Phổ thông" },
+    { value: 3, label: "3 · Khá cao" },
+    { value: 4, label: "4 · Cao" },
+    { value: 5, label: "5 · Rất cao" }
+  ];
   for (const asset of assets || []) {
     const item = catalogItem(asset.asset_id);
     const row = node("form", "admin-asset-row");
@@ -445,7 +517,29 @@ function renderAdminAssets(assets, categories) {
     visibility.append(visibilityInput, node("span", "", "Hiển thị trên thư viện"));
     name.append(visibility);
     const category = selectField("Loại tài nguyên", (categories || []).map(x => ({ value: x, label: x })), asset.category);
+    const sourcePrice = inputField("Giá gốc tham khảo (VND)", Number(asset.source_price_vnd) || 0, "number", "0");
+    sourcePrice.input.min = "0";
+    sourcePrice.input.step = "1000";
+    const valueRating = selectField("Giá trị sử dụng", valueOptions, Number(asset.value_rating) || 3);
     const tier = selectField("Hạng truy cập", [1,2,3,4].map(x => ({ value: x, label: "Hạng " + x })), asset.required_tier);
+    const recommendation = node("button", "tier-recommendation", "");
+    recommendation.type = "button";
+    recommendation.setAttribute("aria-label", "Áp dụng hạng đề xuất");
+    tier.label.append(recommendation);
+    const refreshRecommendation = () => {
+      const suggested = recommendedAssetTier(category.input.value, sourcePrice.input.value, valueRating.input.value);
+      recommendation.textContent = Number(sourcePrice.input.value) > 0
+        ? "Hạng gợi ý " + suggested + " · bấm để áp dụng"
+        : "Hạng gợi ý " + suggested + " · chưa nhập giá";
+      recommendation.setAttribute("aria-label", "Áp dụng hạng " + suggested + " được đề xuất");
+      recommendation.onclick = () => {
+        tier.input.value = String(suggested);
+        showNotice("Đã chọn hạng " + suggested + " cho " + (item?.name || asset.catalog_name || "tài nguyên") + ". Nhấn Lưu để ghi lại.");
+      };
+    };
+    [category.input, sourcePrice.input, valueRating.input].forEach(control => control.addEventListener("input", refreshRecommendation));
+    [category.input, valueRating.input].forEach(control => control.addEventListener("change", refreshRecommendation));
+    refreshRecommendation();
     const status = selectField("Tình trạng quyền", [
       { value: "unverified", label: "Chưa xác minh quyền" },
       { value: "allowed", label: "Được phép theo xác nhận" },
@@ -460,30 +554,41 @@ function renderAdminAssets(assets, categories) {
     autoSize.append(autoSizeInput, node("span", "", "Theo danh mục"));
     size.input.disabled = autoSizeInput.checked;
     autoSizeInput.addEventListener("change", () => { size.input.disabled = autoSizeInput.checked; });
-    const reason = inputField("Lý do cập nhật", "Rà soát phân loại tài nguyên");
+    const reason = inputField("Lý do cập nhật", "Xếp hạng theo giá và giá trị tài nguyên");
+    reason.label.className = "admin-asset-reason";
     const save = node("button", "quiet-button", "Lưu");
     save.type = "button";
-    save.addEventListener("click", async () => {
-      save.disabled = true;
-      try {
-        await call("/admin/assets/" + encodeURIComponent(asset.asset_id), {
-          method: "POST",
-          body: JSON.stringify({
-            category: category.input.value,
-            requiredTier: Number(tier.input.value),
-            distributionStatus: status.input.value,
-            sizeBytes: Math.round(Number(size.input.value) * 1024 ** 3),
-            autoSize: autoSizeInput.checked,
-            catalogVisible: visibilityInput.checked,
-            rightsReference: asset.rights_reference || "",
-            reason: reason.input.value
-          })
-        });
-        await loadAdmin();
-      } catch (error) { showNotice(error.message, true); }
-      finally { save.disabled = false; }
-    });
-    row.append(name, category.label, tier.label, status.label, size.label, autoSize, save, reason.label);
+    const feedback = node("div", "admin-save-area");
+    const saveStatus = saveStatusNode();
+    feedback.append(save, saveStatus);
+    save.addEventListener("click", () => saveWithFeedback(save, saveStatus, async () => {
+      const sourcePriceVnd = Number(sourcePrice.input.value);
+      const valueRatingNumber = Number(valueRating.input.value);
+      await call("/admin/assets/" + encodeURIComponent(asset.asset_id), {
+        method: "POST",
+        body: JSON.stringify({
+          category: category.input.value,
+          requiredTier: Number(tier.input.value),
+          sourcePriceVnd,
+          valueRating: valueRatingNumber,
+          distributionStatus: status.input.value,
+          sizeBytes: Math.round(Number(size.input.value) * 1024 ** 3),
+          autoSize: autoSizeInput.checked,
+          catalogVisible: visibilityInput.checked,
+          rightsReference: asset.rights_reference || "",
+          reason: reason.input.value
+        })
+      });
+      Object.assign(asset, {
+        category: category.input.value,
+        required_tier: Number(tier.input.value),
+        source_price_vnd: sourcePriceVnd,
+        value_rating: valueRatingNumber,
+        distribution_status: status.input.value,
+        catalog_visible: visibilityInput.checked
+      });
+    }, "Thông tin và hạng tài nguyên đã được lưu."));
+    row.append(name, category.label, sourcePrice.label, valueRating.label, tier.label, status.label, size.label, autoSize, feedback, reason.label);
     root.append(row);
   }
 }
@@ -515,13 +620,20 @@ async function init() {
   });
   $("#checkout-pay").addEventListener("click", startCheckout);
   $("#checkout-close").addEventListener("click", () => $("#checkout-dialog").close());
-  $("#admin-refresh").addEventListener("click", () => loadAdmin().catch(error => showNotice(error.message, true)));
+  const adminRefresh = $("#admin-refresh");
+  const adminRefreshStatus = saveStatusNode();
+  adminRefresh.insertAdjacentElement("afterend", adminRefreshStatus);
+  adminRefresh.addEventListener("click", () => saveWithFeedback(adminRefresh, adminRefreshStatus, loadAdmin, "Số liệu đã được cập nhật."));
   $("#refund-form").addEventListener("submit", async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const button = event.currentTarget.querySelector("button[type=submit]");
-    button.disabled = true;
-    try {
+    let feedback = button.nextElementSibling;
+    if (!feedback?.classList.contains("save-status")) {
+      feedback = saveStatusNode();
+      button.insertAdjacentElement("afterend", feedback);
+    }
+    await saveWithFeedback(button, feedback, async () => {
       await call("/admin/refunds", {
         method: "POST",
         body: JSON.stringify({
@@ -531,10 +643,7 @@ async function init() {
         })
       });
       event.currentTarget.reset();
-      showNotice("Đã ghi nhận hoàn tiền và thu hồi gói của đơn này.");
-      await loadAdmin();
-    } catch (error) { showNotice(error.message, true); }
-    finally { button.disabled = false; }
+    }, "Đã ghi nhận hoàn tiền và thu hồi gói của đơn này.");
   });
   if (params.get("payment") === "return") showNotice("Đã quay lại từ cổng thanh toán. Hệ thống sẽ cập nhật gói sau khi xác minh giao dịch.");
   if (params.get("payment") === "cancel") showNotice("Bạn đã hủy tại trang thanh toán. Đơn chưa được xác nhận.");
