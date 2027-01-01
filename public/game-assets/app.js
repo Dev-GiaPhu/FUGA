@@ -163,7 +163,18 @@ function startCatalog() {
     return matches.sort((left, right) => {
       const mode = sortSelect.value;
       if (mode === "newest" || mode === "oldest") {
-        const order = catalogOrder.get(right.id) - catalogOrder.get(left.id);
+        const leftCreatedAt = Date.parse(left.createdAt || "");
+        const rightCreatedAt = Date.parse(right.createdAt || "");
+        const hasLeftTimestamp = Number.isFinite(leftCreatedAt);
+        const hasRightTimestamp = Number.isFinite(rightCreatedAt);
+        let order;
+        if (hasLeftTimestamp && hasRightTimestamp && leftCreatedAt !== rightCreatedAt) {
+          order = rightCreatedAt - leftCreatedAt;
+        } else if (hasLeftTimestamp !== hasRightTimestamp) {
+          order = hasLeftTimestamp ? -1 : 1;
+        } else {
+          order = catalogOrder.get(right.id) - catalogOrder.get(left.id);
+        }
         return mode === "newest" ? order : -order;
       }
       const order = left.name.localeCompare(right.name, "vi", { sensitivity: "base" });
