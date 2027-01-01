@@ -681,8 +681,8 @@ async function adminRoute(request, env, user, path) {
     if (!ASSET_CATEGORIES.includes(category) || !Number.isInteger(tier) || tier < 1 || tier > 4 ||
         !Number.isSafeInteger(size) || size <= 0 || !cleanText(v.reason, 500) ||
         (v.catalogVisible !== undefined && typeof v.catalogVisible !== "boolean") ||
-        !["unverified", "allowed", "blocked"].includes(status) || (status === "allowed" && !rights))
-      return json({ ok: false, error: "Cần chọn loại, hạng, dung lượng và lý do. Tài nguyên được phép phân phối phải có ghi chú quyền." }, 400);
+        !["unverified", "allowed", "blocked"].includes(status))
+      return json({ ok: false, error: "Cần chọn loại, hạng, dung lượng và lý do cập nhật hợp lệ." }, 400);
     const exists = await db.prepare("SELECT 1 AS yes FROM platform_assets WHERE asset_id=?").bind(assetMatch[1]).first();
     if (!exists) return json({ ok: false, error: "Không tìm thấy tài nguyên." }, 404);
     const now = nowSec();
