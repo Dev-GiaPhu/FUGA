@@ -122,6 +122,12 @@ function renderPlans() {
 }
 function renderMembership() {
   $("#login").hidden = Boolean(state.user);
+  const accountLead = $("#account-lead");
+  if (accountLead) accountLead.textContent = state.user
+    ? "Bạn đã đăng nhập. Xem gói, hạn mức tải và các giao dịch của bạn tại FG Assets."
+    : "Đăng nhập bằng Google để xem gói đang dùng, hạn mức tải và các giao dịch của bạn trên FG Assets.";
+  const secureNote = $("#secure-note");
+  if (secureNote) secureNote.hidden = Boolean(state.user);
   $("#logout").hidden = !state.user;
   $("#history").hidden = !state.user;
   $("#account-badge").textContent = state.user ? "ĐÃ ĐĂNG NHẬP" : "CHƯA ĐĂNG NHẬP";
