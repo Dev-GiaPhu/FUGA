@@ -65,7 +65,14 @@ async function call(path, options = {}) {
   return result;
 }
 function catalogItem(id) {
-  return state.catalog.find(item => String(item.id) === String(id));
+  return Array.isArray(state.catalog)
+    ? state.catalog.find(item => String(item.id) === String(id)) || null
+    : null;
+}
+function catalogItems(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.assets)) return payload.assets;
+  return [];
 }
 function planCard(plan, index) {
   const card = node("article", "plan-card" + (index === 2 ? " featured" : "") + (plan.enabled ? "" : " disabled"));
@@ -164,10 +171,10 @@ function renderMembership() {
     $("#downloads-list").append(row);
   }
   if (!(state.downloads || []).length) $("#downloads-list").append(node("p", "empty-state", "Chưa có lượt tải."));
-  if (state.user?.isAdmin) {
-    $("#admin").hidden = false;
-    loadAdmin().catch(error => showNotice(error.message, true));
-  }
+  const isAdmin = Boolean(state.user?.isAdmin);
+  $("#admin").hidden = !isAdmin;
+  $("#admin-nav").hidden = !isAdmin;
+  if (isAdmin) loadAdmin();
 }
 function paymentStatus(status) {
   return ({ pending: "Đang chờ thanh toán", paid: "Đã thanh toán", failed: "Thất bại", expired: "Hết hạn", cancelled: "Đã hủy", refunded: "Đã hoàn tiền" })[status] || status;
@@ -249,31 +256,47 @@ function selectField(labelText, items, selected) {
   return { label, input: select };
 }
 async function loadAdmin() {
-  const [overview, plans, assets, orders, users, transactions, daily, webhooks, audit] = await Promise.all([
+  const results = await Promise.allSettled([
     call("/admin/overview"), call("/admin/plans"), call("/admin/assets"), call("/admin/orders"),
     call("/admin/users"), call("/admin/transactions"), call("/admin/daily"), call("/admin/webhooks"), call("/admin/audit")
   ]);
-  renderStats(overview.stats);
-  renderAdminPlans(plans.plans);
-  renderAdminAssets(assets.assets, assets.categories);
-  renderAdminUsers(users.users);
-  $("#admin-orders").replaceChildren(table(
+  const data = (index, selector, label) => {
+    const result = results[index];
+    if (result.status === "fulfilled") return result.value;
+    const message = result.reason?.message || "Hãy thử cập nhật lại.";
+    $(selector).replaceChildren(node("p", "admin-load-error", label + " chưa tải được: " + message));
+    return null;
+  };
+  const overview = data(0, "#admin-stats", "Thống kê");
+  const plans = data(1, "#admin-plans", "Gói thành viên");
+  const assets = data(2, "#admin-assets", "Phân loại tài nguyên");
+  const orders = data(3, "#admin-orders", "Đơn hàng");
+  const users = data(4, "#admin-users", "Tài khoản");
+  const transactions = data(5, "#admin-transactions", "Giao dịch");
+  const daily = data(6, "#admin-daily", "Thống kê ngày");
+  const webhooks = data(7, "#admin-webhooks", "Thông báo PayOS");
+  const audit = data(8, "#admin-audit", "Nhật ký quản trị");
+  if (overview) renderStats(overview.stats);
+  if (plans) renderAdminPlans(plans.plans);
+  if (assets) renderAdminAssets(assets.assets, assets.categories);
+  if (users) renderAdminUsers(users.users);
+  if (orders) $("#admin-orders").replaceChildren(table(
     ["Mã đơn", "Gmail", "Gói", "Số tiền", "Trạng thái", "Ngày"],
     (orders.orders || []).map(x => [x.order_code, x.email, x.plan_name, money(x.amount_vnd), paymentStatus(x.status), date(x.created_at)])
   ));
-  $("#admin-transactions").replaceChildren(table(
+  if (transactions) $("#admin-transactions").replaceChildren(table(
     ["Mã đơn", "Gmail", "Gói", "Loại", "Số tiền", "Mã đối soát", "Thời điểm"],
     (transactions.transactions || []).map(x => [x.order_code, x.email, x.plan_name, x.kind === "refund" ? "Hoàn tiền" : "Thanh toán", money(x.amount_vnd), x.provider_reference || "—", date(x.created_at)])
   ));
-  $("#admin-daily").replaceChildren(table(
+  if (daily) $("#admin-daily").replaceChildren(table(
     ["Ngày", "Đơn đã trả", "Doanh thu gộp", "Hoàn tiền", "Lượt tải", "Dung lượng gửi"],
     (daily.days || []).map(x => [x.day, x.paid_order_count, money(x.gross_revenue_vnd), money(x.refunds_vnd), x.download_count, bytes(x.bytes_sent)])
   ));
-  $("#admin-webhooks").replaceChildren(table(
+  if (webhooks) $("#admin-webhooks").replaceChildren(table(
     ["Mã đơn từ PayOS", "Mã tham chiếu", "Gmail", "Kết quả", "Thời điểm"],
     (webhooks.receipts || []).map(x => [x.order_code, x.provider_reference, x.email || "Chưa ghép được đơn", "Đã lưu để đối soát", date(x.received_at)])
   ));
-  $("#admin-audit").replaceChildren(table(
+  if (audit) $("#admin-audit").replaceChildren(table(
     ["Thao tác", "Đối tượng", "Lý do", "Quản trị", "Thời điểm"],
     (audit.entries || []).map(x => [x.action, x.target_type + " " + x.target_id, x.reason, x.actor_email, date(x.created_at)])
   ));
@@ -398,6 +421,10 @@ function renderAdminPlans(plans) {
 function renderAdminAssets(assets, categories) {
   const root = $("#admin-assets");
   root.replaceChildren();
+  if (!(assets || []).length) {
+    root.append(node("p", "empty-state", "Chưa có tài nguyên trong danh mục để phân loại."));
+    return;
+  }
   for (const asset of assets || []) {
     const item = catalogItem(asset.asset_id);
     const row = node("form", "admin-asset-row");
@@ -411,11 +438,11 @@ function renderAdminAssets(assets, categories) {
     visibilityInput.checked = Number(asset.catalog_visible) !== 0;
     visibility.append(visibilityInput, node("span", "", "Hiển thị trên thư viện"));
     name.append(visibility);
-    const category = selectField("Loại", (categories || []).map(x => ({ value: x, label: x })), asset.category);
-    const tier = selectField("Hạng", [1,2,3,4].map(x => ({ value: x, label: "Hạng " + x })), asset.required_tier);
-    const status = selectField("Quyền phân phối", [
-      { value: "unverified", label: "Chưa xác minh" },
-      { value: "allowed", label: "Được phép" },
+    const category = selectField("Loại tài nguyên", (categories || []).map(x => ({ value: x, label: x })), asset.category);
+    const tier = selectField("Hạng truy cập", [1,2,3,4].map(x => ({ value: x, label: "Hạng " + x })), asset.required_tier);
+    const status = selectField("Tình trạng quyền", [
+      { value: "unverified", label: "Chưa xác minh quyền" },
+      { value: "allowed", label: "Được phép phân phối" },
       { value: "blocked", label: "Không được phép" }
     ], asset.distribution_status);
     const size = inputField("Dung lượng GiB", (Number(asset.size_bytes) / 1024 ** 3).toFixed(3), "number", "0.001");
@@ -427,7 +454,7 @@ function renderAdminAssets(assets, categories) {
     autoSize.append(autoSizeInput, node("span", "", "Theo danh mục"));
     size.input.disabled = autoSizeInput.checked;
     autoSizeInput.addEventListener("change", () => { size.input.disabled = autoSizeInput.checked; });
-    const rights = inputField("Ghi chú / căn cứ quyền", asset.rights_reference || "");
+    const rights = inputField("Căn cứ quyền phân phối", asset.rights_reference || "");
     const reason = inputField("Lý do cập nhật", "Rà soát phân loại tài nguyên");
     const save = node("button", "quiet-button", "Lưu");
     save.type = "button";
@@ -509,7 +536,7 @@ async function init() {
   try {
     const catalogResponse = await fetch("/catalog.json", { cache: "no-store" });
     if (catalogResponse.ok) {
-      state.catalog = await catalogResponse.json();
+      state.catalog = catalogItems(await catalogResponse.json());
       const total = state.catalog.reduce((sum, item) => sum + Number(item.sizeBytes || 0), 0);
       $("#catalog-total").textContent = total ? bytes(total) + " · " + state.catalog.length + " tài nguyên" : "Chưa có số liệu";
     }
