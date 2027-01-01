@@ -448,7 +448,7 @@ function renderAdminAssets(assets, categories) {
     const tier = selectField("Hạng truy cập", [1,2,3,4].map(x => ({ value: x, label: "Hạng " + x })), asset.required_tier);
     const status = selectField("Tình trạng quyền", [
       { value: "unverified", label: "Chưa xác minh quyền" },
-      { value: "allowed", label: "Được phép phân phối" },
+      { value: "allowed", label: "Được phép theo xác nhận" },
       { value: "blocked", label: "Không được phép" }
     ], asset.distribution_status);
     const size = inputField("Dung lượng GiB", (Number(asset.size_bytes) / 1024 ** 3).toFixed(3), "number", "0.001");
@@ -460,7 +460,6 @@ function renderAdminAssets(assets, categories) {
     autoSize.append(autoSizeInput, node("span", "", "Theo danh mục"));
     size.input.disabled = autoSizeInput.checked;
     autoSizeInput.addEventListener("change", () => { size.input.disabled = autoSizeInput.checked; });
-    const rights = inputField("Căn cứ quyền phân phối", asset.rights_reference || "");
     const reason = inputField("Lý do cập nhật", "Rà soát phân loại tài nguyên");
     const save = node("button", "quiet-button", "Lưu");
     save.type = "button";
@@ -476,7 +475,7 @@ function renderAdminAssets(assets, categories) {
             sizeBytes: Math.round(Number(size.input.value) * 1024 ** 3),
             autoSize: autoSizeInput.checked,
             catalogVisible: visibilityInput.checked,
-            rightsReference: rights.input.value,
+            rightsReference: asset.rights_reference || "",
             reason: reason.input.value
           })
         });
@@ -484,7 +483,7 @@ function renderAdminAssets(assets, categories) {
       } catch (error) { showNotice(error.message, true); }
       finally { save.disabled = false; }
     });
-    row.append(name, category.label, tier.label, status.label, size.label, autoSize, rights.label, save, reason.label);
+    row.append(name, category.label, tier.label, status.label, size.label, autoSize, save, reason.label);
     root.append(row);
   }
 }
