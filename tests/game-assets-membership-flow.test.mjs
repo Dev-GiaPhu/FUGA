@@ -138,7 +138,7 @@ test("asset admin defaults to pending requests and keeps file status in a separa
   assert.match(html, /<option value="pending" selected>Đơn chờ duyệt<\/option>/);
   assert.match(app, /function renderAdminRequests()/);
   assert.ok(app.includes('const visibleRequests = requestFilter.value === "all" ? adminRequests : pending;'));
-  assert.match(app, /if (action === "approve" && !result.emailSent && result.password) requestFilter.value = "all"/);
+  assert.ok(app.includes('if (action === "approve" && !result.emailSent && result.password) requestFilter.value = "all";'));
   assert.ok(css.includes('.admin-tab[aria-selected="true"]'));
   assert.ok(css.includes(".admin-panel[hidden]"));
 });
