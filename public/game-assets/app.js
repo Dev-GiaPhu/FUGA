@@ -119,6 +119,11 @@ function startCatalog() {
   const sortSelect = document.querySelector("#asset-sort");
   const pagination = document.querySelector("#pagination");
   const detailDialog = document.querySelector("#detail-dialog");
+  const requestDialog = document.querySelector("#request-dialog");
+  const requestForm = document.querySelector("#request-form");
+  const requestMessage = document.querySelector("#request-message");
+  const requestAssetName = document.querySelector("#request-asset-name");
+  const detailRequestButton = document.querySelector("#detail-request");
   const detailTitle = document.querySelector("#detail-title");
   const detailImage = document.querySelector("#detail-image");
   const detailCoverWrap = detailImage?.closest(".detail-cover-wrap");
@@ -145,6 +150,7 @@ function startCatalog() {
   let plans = [];
   let plansCatalogState = "loading";
   let selectedAsset = null;
+  let requestAssetId = "";
   let galleryMedia = [];
   let galleryIndex = 0;
   let membershipAccess = null;
@@ -330,7 +336,16 @@ function startCatalog() {
     const plan = tierReady && sizeReady ? recommendedPlan(metadata) : null;
     if (plan) {
       const duration = planDurationLabel(plan);
+      const planName = String(plan.name || "").trim();
+      const escapedDuration = duration.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\    if (plan) {
+      const duration = planDurationLabel(plan);
       detailPlan.textContent = String(plan.name) +
+        (duration ? " · " + duration : "") +
+        " · " + new Intl.NumberFormat("vi-VN").format(Number(plan.price_vnd)) + " ₫";");
+      const displayName = duration
+        ? planName.replace(new RegExp("(?:\\\\s*[·|–—-]\\\\s*)?" + escapedDuration + "\\\\s*$", "iu"), "").trim() || planName
+        : planName;
+      detailPlan.textContent = displayName +
         (duration ? " · " + duration : "") +
         " · " + new Intl.NumberFormat("vi-VN").format(Number(plan.price_vnd)) + " ₫";
     } else if (!tierReady || !sizeReady) {
@@ -719,6 +734,58 @@ function startCatalog() {
     detailRequestId += 1;
     selectedAsset = null;
     membershipAccess = null;
+  });
+  requestDialog.addEventListener("click", event => {
+    if (event.target === requestDialog) requestDialog.close();
+  });
+  detailRequestButton.addEventListener("click", () => {
+    if (!selectedAsset) return;
+    requestAssetId = selectedAsset.id;
+    requestAssetName.textContent = selectedAsset.name;
+    requestForm.reset();
+    setMessage(requestMessage, "");
+    detailDialog.close();
+    requestDialog.showModal();
+  });
+  requestForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = new FormData(requestForm);
+    const values = {
+      assetId: requestAssetId,
+      name: String(form.get("name") || "").trim(),
+      email: String(form.get("email") || "").trim(),
+      project: String(form.get("project") || "").trim(),
+      usage: String(form.get("usage") || ""),
+      reason: String(form.get("reason") || "").trim(),
+      accepted: form.get("accepted") === "on"
+    };
+    let invalidField = null;
+    let message = "";
+    if (!values.name) { message = "Nhập họ tên của bạn."; invalidField = requestForm.elements.namedItem("name"); }
+    else if (!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]{2,}$/.test(values.email)) { message = "Nhập địa chỉ Gmail hoặc email hợp lệ."; invalidField = requestForm.elements.namedItem("email"); }
+    else if (!values.project) { message = "Nhập tên dự án hoặc nhóm."; invalidField = requestForm.elements.namedItem("project"); }
+    else if (!["student", "personal", "commercial", "other"].includes(values.usage)) { message = "Chọn mục đích sử dụng."; invalidField = requestForm.elements.namedItem("usage"); }
+    else if (values.reason.length < 20) { message = "Lý do cần ít nhất 20 ký tự."; invalidField = requestForm.elements.namedItem("reason"); }
+    else if (!values.accepted) { message = "Hãy xác nhận điều khoản sử dụng."; invalidField = requestForm.elements.namedItem("accepted"); }
+    if (message) {
+      setMessage(requestMessage, message, "error");
+      invalidField?.focus();
+      return;
+    }
+    const submit = requestForm.querySelector("button[type=submit]");
+    submit.disabled = true;
+    submit.textContent = "Đang gửi đơn…";
+    setMessage(requestMessage, "Đang gửi đơn xin tải miễn phí…");
+    try {
+      await fetchJson("/requests", { method: "POST", body: JSON.stringify(values) });
+      requestForm.reset();
+      setMessage(requestMessage, "Đã gửi đơn xin tải miễn phí thành công. Bạn sẽ nhận phản hồi qua email sau khi đơn được xem xét.", "success");
+    } catch (error) {
+      setMessage(requestMessage, error.message, "error");
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "Gửi đơn";
+    }
   });
   document.querySelector("#gallery-prev").addEventListener("click", () => showGalleryMedia(galleryIndex - 1));
   document.querySelector("#gallery-next").addEventListener("click", () => showGalleryMedia(galleryIndex + 1));
