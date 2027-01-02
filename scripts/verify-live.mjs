@@ -299,7 +299,11 @@ assert.match(assetHTML,/id="member-download"/,"Asset detail is missing its membe
 assert.match(assetHTML,/class="download-box"/,"Asset detail is missing its member download panel");
 assert.equal((assetHTML.match(/id="asset-search"/g)||[]).length,1,"Asset library must have one search field");
 assert.equal((assetHTML.match(/class="download-flow-step"/g)||[]).length,3,"Asset download path must show three clear steps");
-assert.doesNotMatch(assetHTML,/id="request-form"|Gửi đơn xin sử dụng|Nhập mã tải|id="download-form"/,"Legacy request and access-code flows must stay removed");
+assert.match(assetHTML,/id="detail-request"/,"Asset detail must offer the free download request");
+assert.match(assetHTML,/Gửi đơn xin tải miễn phí/,"Free request action must be clear");
+assert.match(assetHTML,/id="request-form"/,"Free request form is missing");
+assert.match(assetHTML,/id="open-request-download"/,"Approved requests need a code-entry action");
+assert.match(assetHTML,/id="download-form"/,"One-time code form is missing");
 assert.doesNotMatch(assetHTML,/href=["']\/quanli/,"Public page must not link to management");
 const assetCSSResponse=await fetch(assetOrigin+"/app.css",{signal:AbortSignal.timeout(12000),headers:{"Cache-Control":"no-cache"}});
 assert.equal(assetCSSResponse.status,200,"Asset library stylesheet is unavailable");
