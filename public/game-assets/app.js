@@ -337,13 +337,9 @@ function startCatalog() {
     if (plan) {
       const duration = planDurationLabel(plan);
       const planName = String(plan.name || "").trim();
-      const escapedDuration = duration.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\    if (plan) {
-      const duration = planDurationLabel(plan);
-      detailPlan.textContent = String(plan.name) +
-        (duration ? " · " + duration : "") +
-        " · " + new Intl.NumberFormat("vi-VN").format(Number(plan.price_vnd)) + " ₫";");
-      const displayName = duration
-        ? planName.replace(new RegExp("(?:\\\\s*[·|–—-]\\\\s*)?" + escapedDuration + "\\\\s*$", "iu"), "").trim() || planName
+      const hasTermAtEnd = duration && planName.toLocaleLowerCase("vi").endsWith(duration.toLocaleLowerCase("vi"));
+      const displayName = hasTermAtEnd
+        ? planName.slice(0, -duration.length).replace(/\\s*[·|–—-]\\s*$/u, "").trim() || planName
         : planName;
       detailPlan.textContent = displayName +
         (duration ? " · " + duration : "") +
