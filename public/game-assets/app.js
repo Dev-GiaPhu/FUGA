@@ -123,6 +123,10 @@ function startCatalog() {
   const requestForm = document.querySelector("#request-form");
   const requestMessage = document.querySelector("#request-message");
   const requestAssetName = document.querySelector("#request-asset-name");
+  const requestPrivacyNote = document.querySelector("#request-privacy-note");
+  const requestSuccess = document.querySelector("#request-success");
+  const requestSuccessAsset = document.querySelector("#request-success-asset");
+  const requestSuccessClose = document.querySelector("#request-success-close");
   const downloadDialog = document.querySelector("#download-dialog");
   const downloadForm = document.querySelector("#download-form");
   const downloadMessage = document.querySelector("#download-message");
@@ -792,10 +796,16 @@ function startCatalog() {
     requestAssetId = selectedAsset.id;
     requestAssetName.textContent = selectedAsset.name;
     requestForm.reset();
+    requestForm.hidden = false;
+    requestPrivacyNote.hidden = false;
+    requestSuccess.hidden = true;
+    requestSuccessAsset.textContent = "";
+    requestMessage.hidden = false;
     setMessage(requestMessage, "");
     detailDialog.close();
     requestDialog.showModal();
   });
+  requestSuccessClose.addEventListener("click", () => requestDialog.close());
   requestForm.addEventListener("submit", async event => {
     event.preventDefault();
     const form = new FormData(requestForm);
@@ -828,7 +838,13 @@ function startCatalog() {
     try {
       await fetchJson("/requests", { method: "POST", body: JSON.stringify(values) });
       requestForm.reset();
-      setMessage(requestMessage, "Đã gửi đơn xin tải miễn phí thành công. Bạn sẽ nhận phản hồi qua email sau khi đơn được xem xét.", "success");
+      requestForm.hidden = true;
+      requestPrivacyNote.hidden = true;
+      requestSuccessAsset.textContent = requestAssetName.textContent;
+      requestMessage.hidden = true;
+      setMessage(requestMessage, "");
+      requestSuccess.hidden = false;
+      requestSuccessClose.focus();
     } catch (error) {
       setMessage(requestMessage, error.message, "error");
     } finally {
