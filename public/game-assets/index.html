@@ -162,7 +162,7 @@
         <div class="detail-actions"><a id="detail-source" class="button button-quiet" href="" target="_blank" rel="noopener noreferrer">Xem trang nguồn chính thức ↗</a><button id="detail-request" class="button button-primary" type="button">Gửi đơn xin tải miễn phí</button></div>
         <section class="download-box">
           <div><p class="eyebrow">TẢI TÀI NGUYÊN</p><h3 id="download-heading">Đăng nhập để tiếp tục</h3><p id="download-help">Chọn gói còn hiệu lực đáp ứng hạng và dung lượng của tệp.</p><p id="membership-download-help" class="membership-download-help" aria-live="polite"></p></div>
-          <div class="download-options"><button id="member-download" class="button button-primary" type="button" disabled>Đang kiểm tra quyền tải…</button></div>
+          <div class="download-options"><button id="member-download" class="button button-primary" type="button" disabled>Đang kiểm tra quyền tải…</button><button id="open-request-download" class="button button-quiet" type="button">Nhập mã tải miễn phí</button></div>
         </section>
       </div>
     </div>
@@ -184,6 +184,22 @@
         <button class="button button-primary" type="submit">Gửi đơn</button>
       </form>
       <p id="request-message" class="form-message" role="status" aria-live="polite"></p>
+    </div>
+  </dialog>
+
+  <dialog id="download-dialog" class="form-dialog" aria-labelledby="download-title">
+    <button class="dialog-close" type="button" data-close-dialog aria-label="Đóng">×</button>
+    <div class="form-dialog-inner">
+      <p class="eyebrow">MÃ TẢI MIỄN PHÍ</p>
+      <h2 id="download-title">Xác thực mã tải</h2>
+      <p id="download-asset-name" class="request-asset-name"></p>
+      <p class="privacy-note">Nhập email đã ghi trong đơn và mã sáu chữ số. Mã chỉ dùng một lần, có hiệu lực tối đa 24 giờ.</p>
+      <form id="download-form" class="stack-form" novalidate>
+        <label>Email trong đơn<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+        <label>Mã tải sáu chữ số<input name="password" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+        <button class="button button-primary" type="submit">Xác thực và tải</button>
+      </form>
+      <p id="download-message" class="form-message" role="status" aria-live="polite"></p>
     </div>
   </dialog>
 
