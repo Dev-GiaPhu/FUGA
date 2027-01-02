@@ -592,7 +592,54 @@ function renderAdminAssets(assets, categories) {
     root.append(row);
   }
 }
+function setupAdminTabs() {
+  const root = $("#admin");
+  if (!root) return;
+  const tabs = Array.from(root.querySelectorAll("[data-admin-tab]"));
+  const panels = Array.from(root.querySelectorAll("[data-admin-panel]"));
+  const activate = (name, moveFocus = false) => {
+    const selected = tabs.find(tab => tab.dataset.adminTab === name) || tabs[0];
+    if (!selected) return;
+    for (const tab of tabs) {
+      const active = tab === selected;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+    }
+    for (const panel of panels) panel.hidden = panel.dataset.adminPanel !== selected.dataset.adminTab;
+    if (moveFocus) selected.focus();
+  };
+  for (const tab of tabs) {
+    tab.addEventListener("click", () => activate(tab.dataset.adminTab));
+    tab.addEventListener("keydown", event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const current = tabs.indexOf(tab);
+      const next = event.key === "Home" ? 0
+        : event.key === "End" ? tabs.length - 1
+          : (current + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+      activate(tabs[next].dataset.adminTab, true);
+    });
+  }
+  const activateFromHash = () => {
+    let target;
+    try { target = document.getElementById(decodeURIComponent(window.location.hash.slice(1))); } catch {}
+    const panel = target?.closest("[data-admin-panel]");
+    if (panel) activate(panel.dataset.adminPanel);
+  };
+  root.addEventListener("click", event => {
+    const link = event.target.closest('a[href^="#admin-"]');
+    if (!link) return;
+    let target;
+    try { target = document.getElementById(decodeURIComponent(link.hash.slice(1))); } catch {}
+    const panel = target?.closest("[data-admin-panel]");
+    if (panel) activate(panel.dataset.adminPanel);
+  });
+  window.addEventListener("hashchange", activateFromHash);
+  activate("overview");
+  activateFromHash();
+}
 async function init() {
+  setupAdminTabs();
   const themeButton = $("#theme-toggle");
   try {
     const stored = localStorage.getItem("fg-platform-theme");
