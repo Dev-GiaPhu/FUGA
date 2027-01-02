@@ -123,6 +123,11 @@ function startCatalog() {
   const requestForm = document.querySelector("#request-form");
   const requestMessage = document.querySelector("#request-message");
   const requestAssetName = document.querySelector("#request-asset-name");
+  const downloadDialog = document.querySelector("#download-dialog");
+  const downloadForm = document.querySelector("#download-form");
+  const downloadMessage = document.querySelector("#download-message");
+  const downloadAssetName = document.querySelector("#download-asset-name");
+  const openRequestDownloadButton = document.querySelector("#open-request-download");
   const detailRequestButton = document.querySelector("#detail-request");
   const detailTitle = document.querySelector("#detail-title");
   const detailImage = document.querySelector("#detail-image");
@@ -151,6 +156,7 @@ function startCatalog() {
   let plansCatalogState = "loading";
   let selectedAsset = null;
   let requestAssetId = "";
+  let requestDownloadAssetId = "";
   let galleryMedia = [];
   let galleryIndex = 0;
   let membershipAccess = null;
@@ -733,6 +739,53 @@ function startCatalog() {
   });
   requestDialog.addEventListener("click", event => {
     if (event.target === requestDialog) requestDialog.close();
+  });
+  downloadDialog.addEventListener("click", event => {
+    if (event.target === downloadDialog) downloadDialog.close();
+  });
+  openRequestDownloadButton.addEventListener("click", () => {
+    if (!selectedAsset) return;
+    requestDownloadAssetId = selectedAsset.id;
+    downloadAssetName.textContent = selectedAsset.name;
+    downloadForm.reset();
+    setMessage(downloadMessage, "");
+    detailDialog.close();
+    downloadDialog.showModal();
+  });
+  downloadForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = new FormData(downloadForm);
+    const email = String(form.get("email") || "").trim();
+    const password = String(form.get("password") || "").trim();
+    const emailField = downloadForm.elements.namedItem("email");
+    const codeField = downloadForm.elements.namedItem("password");
+    if (!email || !emailField.validity.valid) {
+      setMessage(downloadMessage, "Nhập email hợp lệ đã dùng trong đơn.", "error");
+      emailField.focus();
+      return;
+    }
+    if (!/^[0-9]{6}$/.test(password)) {
+      setMessage(downloadMessage, "Mã tải phải gồm đúng sáu chữ số.", "error");
+      codeField.focus();
+      return;
+    }
+    const submit = downloadForm.querySelector("button[type=submit]");
+    submit.disabled = true;
+    submit.textContent = "Đang xác thực…";
+    setMessage(downloadMessage, "Đang kiểm tra mã tải…");
+    try {
+      await fetchJson("/download-ticket", {
+        method: "POST",
+        body: JSON.stringify({ assetId: requestDownloadAssetId, email, password })
+      });
+      setMessage(downloadMessage, "Mã hợp lệ. Đang chuẩn bị tệp…", "success");
+      window.location.assign(API_ROOT + "/download/" + encodeURIComponent(requestDownloadAssetId));
+    } catch (error) {
+      setMessage(downloadMessage, error.message, "error");
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "Xác thực và tải";
+    }
   });
   detailRequestButton.addEventListener("click", () => {
     if (!selectedAsset) return;
