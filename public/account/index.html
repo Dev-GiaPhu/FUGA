@@ -7,8 +7,8 @@
   <meta name="description" content="Tài khoản FG Assets dùng chung cho các trang game, ý tưởng và thư viện tài nguyên.">
   <title>Tài khoản FG Assets</title>
   <link rel="icon" href="/logo.png" type="image/png">
-  <link rel="stylesheet" href="/app.css?v=1.0.6">
-  <script src="/app.js?v=1.0.6" defer></script>
+  <link rel="stylesheet" href="/app.css?v=1.0.7">
+  <script src="/app.js?v=1.0.7" defer></script>
 </head>
 <body>
   <div class="topline"><span>FG ASSETS <b>•</b> TÀI KHOẢN DÙNG CHUNG</span><a href="https://fgassets.id.vn/">Về trang chủ <span aria-hidden="true">↗</span></a></div>
@@ -66,18 +66,42 @@
     </section>
 
     <section id="admin" class="section admin-section" hidden>
-      <div class="section-title admin-title"><div><p class="eyebrow">03 / QUẢN TRỊ</p><h2>Vận hành dịch vụ</h2><p>Chỉ tài khoản được chỉ định mới xem được phần này.</p></div><button id="admin-refresh" class="quiet-button" type="button">Cập nhật số liệu</button></div>
-      <nav class="admin-shortcuts" aria-label="Lối tắt quản trị"><a href="#admin-plans">Gói thành viên</a><a href="#admin-assets">Phân loại tài nguyên</a><a href="#admin-orders">Đơn hàng</a><a href="#admin-transactions">Giao dịch</a><a href="#admin-audit">Nhật ký</a></nav>
-      <div id="admin-stats" class="stats-grid"></div>
-      <section class="admin-card"><div class="admin-card-head"><div><h3>Cấu hình gói</h3><p>Chỉnh giá và hạn mức. Để mở bán, cần có ít nhất một tài nguyên hiển thị, được phép theo phạm vi xác nhận và đủ hạng. <a href="#admin-assets">Phân loại tài nguyên ↓</a></p></div></div><div id="admin-plans" class="admin-plan-list"></div></section>
-      <section class="admin-card"><div class="admin-card-head"><div><h3>Tài khoản người dùng</h3><p>Có thể khóa tài khoản và thu hồi phiên đăng nhập khi cần; thao tác có ghi lý do.</p></div></div><div id="admin-users" class="admin-table-wrap"></div></section>
-      <section class="admin-card"><div class="admin-card-head"><div><h3>Phân loại tài nguyên</h3><p>Hạng gợi ý lấy mức cao nhất của nhóm, giá và giá trị sử dụng. Giá từ 150.000 ₫ gợi ý hạng 2, 600.000 ₫ hạng 3, 1.500.000 ₫ hạng 4; điểm 3/5, 4/5 và 5/5 lần lượt gợi ý hạng 2, 3 và 4. Giá nguồn chưa tự đồng bộ, hãy nhập giá đang hiển thị theo VND. Tắt “Hiển thị trên thư viện” để ẩn tài nguyên.</p></div></div><div id="admin-assets" class="admin-assets"></div></section>
-      <section class="admin-card"><div class="admin-card-head"><div><h3>Thống kê theo ngày</h3><p>Doanh thu, hoàn tiền và lượt tải đã được ghi nhận trong 30 ngày gần nhất.</p></div></div><div id="admin-daily" class="admin-table-wrap"></div></section>
-      <section class="admin-card"><div class="admin-card-head"><div><h3>Giao dịch</h3><p>Sổ giao dịch chỉ ghi các khoản đã xác minh; đơn đang chờ được theo dõi riêng.</p></div></div><div id="admin-transactions" class="admin-table-wrap"></div></section>
-      <section class="admin-card"><div class="admin-card-head"><div><h3>Thông báo PayOS chưa khớp</h3><p>Webhook hợp lệ nhưng chưa gắn được với đơn hoặc chưa báo thanh toán thành công.</p></div></div><div id="admin-webhooks" class="admin-table-wrap"></div></section>
-      <section class="admin-card"><div class="admin-card-head"><div><h3>Ghi nhận hoàn tiền</h3><p>Chỉ dùng sau khi bạn đã hoàn tiền trong trang quản lý PayOS. Hệ thống ghi sổ và thu hồi gói tương ứng; không tự chuyển tiền.</p></div></div><form id="refund-form" class="refund-form"><label>Mã đơn<input name="orderCode" inputmode="numeric" required></label><label>Mã đối soát PayOS<input name="providerReference" required maxlength="120"></label><label>Lý do<input name="reason" required maxlength="500"></label><button class="quiet-button" type="submit">Ghi nhận hoàn tiền</button></form></section>
-      <section class="admin-card"><div class="admin-card-head"><div><h3>Đơn hàng gần đây</h3><p>Đơn chỉ thành công sau webhook đã xác minh.</p></div></div><div id="admin-orders" class="admin-table-wrap"></div></section>
-      <section class="admin-card"><div class="admin-card-head"><div><h3>Nhật ký quản trị</h3><p>Lý do và thay đổi được lưu cùng thời điểm thao tác.</p></div></div><div id="admin-audit" class="admin-table-wrap"></div></section>
+      <div class="section-title admin-title">
+        <div><p class="eyebrow">03 / QUẢN TRỊ</p><h2>Vận hành dịch vụ</h2><p>Chọn đúng khu vực để quản lý, không cần cuộn qua các mục khác.</p></div>
+        <button id="admin-refresh" class="quiet-button" type="button">Cập nhật số liệu</button>
+      </div>
+      <a class="admin-review-link" href="https://assets.fgassets.id.vn/quanli">
+        <span class="admin-review-icon" aria-hidden="true">✓</span>
+        <span><strong>Duyệt đơn xin tải miễn phí</strong><small>Mở danh sách yêu cầu trong trang quản trị thư viện tài nguyên</small></span>
+        <span class="admin-review-arrow" aria-hidden="true">↗</span>
+      </a>
+      <nav class="admin-tablist" role="tablist" aria-label="Các khu vực quản trị">
+        <button id="admin-tab-overview" class="admin-tab" type="button" role="tab" aria-selected="true" aria-controls="admin-panel-overview" data-admin-tab="overview">Tổng quan</button>
+        <button id="admin-tab-plans" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel-plans" data-admin-tab="plans" tabindex="-1">Gói thành viên</button>
+        <button id="admin-tab-assets" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel-assets" data-admin-tab="assets" tabindex="-1">Tài nguyên</button>
+        <button id="admin-tab-payments" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel-payments" data-admin-tab="payments" tabindex="-1">Thanh toán</button>
+        <button id="admin-tab-accounts" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel-accounts" data-admin-tab="accounts" tabindex="-1">Tài khoản &amp; nhật ký</button>
+      </nav>
+      <section id="admin-panel-overview" class="admin-panel" role="tabpanel" aria-labelledby="admin-tab-overview" data-admin-panel="overview">
+        <div id="admin-stats" class="stats-grid"></div>
+        <section class="admin-card"><div class="admin-card-head"><div><h3>Thống kê theo ngày</h3><p>Doanh thu, hoàn tiền và lượt tải đã được ghi nhận trong 30 ngày gần nhất.</p></div></div><div id="admin-daily" class="admin-table-wrap"></div></section>
+      </section>
+      <section id="admin-panel-plans" class="admin-panel" role="tabpanel" aria-labelledby="admin-tab-plans" data-admin-panel="plans" hidden>
+        <section class="admin-card"><div class="admin-card-head"><div><h3>Cấu hình gói</h3><p>Chỉnh giá và hạn mức. Để mở bán, cần có ít nhất một tài nguyên hiển thị, được phép theo phạm vi xác nhận và đủ hạng. <a href="#admin-assets">Phân loại tài nguyên ↓</a></p></div></div><div id="admin-plans" class="admin-plan-list"></div></section>
+      </section>
+      <section id="admin-panel-assets" class="admin-panel" role="tabpanel" aria-labelledby="admin-tab-assets" data-admin-panel="assets" hidden>
+        <section class="admin-card"><div class="admin-card-head"><div><h3>Phân loại tài nguyên</h3><p>Hạng gợi ý lấy mức cao nhất của nhóm, giá và giá trị sử dụng. Giá từ 150.000 ₫ gợi ý hạng 2, 600.000 ₫ hạng 3, 1.500.000 ₫ hạng 4; điểm 3/5, 4/5 và 5/5 lần lượt gợi ý hạng 2, 3 và 4. Giá nguồn chưa tự đồng bộ, hãy nhập giá đang hiển thị theo VND. Tắt “Hiển thị trên thư viện” để ẩn tài nguyên.</p></div></div><div id="admin-assets" class="admin-assets"></div></section>
+      </section>
+      <section id="admin-panel-payments" class="admin-panel" role="tabpanel" aria-labelledby="admin-tab-payments" data-admin-panel="payments" hidden>
+        <section class="admin-card"><div class="admin-card-head"><div><h3>Giao dịch</h3><p>Sổ giao dịch chỉ ghi các khoản đã xác minh; đơn đang chờ được theo dõi riêng.</p></div></div><div id="admin-transactions" class="admin-table-wrap"></div></section>
+        <section class="admin-card"><div class="admin-card-head"><div><h3>Đơn hàng gần đây</h3><p>Đơn chỉ thành công sau webhook đã xác minh.</p></div></div><div id="admin-orders" class="admin-table-wrap"></div></section>
+        <section class="admin-card"><div class="admin-card-head"><div><h3>Thông báo PayOS chưa khớp</h3><p>Webhook hợp lệ nhưng chưa gắn được với đơn hoặc chưa báo thanh toán thành công.</p></div></div><div id="admin-webhooks" class="admin-table-wrap"></div></section>
+        <section class="admin-card"><div class="admin-card-head"><div><h3>Ghi nhận hoàn tiền</h3><p>Chỉ dùng sau khi bạn đã hoàn tiền trong trang quản lý PayOS. Hệ thống ghi sổ và thu hồi gói tương ứng; không tự chuyển tiền.</p></div></div><form id="refund-form" class="refund-form"><label>Mã đơn<input name="orderCode" inputmode="numeric" required></label><label>Mã đối soát PayOS<input name="providerReference" required maxlength="120"></label><label>Lý do<input name="reason" required maxlength="500"></label><button class="quiet-button" type="submit">Ghi nhận hoàn tiền</button></form></section>
+      </section>
+      <section id="admin-panel-accounts" class="admin-panel" role="tabpanel" aria-labelledby="admin-tab-accounts" data-admin-panel="accounts" hidden>
+        <section class="admin-card"><div class="admin-card-head"><div><h3>Tài khoản người dùng</h3><p>Có thể khóa tài khoản và thu hồi phiên đăng nhập khi cần; thao tác có ghi lý do.</p></div></div><div id="admin-users" class="admin-table-wrap"></div></section>
+        <section class="admin-card"><div class="admin-card-head"><div><h3>Nhật ký quản trị</h3><p>Lý do và thay đổi được lưu cùng thời điểm thao tác.</p></div></div><div id="admin-audit" class="admin-table-wrap"></div></section>
+      </section>
     </section>
 
     <section class="terms">
