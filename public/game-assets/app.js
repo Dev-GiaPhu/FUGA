@@ -339,7 +339,7 @@ function startCatalog() {
       const planName = String(plan.name || "").trim();
       const hasTermAtEnd = duration && planName.toLocaleLowerCase("vi").endsWith(duration.toLocaleLowerCase("vi"));
       const displayName = hasTermAtEnd
-        ? planName.slice(0, -duration.length).replace(/\\s*[·|–—-]\\s*$/u, "").trim() || planName
+        ? planName.slice(0, -duration.length).trim().replace(/[·|–—-] *$/u, "").trim() || planName
         : planName;
       detailPlan.textContent = displayName +
         (duration ? " · " + duration : "") +
@@ -758,7 +758,7 @@ function startCatalog() {
     let invalidField = null;
     let message = "";
     if (!values.name) { message = "Nhập họ tên của bạn."; invalidField = requestForm.elements.namedItem("name"); }
-    else if (!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]{2,}$/.test(values.email)) { message = "Nhập địa chỉ Gmail hoặc email hợp lệ."; invalidField = requestForm.elements.namedItem("email"); }
+    else if (!values.email || !requestForm.elements.namedItem("email").validity.valid) { message = "Nhập địa chỉ Gmail hoặc email hợp lệ."; invalidField = requestForm.elements.namedItem("email"); }
     else if (!values.project) { message = "Nhập tên dự án hoặc nhóm."; invalidField = requestForm.elements.namedItem("project"); }
     else if (!["student", "personal", "commercial", "other"].includes(values.usage)) { message = "Chọn mục đích sử dụng."; invalidField = requestForm.elements.namedItem("usage"); }
     else if (values.reason.length < 20) { message = "Lý do cần ít nhất 20 ký tự."; invalidField = requestForm.elements.namedItem("reason"); }
