@@ -1543,7 +1543,72 @@ export async function gameAssetsRoute(request, env) {
         );
         return new Response(body, { status: planUpstream.status, headers });
       }
-      return responseJson({ ok: false, error: "Tải bằng mã đã ngừng. Hãy đăng nhập và dùng gói thành viên." }, 410);
+      const downloadTicket = cookieValue(request, DOWNLOAD_COOKIE);
+      if (!downloadTicket || downloadTicket.length > 128) {
+        return responseJson({ ok: false, error: "Hãy xác thực mã tải miễn phí trước." }, 401);
+      }
+      const ticketHash = await sha256Hex(downloadTicket);
+      const ticketRecord = await readJson(store, PREFIX + "ticket:" + ticketHash);
+      if (!ticketRecord || ticketRecord.assetId !== assetId ||
+          !Number.isFinite(Number(ticketRecord.expiresAt)) || Number(ticketRecord.expiresAt) <= Date.now()) {
+        return responseJson({ ok: false, error: "Phiên tải đã hết hạn. Hãy nhập lại mã." }, 401);
+      }
+      const grant = await readJson(store, PREFIX + "grant:" + ticketRecord.grantHash);
+      const grantExpiry = Date.parse(grant?.expiresAt || "");
+      if (!grant || grant.revokedAt || grant.assetId !== assetId ||
+          !Number.isFinite(grantExpiry) || grantExpiry <= Date.now()) {
+        return responseJson({ ok: false, error: "Mã tải đã hết hạn hoặc bị thu hồi." }, 403);
+      }
+      if (grant.usedAt) {
+        return responseJson({ ok: false, error: "Mã tải này đã được sử dụng." }, 410);
+      }
+      if (!env.FG_ASSET_DB?.prepare) {
+        return responseJson({ ok: false, error: "Chưa thể xác nhận mã dùng một lần. Hãy thử lại sau." }, 503);
+      }
+      const freeFile = await readJson(store, PREFIX + "file:" + assetId);
+      if (!freeFile) return responseJson({ ok: false, error: "Tệp tải xuống hiện chưa sẵn sàng." }, 404);
+      const freeCatalog = await visibleCatalog(env, await loadCatalog(env, url));
+      const freeAsset = freeCatalog.find(item => item.id === assetId);
+      if (!freeAsset) return responseJson({ ok: false, error: "Không tìm thấy tài nguyên." }, 404);
+      if (!googleDriveProxyConfigured(env)) {
+        return responseJson({ ok: false, error: "Website chưa kết nối tài khoản đọc thư mục tài nguyên." }, 503);
+      }
+      let freeUpstream;
+      try { freeUpstream = await fetchGoogleDriveFile(env, freeFile.fileId, request); }
+      catch { return responseJson({ ok: false, error: "Chưa lấy được tệp từ thư mục tài nguyên." }, 503); }
+      if (!freeUpstream.ok || !freeUpstream.body) {
+        await freeUpstream.body?.cancel();
+        if (freeUpstream.status === 404) return responseJson({ ok: false, error: "Tệp này không còn trong Google Drive." }, 404);
+        if (freeUpstream.status === 416) {
+          return new Response(null, { status: 416, headers: { "Content-Range": freeUpstream.headers.get("Content-Range") || "", "Cache-Control": "private,no-store,max-age=0" } });
+        }
+        return responseJson({ ok: false, error: "Google Drive chưa thể gửi tệp về website." }, 503);
+      }
+      const consumed = await consumeDownloadGrantOnce(
+        env.FG_ASSET_DB,
+        PREFIX + "grant:" + ticketRecord.grantHash,
+        assetId,
+        grant.email,
+        ticketHash
+      );
+      if (!consumed) {
+        await freeUpstream.body.cancel();
+        return responseJson({ ok: false, error: "Mã đã được dùng, hết hạn hoặc bị thu hồi." }, 410);
+      }
+      const freeHeaders = new Headers({
+        "Content-Type": freeUpstream.headers.get("Content-Type") || "application/octet-stream",
+        "Content-Disposition": filenameHeader(freeAsset.packageName || freeAsset.name || "game-asset.unitypackage"),
+        "Cache-Control": "private,no-store,max-age=0",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        "Accept-Ranges": freeUpstream.headers.get("Accept-Ranges") || "bytes",
+        "Set-Cookie": DOWNLOAD_COOKIE + "=; Path=/api/game-assets/download; Max-Age=0; Secure; HttpOnly; SameSite=Strict"
+      });
+      for (const name of ["Content-Length", "Content-Range", "Last-Modified"]) {
+        const value = freeUpstream.headers.get(name);
+        if (value) freeHeaders.set(name, value);
+      }
+      return new Response(freeUpstream.body, { status: freeUpstream.status, headers: freeHeaders });
     }
 
     return responseJson({ ok: false, error: "Không tìm thấy API" }, 404);
