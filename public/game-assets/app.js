@@ -929,12 +929,50 @@ async function startAdmin() {
   const adminMessage = document.querySelector("#admin-message");
   const fileStatusTarget = document.querySelector("#admin-file-status");
   const requestTarget = document.querySelector("#admin-requests");
+  const requestFilter = document.querySelector("#admin-request-filter");
+  const requestCount = document.querySelector("#admin-request-count");
+  const fileCount = document.querySelector("#admin-file-count");
+  const pendingSummary = document.querySelector("#admin-pending-summary");
   const oneTimeCodes = new Map();
+  let adminRequests = [];
+
+  function selectAdminTab(name) {
+    for (const tab of document.querySelectorAll("#admin-tabs [role=tab]")) {
+      const active = tab.dataset.adminTab === name;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document.querySelector("#admin-panel-" + tab.dataset.adminTab).hidden = !active;
+    }
+  }
+
+  function renderAdminRequests() {
+    const pending = adminRequests.filter(item => item.status === "pending");
+    requestCount.textContent = String(pending.length);
+    pendingSummary.textContent = pending.length
+      ? pending.length + " đơn đang chờ bạn xem xét."
+      : "Hiện không có đơn nào cần duyệt.";
+    const visibleRequests = requestFilter.value === "all" ? adminRequests : pending;
+    requestTarget.replaceChildren();
+    if (!visibleRequests.length) {
+      const empty = document.createElement("p");
+      empty.className = "admin-empty-state";
+      empty.textContent = requestFilter.value === "all"
+        ? "Chưa có đơn xin tải nào."
+        : "Không có đơn đang chờ duyệt. Chọn “Tất cả đơn” để xem các đơn cũ.";
+      requestTarget.append(empty);
+      return;
+    }
+    for (const item of visibleRequests) requestTarget.append(makeRequestRow(item));
+  }
 
   function setLoggedIn(loggedIn) {
     loginPanel.hidden = loggedIn;
     dashboard.hidden = !loggedIn;
     setupNotes.hidden = loggedIn;
+    if (loggedIn) {
+      requestFilter.value = "pending";
+      selectAdminTab("requests");
+    }
   }
 
   async function loadAdminData() {
@@ -943,15 +981,9 @@ async function startAdmin() {
       fetchJson("/admin/requests")
     ]);
     const files = data.files || [];
-    const requests = requestData.requests || [];
-    requestTarget.replaceChildren();
-    if (!requests.length) {
-      const empty = document.createElement("p");
-      empty.className = "privacy-note";
-      empty.textContent = "Chưa có đơn xin tải miễn phí.";
-      requestTarget.append(empty);
-    }
-    for (const item of requests) requestTarget.append(makeRequestRow(item));
+    adminRequests = requestData.requests || [];
+    renderAdminRequests();
+    fileCount.textContent = String(files.length);
     fileStatusTarget.replaceChildren();
     if (!files.length) {
       const empty = document.createElement("p");
@@ -1064,6 +1096,7 @@ async function startAdmin() {
       });
       if (action === "approve" && result.password) oneTimeCodes.set(id, { password: result.password, expiresAt: result.expiresAt });
       else oneTimeCodes.delete(id);
+      if (action === "approve" && !result.emailSent && result.password) requestFilter.value = "all";
       const message = action === "approve"
         ? result.emailSent ? "Đơn đã duyệt và email mã tải đã được gửi."
           : result.password ? "Đơn đã duyệt. Gửi mã đang hiển thị cho người xin qua Gmail."
@@ -1087,6 +1120,21 @@ async function startAdmin() {
       setMessage(adminMessage, error.message, "error");
     }
   }
+
+  for (const tab of document.querySelectorAll("#admin-tabs [role=tab]")) {
+    tab.addEventListener("click", () => selectAdminTab(tab.dataset.adminTab));
+    tab.addEventListener("keydown", event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const tabs = Array.from(document.querySelectorAll("#admin-tabs [role=tab]"));
+      const current = tabs.indexOf(tab);
+      const direction = event.key === "ArrowRight" ? 1 : -1;
+      const next = tabs[(current + direction + tabs.length) % tabs.length];
+      selectAdminTab(next.dataset.adminTab);
+      next.focus();
+    });
+  }
+  requestFilter.addEventListener("change", renderAdminRequests);
 
   loginForm.addEventListener("submit", async event => {
     event.preventDefault();
