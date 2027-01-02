@@ -130,6 +130,10 @@
         </div>
       </div>
       <p id="admin-message" class="form-message" role="status"></p>
+      <section class="admin-card">
+        <div class="admin-section-heading"><div><h3>Đơn xin tải miễn phí</h3><p>Đơn cần được xem xét trước khi cấp mã. Mã sáu chữ số chỉ dùng một lần, có hiệu lực 24 giờ.</p></div></div>
+        <div id="admin-requests" class="request-list"></div>
+      </section>
       <section class="admin-card file-manager">
         <div class="admin-section-heading"><div><h3>Tệp tải xuống</h3><p>Danh sách lấy từ lần đồng bộ gần nhất.</p></div><button id="admin-refresh" class="button button-quiet" type="button">Làm mới</button></div>
         <div id="admin-file-status" class="file-status-list"></div>
@@ -155,7 +159,7 @@
         <div id="detail-tags" class="tag-row"></div>
         <p id="detail-package" class="package-name"></p>
         <p class="detail-copy-note">Gói cần đủ hạng và dung lượng còn lại. Mỗi lượt tải, kể cả tải lại, đều trừ dung lượng theo dữ liệu thực tải.</p>
-        <div class="detail-actions"><a id="detail-source" class="button button-quiet" href="" target="_blank" rel="noopener noreferrer">Xem trang nguồn chính thức ↗</a></div>
+        <div class="detail-actions"><a id="detail-source" class="button button-quiet" href="" target="_blank" rel="noopener noreferrer">Xem trang nguồn chính thức ↗</a><button id="detail-request" class="button button-primary" type="button">Gửi đơn xin tải miễn phí</button></div>
         <section class="download-box">
           <div><p class="eyebrow">TẢI TÀI NGUYÊN</p><h3 id="download-heading">Đăng nhập để tiếp tục</h3><p id="download-help">Chọn gói còn hiệu lực đáp ứng hạng và dung lượng của tệp.</p><p id="membership-download-help" class="membership-download-help" aria-live="polite"></p></div>
           <div class="download-options"><button id="member-download" class="button button-primary" type="button" disabled>Đang kiểm tra quyền tải…</button></div>
@@ -163,6 +167,26 @@
       </div>
     </div>
   </dialog>
+  <dialog id="request-dialog" class="form-dialog" aria-labelledby="request-title">
+    <button class="dialog-close" type="button" data-close-dialog aria-label="Đóng">×</button>
+    <div class="form-dialog-inner">
+      <p class="eyebrow">XIN TẢI MIỄN PHÍ</p>
+      <h2 id="request-title">Gửi đơn xin tải miễn phí</h2>
+      <p id="request-asset-name" class="request-asset-name"></p>
+      <p class="privacy-note">Đơn được quản trị viên xem xét. Gửi đơn không bảo đảm được duyệt; nếu được duyệt, mã tải chỉ dùng một lần và hết hạn sau 24 giờ.</p>
+      <form id="request-form" class="stack-form" novalidate>
+        <label>Họ tên<input name="name" autocomplete="name" maxlength="100" required></label>
+        <label>Gmail hoặc email liên hệ<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="ban@example.com" required></label>
+        <label>Tên dự án hoặc nhóm<input name="project" maxlength="140" placeholder="Ví dụ: bài tập game 2D" required></label>
+        <label>Mục đích sử dụng<select name="usage" required><option value="" disabled selected>Chọn mục đích sử dụng</option><option value="student">Học tập / bài tập</option><option value="personal">Dự án cá nhân</option><option value="commercial">Dự án thương mại</option><option value="other">Khác</option></select></label>
+        <label>Lý do xin tải<textarea name="reason" minlength="20" maxlength="1500" rows="4" placeholder="Bạn dự định dùng tài nguyên này trong phần nào của dự án?" required></textarea></label>
+        <label class="check-row"><input name="accepted" type="checkbox" required><span>Tôi sẽ tuân thủ điều khoản của nhà phát hành và không chia sẻ lại tệp hoặc mã tải.</span></label>
+        <button class="button button-primary" type="submit">Gửi đơn</button>
+      </form>
+      <p id="request-message" class="form-message" role="status" aria-live="polite"></p>
+    </div>
+  </dialog>
+
   <details id="legal-terms" class="legal-disclosure">
     <summary>Điều khoản sử dụng, quyền riêng tư và miễn trừ trách nhiệm</summary>
     <div class="legal-content">
@@ -170,7 +194,7 @@
       <section><h2>1. Dịch vụ và tài khoản</h2><p>Thư viện giúp người dùng tìm kiếm, xem trước và tải tài nguyên phát triển game khi đáp ứng điều kiện của gói thành viên. Bạn cần đăng nhập tài khoản FG Assets và chọn gói còn hiệu lực trước khi tải. Giá, thời hạn, hạn mức và quyền truy cập được hiển thị tại trang tài khoản trước khi thanh toán.</p></section>
       <section><h2>2. Hạng và dung lượng tải</h2><p>Mỗi tài nguyên có hạng yêu cầu và dung lượng tệp. Gói chỉ tải được tài nguyên không vượt hạng và còn đủ dung lượng. Tốc độ và số lượt tải đồng thời tuân theo gói đang dùng. Mỗi lần tải lại đều được tính vào hạn mức theo lượng dữ liệu thực tế được gửi; dung lượng có thể được giữ tạm thời trong lúc tải để ngăn vượt hạn mức.</p></section>
       <section><h2>3. Quyền đối với tài nguyên</h2><p>Tên, hình ảnh, nhãn hiệu và nội dung của bên thứ ba thuộc về nhà phát hành hoặc chủ sở hữu tương ứng. FG Assets không đại diện hay được các nhà phát hành bảo chứng, trừ khi có thông báo rõ ràng. Người dùng cần đọc và tuân thủ giấy phép của từng sản phẩm.</p><p>Gói thành viên và quyền truy cập trên FG Assets không chuyển nhượng quyền sở hữu, không tạo giấy phép mới và không mở rộng giấy phép của nhà phát hành. Chỉ tải hoặc sử dụng tài nguyên khi bạn có quyền hợp lệ. Không sao chép, bán, cho thuê, phân phối lại hoặc cho phép trích xuất nội dung nếu giấy phép không cho phép. Tệp chỉ được cung cấp khi trạng thái phân phối đã được xác nhận.</p></section>
-      <section><h2>4. Quyền riêng tư và thanh toán</h2><p>Đăng nhập, quản lý gói, giao dịch và lịch sử tải được xử lý tại trang Tài khoản FG Assets. Thông tin tài khoản và giao dịch được dùng để xác thực, thực hiện quyền lợi gói, hỗ trợ khách hàng, đối soát thanh toán và bảo vệ dịch vụ theo thông báo quyền riêng tư tại trang tài khoản. Thư viện không yêu cầu người dùng gửi đơn hoặc nhập mã tải.</p><p>Thanh toán chỉ được thực hiện trên luồng được hệ thống xác nhận. Hãy kiểm tra tên gói, giá, thời hạn và hạn mức trước khi xác nhận thanh toán; gói không tự gia hạn nếu trang tài khoản không nêu khác. Yêu cầu hỗ trợ hoặc quyền dữ liệu có thể gửi qua thông tin liên hệ công bố tại trang FG Assets.</p></section>
+      <section><h2>4. Quyền riêng tư và thanh toán</h2><p>Đăng nhập, quản lý gói, giao dịch và lịch sử tải được xử lý tại trang Tài khoản FG Assets. Thông tin tài khoản và giao dịch được dùng để xác thực, thực hiện quyền lợi gói, hỗ trợ khách hàng, đối soát thanh toán và bảo vệ dịch vụ theo thông báo quyền riêng tư tại trang tài khoản. Người dùng có thể chọn gói thành viên hoặc gửi đơn xin tải miễn phí cho từng tài nguyên. Đơn cần quản trị viên duyệt; nếu được duyệt, mã sáu chữ số chỉ dùng một lần và hết hạn sau 24 giờ.</p><p>Thanh toán chỉ được thực hiện trên luồng được hệ thống xác nhận. Hãy kiểm tra tên gói, giá, thời hạn và hạn mức trước khi xác nhận thanh toán; gói không tự gia hạn nếu trang tài khoản không nêu khác. Yêu cầu hỗ trợ hoặc quyền dữ liệu có thể gửi qua thông tin liên hệ công bố tại trang FG Assets.</p></section>
       <section><h2>5. Miễn trừ và giới hạn trách nhiệm</h2><p>Liên kết ngoài, thông tin sản phẩm, tình trạng tệp, khả năng tương thích và thời gian hoạt động có thể phụ thuộc nhà phát hành, nhà cung cấp hạ tầng và cấu hình thiết bị. FG Assets không bảo đảm mọi tài nguyên luôn sẵn có hoặc phù hợp với mọi dự án. Chúng tôi sẽ xử lý yêu cầu hợp lý khi phát hiện thông tin sai, lỗi truy cập hoặc dấu hiệu sử dụng không đúng quyền.</p><p>Điều khoản này không loại trừ quyền lợi, biện pháp bảo vệ hoặc trách nhiệm mà pháp luật Việt Nam không cho phép từ bỏ hay giới hạn. Nếu nội dung nào không phù hợp quy định bắt buộc, quy định pháp luật hiện hành được ưu tiên áp dụng.</p></section>
       <section><h2>6. Cơ sở pháp lý tham khảo</h2><p>Điều khoản được xây dựng để áp dụng cùng quy định hiện hành của Việt Nam, bao gồm <a href="https://vanban.chinhphu.vn/default.aspx?classid=1&amp;docid=214590&amp;pageid=27160&amp;typegroupid=3" target="_blank" rel="noopener noreferrer">Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15</a>, <a href="https://vanban.chinhphu.vn/?docid=216387&amp;pageid=27160" target="_blank" rel="noopener noreferrer">Nghị định 356/2025/NĐ-CP</a> và quy định hiện hành về sở hữu trí tuệ, giao dịch điện tử, thương mại điện tử, bảo vệ người tiêu dùng. Điều khoản không thay thế tư vấn pháp lý theo tình huống cụ thể.</p></section>
     </div>
