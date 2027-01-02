@@ -101,6 +101,9 @@ test("public asset page restores the free request and one-time code flow", async
   const worker = await readFile(new URL("../src/game-assets.js", import.meta.url), "utf8");
   assert.match(html, /Gửi đơn xin tải miễn phí/);
   assert.match(html, /id="request-form"/);
+  assert.match(html, /id="request-success" class="request-success" hidden/);
+  assert.match(app, /requestForm\.hidden = true/);
+  assert.match(app, /requestSuccess\.hidden = false/);
   assert.match(html, /id="download-form"/);
   assert.match(html, /id="open-request-download"/);
   assert.match(app, /fetchJson\("\/requests"/);
