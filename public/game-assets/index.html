@@ -173,7 +173,7 @@
       <p class="eyebrow">XIN TẢI MIỄN PHÍ</p>
       <h2 id="request-title">Gửi đơn xin tải miễn phí</h2>
       <p id="request-asset-name" class="request-asset-name"></p>
-      <p class="privacy-note">Đơn được quản trị viên xem xét. Gửi đơn không bảo đảm được duyệt; nếu được duyệt, mã tải chỉ dùng một lần và hết hạn sau 24 giờ.</p>
+      <p id="request-privacy-note" class="privacy-note">Đơn được quản trị viên xem xét. Gửi đơn không bảo đảm được duyệt; nếu được duyệt, mã tải chỉ dùng một lần và hết hạn sau 24 giờ.</p>
       <form id="request-form" class="stack-form" novalidate>
         <label>Họ tên<input name="name" autocomplete="name" maxlength="100" required></label>
         <label>Gmail hoặc email liên hệ<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="ban@example.com" required></label>
@@ -183,7 +183,14 @@
         <label class="check-row"><input name="accepted" type="checkbox" required><span>Tôi sẽ tuân thủ điều khoản của nhà phát hành và không chia sẻ lại tệp hoặc mã tải.</span></label>
         <button class="button button-primary" type="submit">Gửi đơn</button>
       </form>
-      <p id="request-message" class="form-message" role="status" aria-live="polite"></p>
+      <section id="request-success" class="request-success" hidden role="status" aria-live="polite">
+        <div class="request-success-mark" aria-hidden="true">✓</div>
+        <h3>Đã gửi đơn thành công</h3>
+        <p>Đơn xin tải <strong id="request-success-asset"></strong> đã được tiếp nhận.</p>
+        <p>Quản trị viên sẽ xem xét và phản hồi qua email bạn đã cung cấp. Việc gửi đơn chưa đồng nghĩa với việc được duyệt.</p>
+        <button id="request-success-close" class="button button-primary" type="button">Đóng</button>
+      </section>
+      <p id="request-message" class="form-message" role="status" aria-live="polite" hidden></p>
     </div>
   </dialog>
 
