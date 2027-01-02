@@ -128,6 +128,21 @@ test("public asset page restores the free request and one-time code flow", async
   assert.match(html, /<option value="newest" selected>Mới thêm trước<\/option>/);
   assert.equal((html.match(/id="asset-search"/g) || []).length, 1);
 });
+test("asset admin defaults to pending requests and keeps file status in a separate tab", async () => {
+  const html = await readFile(new URL("../public/game-assets/index.html", import.meta.url), "utf8");
+  const app = await readFile(new URL("../public/game-assets/app.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../public/game-assets/app.css", import.meta.url), "utf8");
+  assert.match(html, /id="admin-tab-requests"[^>]*aria-selected="true"/);
+  assert.match(html, /id="admin-tab-files"[^>]*aria-selected="false"/);
+  assert.match(html, /id="admin-request-filter"/);
+  assert.match(html, /<option value="pending" selected>Đơn chờ duyệt<\/option>/);
+  assert.match(app, /function renderAdminRequests()/);
+  assert.match(app, /const visibleRequests = requestFilter.value === "all" ? adminRequests : pending/);
+  assert.match(app, /if (action === "approve" && !result.emailSent && result.password) requestFilter.value = "all"/);
+  assert.match(css, /.admin-tab[aria-selected="true"]/);
+  assert.match(css, /.admin-panel[hidden]/);
+});
+
 test("the stream endpoint rechecks quota and concurrent reservation atomically", async () => {
   const source = await readFile(new URL("../src/platform.js", import.meta.url), "utf8");
   assert.match(source, /a\.size_bytes<=s\.quota_bytes/);
