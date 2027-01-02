@@ -859,6 +859,8 @@ async function startAdmin() {
   const loginMessage = document.querySelector("#admin-login-message");
   const adminMessage = document.querySelector("#admin-message");
   const fileStatusTarget = document.querySelector("#admin-file-status");
+  const requestTarget = document.querySelector("#admin-requests");
+  const oneTimeCodes = new Map();
 
   function setLoggedIn(loggedIn) {
     loginPanel.hidden = loggedIn;
@@ -867,8 +869,20 @@ async function startAdmin() {
   }
 
   async function loadAdminData() {
-    const data = await fetchJson("/admin/files");
+    const [data, requestData] = await Promise.all([
+      fetchJson("/admin/files"),
+      fetchJson("/admin/requests")
+    ]);
     const files = data.files || [];
+    const requests = requestData.requests || [];
+    requestTarget.replaceChildren();
+    if (!requests.length) {
+      const empty = document.createElement("p");
+      empty.className = "privacy-note";
+      empty.textContent = "Chưa có đơn xin tải miễn phí.";
+      requestTarget.append(empty);
+    }
+    for (const item of requests) requestTarget.append(makeRequestRow(item));
     fileStatusTarget.replaceChildren();
     if (!files.length) {
       const empty = document.createElement("p");
@@ -887,6 +901,121 @@ async function startAdmin() {
       state.textContent = file.configured ? "Sẵn sàng" : "Chưa có tệp tải";
       row.append(name, state);
       fileStatusTarget.append(row);
+    }
+  }
+
+  function dateLabel(value) {
+    const parsed = Date.parse(value || "");
+    return Number.isFinite(parsed)
+      ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(parsed)
+      : "Chưa có";
+  }
+
+  function adminAction(label, style, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button " + style;
+    button.textContent = label;
+    button.addEventListener("click", action);
+    return button;
+  }
+
+  function makeRequestRow(item) {
+    const row = document.createElement("article");
+    row.className = "request-row";
+    const content = document.createElement("div");
+    const title = document.createElement("h4");
+    title.textContent = item.assetName || "Tài nguyên";
+    const meta = document.createElement("div");
+    meta.className = "request-meta";
+    for (const [label, value] of [
+      ["Người xin", item.applicantName],
+      ["Email", item.email],
+      ["Dự án", item.project],
+      ["Mục đích", usageLabels[item.usage] || item.usage],
+      ["Gửi lúc", dateLabel(item.createdAt)]
+    ]) {
+      const span = document.createElement("span");
+      span.textContent = label + ": " + (value || "—");
+      meta.append(span);
+    }
+    const reason = document.createElement("p");
+    reason.className = "request-reason";
+    reason.textContent = item.reason || "";
+    const status = document.createElement("span");
+    status.className = "request-status status-" + item.status;
+    status.textContent = item.status === "pending" ? "Chờ duyệt"
+      : item.status === "approved" ? "Đã duyệt · hết hạn " + dateLabel(item.expiresAt)
+      : item.status === "revoked" ? "Đã thu hồi" : "Đã từ chối";
+    content.append(title, meta, reason, status);
+    const codeDetails = oneTimeCodes.get(item.id);
+    if (codeDetails) {
+      const codeBox = document.createElement("div");
+      codeBox.className = "one-time-code";
+      const codeTitle = document.createElement("strong");
+      codeTitle.textContent = "Mã mới — chỉ hiển thị trong phiên quản trị này";
+      const code = document.createElement("code");
+      code.textContent = codeDetails.password;
+      const expires = document.createElement("span");
+      expires.textContent = "Hết hạn: " + dateLabel(codeDetails.expiresAt);
+      const emailBody = "Chào " + item.applicantName + ",\n\nĐơn xin tải tài nguyên “" + item.assetName + "” đã được duyệt. Mã tải gồm 6 chữ số: " + codeDetails.password + ". Mã chỉ dùng một lần và hết hạn " + dateLabel(codeDetails.expiresAt) + ". Hãy nhập email này và mã tại https://assets.fgassets.id.vn/.\n\nTrân trọng,\nFG Assets";
+      const gmail = adminAction("Mở Gmail để gửi mã", "button-quiet", () => {
+        const compose = new URL("https://mail.google.com/mail/u/0/");
+        compose.searchParams.set("view", "cm");
+        compose.searchParams.set("fs", "1");
+        compose.searchParams.set("to", item.email);
+        compose.searchParams.set("su", "Mã tải tài nguyên: " + item.assetName);
+        compose.searchParams.set("body", emailBody);
+        window.open(compose.href, "_blank", "noopener,noreferrer");
+      });
+      codeBox.append(codeTitle, code, expires, gmail);
+      content.append(codeBox);
+    }
+    const actions = document.createElement("div");
+    actions.className = "request-actions";
+    if (item.status === "pending") {
+      actions.append(adminAction("Duyệt đơn", "button-primary", () => reviewRequest(item.id, "approve")));
+      actions.append(adminAction("Từ chối", "button-danger", () => reviewRequest(item.id, "reject")));
+    } else if (item.status === "approved") {
+      actions.append(adminAction("Cấp mã mới", "button-quiet", () => reviewRequest(item.id, "approve")));
+      actions.append(adminAction("Thu hồi mã", "button-danger", () => reviewRequest(item.id, "revoke")));
+    }
+    actions.append(adminAction("Xóa đơn", "button-quiet", () => deleteRequest(item.id)));
+    row.append(content, actions);
+    return row;
+  }
+
+  async function reviewRequest(id, action) {
+    const actionText = action === "approve" ? "duyệt đơn và cấp mã" : action === "revoke" ? "thu hồi mã" : "từ chối đơn";
+    if (!window.confirm("Xác nhận " + actionText + "?")) return;
+    try {
+      const result = await fetchJson("/admin/requests/" + encodeURIComponent(id) + "/" + action, {
+        method: "POST",
+        body: JSON.stringify({})
+      });
+      if (action === "approve" && result.password) oneTimeCodes.set(id, { password: result.password, expiresAt: result.expiresAt });
+      else oneTimeCodes.delete(id);
+      const message = action === "approve"
+        ? result.emailSent ? "Đơn đã duyệt và email mã tải đã được gửi."
+          : result.password ? "Đơn đã duyệt. Gửi mã đang hiển thị cho người xin qua Gmail."
+            : result.emailError || "Đơn đã duyệt."
+        : "Đã cập nhật trạng thái đơn.";
+      setMessage(adminMessage, message, "success");
+      await loadAdminData();
+    } catch (error) {
+      setMessage(adminMessage, error.message, "error");
+    }
+  }
+
+  async function deleteRequest(id) {
+    if (!window.confirm("Xóa đơn này và thu hồi mã còn hiệu lực?")) return;
+    try {
+      await fetchJson("/admin/requests/" + encodeURIComponent(id), { method: "DELETE" });
+      oneTimeCodes.delete(id);
+      setMessage(adminMessage, "Đã xóa đơn.", "success");
+      await loadAdminData();
+    } catch (error) {
+      setMessage(adminMessage, error.message, "error");
     }
   }
 
