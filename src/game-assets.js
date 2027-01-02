@@ -1116,10 +1116,6 @@ export async function gameAssetsRoute(request, env) {
   const path = url.pathname.replace(/^\/api\/game-assets/, "") || "/";
   const store = getStore(env);
   if (!store) return responseJson({ ok: false, error: "Kho lưu yêu cầu chưa được cấu hình" }, 503);
-  if (path === "/requests" || path === "/download-ticket" || /^\/admin\/requests(?:\/|$)/.test(path)) {
-    return responseJson({ ok: false, error: "Luồng mã tải đã ngừng. Hãy đăng nhập và chọn gói thành viên để tải." }, 410);
-  }
-
   try {
     if (request.method === "POST" && path === "/internal/sync") {
       const expected=String(env.GAME_ASSETS_DRIVE_BRIDGE_KEY||"");
