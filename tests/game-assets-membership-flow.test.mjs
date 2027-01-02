@@ -8,17 +8,17 @@ function env() {
   return { FG_CATALOG: { async get() { return null; } } };
 }
 
-test("retired approval and code endpoints cannot issue old access", async () => {
+test("free request endpoints stay protected while member downloads remain available", async () => {
   const cases = [
-    ["POST", "/api/game-assets/requests"],
-    ["POST", "/api/game-assets/download-ticket"],
-    ["GET", "/api/game-assets/admin/requests"],
-    ["POST", "/api/game-assets/admin/requests/request_12345678/approve"],
-    ["GET", "/api/game-assets/download/15"]
+    ["POST", "/api/game-assets/requests", 403],
+    ["POST", "/api/game-assets/download-ticket", 403],
+    ["GET", "/api/game-assets/admin/requests", 401],
+    ["POST", "/api/game-assets/admin/requests/request_12345678/approve", 401],
+    ["GET", "/api/game-assets/download/15", 401]
   ];
-  for (const [method, path] of cases) {
+  for (const [method, path, expected] of cases) {
     const response = await gameAssetsRoute(new Request("https://assets.fgassets.id.vn" + path, { method }), env());
-    assert.equal(response.status, 410, method + " " + path);
+    assert.equal(response.status, expected, method + " " + path);
   }
 });
 
@@ -95,12 +95,19 @@ test("OAuth setup errors name missing settings but never return secret values", 
   }), []);
 });
 
-test("public asset pages no longer offer application forms or code entry", async () => {
+test("public asset page restores the free request and one-time code flow", async () => {
   const html = await readFile(new URL("../public/game-assets/index.html", import.meta.url), "utf8");
   const app = await readFile(new URL("../public/game-assets/app.js", import.meta.url), "utf8");
-  assert.doesNotMatch(html, /request-dialog|download-dialog|Gửi đơn xin sử dụng|Nhập mã tải/);
-  assert.doesNotMatch(app, /fetchJson\("\/requests"/);
-  assert.doesNotMatch(app, /fetchJson\("\/download-ticket"/);
+  const worker = await readFile(new URL("../src/game-assets.js", import.meta.url), "utf8");
+  assert.match(html, /Gửi đơn xin tải miễn phí/);
+  assert.match(html, /id="request-form"/);
+  assert.match(html, /id="download-form"/);
+  assert.match(html, /id="open-request-download"/);
+  assert.match(app, /fetchJson\("\/requests"/);
+  assert.match(app, /fetchJson\("\/download-ticket"/);
+  assert.match(app, /Mã tải phải gồm đúng sáu chữ số/);
+  assert.match(worker, /request\.method === "POST" && path === "\/requests"/);
+  assert.match(worker, /request\.method === "POST" && path === "\/download-ticket"/);
   assert.match(html, /id="detail-tier"/);
   assert.match(html, /id="detail-size"/);
   assert.match(html, /class="download-box"/);
@@ -117,9 +124,7 @@ test("public asset pages no longer offer application forms or code entry", async
   assert.match(html, /class="hero-secondary hero-login-link"/);
   assert.match(html, /<option value="newest" selected>Mới thêm trước<\/option>/);
   assert.equal((html.match(/id="asset-search"/g) || []).length, 1);
-  assert.doesNotMatch(html, /id="download-form"|request-form/);
 });
-
 test("the stream endpoint rechecks quota and concurrent reservation atomically", async () => {
   const source = await readFile(new URL("../src/platform.js", import.meta.url), "utf8");
   assert.match(source, /a\.size_bytes<=s\.quota_bytes/);
