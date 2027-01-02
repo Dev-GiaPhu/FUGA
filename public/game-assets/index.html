@@ -100,43 +100,74 @@
 
   <main id="admin-app" hidden>
     <section class="admin-hero">
-      <p class="eyebrow">FG ASSETS · QUẢN LÝ</p>
-      <h1>Quản lý thư viện</h1>
-      <p>Theo dõi tệp đã đồng bộ và mở cấu hình gói thành viên.</p>
+      <div>
+        <p class="eyebrow">FG ASSETS · QUẢN LÝ</p>
+        <h1>Quản lý thư viện</h1>
+        <p>Duyệt đơn xin tải miễn phí và kiểm tra tệp trong thư viện.</p>
+      </div>
       <a class="back-link" href="/">← Về thư viện</a>
     </section>
-    <section id="admin-login-panel" class="admin-card">
-      <h2>Đăng nhập quản trị</h2>
-      <p>Nhập mã quản lý để tiếp tục.</p>
+    <section id="admin-login-panel" class="admin-card admin-login-card">
+      <div class="admin-login-copy">
+        <p class="eyebrow">KHU VỰC QUẢN TRỊ</p>
+        <h2>Đăng nhập để tiếp tục</h2>
+        <p>Mã quản lý chỉ dùng để vào trang này.</p>
+      </div>
       <form id="admin-login-form" class="stack-form" novalidate>
         <label>Mã quản lý<input name="key" type="password" autocomplete="current-password" required maxlength="512"></label>
         <button class="button button-primary" type="submit">Đăng nhập</button>
       </form>
       <p id="admin-login-message" class="form-message" role="status"></p>
     </section>
-    <section id="admin-setup-notes" class="admin-card setup-notes">
-      <h2>Cấu hình và đồng bộ</h2>
-      <p><strong>Quản lý gói:</strong> mở trang quản trị tài khoản để chỉnh giá, thời hạn, dung lượng, tốc độ và hạng của từng gói.</p>
-      <p><a class="button button-quiet" href="https://accounts.fgassets.id.vn/quanli" >Mở quản lý gói thành viên ↗</a></p>
-      <p><strong>Cập nhật tài nguyên:</strong> dán liên kết Drive vào tab <strong>Assets Game</strong> trong bảng dữ liệu riêng, rồi bấm <strong>ĐỒNG BỘ ASSET</strong>. Tên, hình ảnh, loại tài nguyên và liên kết nguồn được lấy từ bảng; trang này chỉ theo dõi tình trạng tệp tải.</p>
-      <p><strong>Quyền tải:</strong> khách cần đăng nhập và có gói còn hiệu lực. Hạng, dung lượng, tốc độ và lượt tải đồng thời được kiểm tra lại ở máy chủ trước khi mở tệp.</p>
-    </section>
+    <details id="admin-setup-notes" class="admin-help">
+      <summary>Cần hướng dẫn quản lý?</summary>
+      <div class="admin-help-content">
+        <p><strong>Đơn xin tải:</strong> mở mục “Đơn xin tải miễn phí”, chọn Duyệt hoặc Từ chối. Mã đã duyệt chỉ dùng một lần và hết hạn sau 24 giờ.</p>
+        <p><strong>Gói thành viên:</strong> chỉnh giá, thời hạn và hạn mức tại trang quản lý tài khoản.</p>
+        <a class="button button-quiet" href="https://accounts.fgassets.id.vn/quanli">Mở quản lý gói thành viên ↗</a>
+        <p><strong>Cập nhật tài nguyên:</strong> dán link Drive vào tab “Assets Game” trong bảng dữ liệu rồi bấm “ĐỒNG BỘ ASSET”. Trang này hiển thị tình trạng tệp tải.</p>
+      </div>
+    </details>
     <section id="admin-dashboard" hidden>
       <div class="admin-dashboard-head">
-        <div><p class="eyebrow">QUẢN LÝ THƯ VIỆN</p><h2>Tình trạng tệp</h2></div>
+        <div>
+          <p class="eyebrow">KHU VỰC QUẢN TRỊ</p>
+          <h2>Việc cần xử lý</h2>
+          <p id="admin-pending-summary" class="admin-pending-summary">Đang tải danh sách đơn…</p>
+        </div>
         <div class="admin-dashboard-actions">
-          <a class="button button-quiet" href="https://accounts.fgassets.id.vn/quanli" >Cấu hình gói ↗</a>
+          <a class="button button-quiet" href="https://accounts.fgassets.id.vn/quanli">Quản lý gói ↗</a>
           <button id="admin-logout" class="button button-quiet" type="button">Đăng xuất</button>
         </div>
       </div>
-      <p id="admin-message" class="form-message" role="status"></p>
-      <section class="admin-card">
-        <div class="admin-section-heading"><div><h3>Đơn xin tải miễn phí</h3><p>Đơn cần được xem xét trước khi cấp mã. Mã sáu chữ số chỉ dùng một lần, có hiệu lực 24 giờ.</p></div></div>
-        <div id="admin-requests" class="request-list"></div>
+      <p id="admin-message" class="form-message" role="status" aria-live="polite"></p>
+      <nav id="admin-tabs" class="admin-tabs" role="tablist" aria-label="Nội dung quản lý thư viện">
+        <button id="admin-tab-requests" class="admin-tab" type="button" role="tab" aria-selected="true" aria-controls="admin-panel-requests" data-admin-tab="requests">
+          Đơn xin tải miễn phí <span id="admin-request-count" class="admin-tab-count" aria-label="Đơn đang chờ">0</span>
+        </button>
+        <button id="admin-tab-files" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel-files" data-admin-tab="files" tabindex="-1">
+          Tệp tải xuống <span id="admin-file-count" class="admin-tab-count">0</span>
+        </button>
+      </nav>
+      <section id="admin-panel-requests" class="admin-panel" role="tabpanel" aria-labelledby="admin-tab-requests">
+        <div class="admin-card">
+          <div class="admin-section-heading admin-request-heading">
+            <div><h3>Đơn xin tải miễn phí</h3><p>Xem nội dung đơn rồi chọn cách xử lý. Người gửi nhận phản hồi qua email.</p></div>
+            <label class="admin-filter">Hiển thị
+              <select id="admin-request-filter" aria-label="Lọc đơn xin tải">
+                <option value="pending" selected>Đơn chờ duyệt</option>
+                <option value="all">Tất cả đơn</option>
+              </select>
+            </label>
+          </div>
+          <div id="admin-requests" class="request-list"></div>
+        </div>
       </section>
-      <section class="admin-card file-manager">
-        <div class="admin-section-heading"><div><h3>Tệp tải xuống</h3><p>Danh sách lấy từ lần đồng bộ gần nhất.</p></div><button id="admin-refresh" class="button button-quiet" type="button">Làm mới</button></div>
-        <div id="admin-file-status" class="file-status-list"></div>
+      <section id="admin-panel-files" class="admin-panel" role="tabpanel" aria-labelledby="admin-tab-files" hidden>
+        <div class="admin-card file-manager">
+          <div class="admin-section-heading"><div><h3>Tệp tải xuống</h3><p>Tình trạng tệp trong lần đồng bộ gần nhất.</p></div><button id="admin-refresh" class="button button-quiet" type="button">Làm mới</button></div>
+          <div id="admin-file-status" class="file-status-list"></div>
+        </div>
       </section>
     </section>
   </main>
