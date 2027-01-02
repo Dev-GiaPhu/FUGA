@@ -137,10 +137,10 @@ test("asset admin defaults to pending requests and keeps file status in a separa
   assert.match(html, /id="admin-request-filter"/);
   assert.match(html, /<option value="pending" selected>Đơn chờ duyệt<\/option>/);
   assert.match(app, /function renderAdminRequests()/);
-  assert.match(app, /const visibleRequests = requestFilter.value === "all" ? adminRequests : pending/);
+  assert.ok(app.includes('const visibleRequests = requestFilter.value === "all" ? adminRequests : pending;'));
   assert.match(app, /if (action === "approve" && !result.emailSent && result.password) requestFilter.value = "all"/);
-  assert.match(css, /.admin-tab[aria-selected="true"]/);
-  assert.match(css, /.admin-panel[hidden]/);
+  assert.ok(css.includes('.admin-tab[aria-selected="true"]'));
+  assert.ok(css.includes(".admin-panel[hidden]"));
 });
 
 test("the stream endpoint rechecks quota and concurrent reservation atomically", async () => {
